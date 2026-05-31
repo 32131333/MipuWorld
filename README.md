@@ -7,8 +7,10 @@
 ### Что используется внутри
 - Основной язык программирования: C++
 - ENet (reliable UDP) -  для мультиплеера
-- Bullet Physics - для физического движка
-- Raylib - 3D-рендер
+- Jolt Physics - для физического движка
+- bgfx - рендер
+- SDL2 - создание окон, крч
+- Модели GLB/GLTF
 ### Краткая предыстория
 - Идея появилась еще в 2025 году, весной, когда я начал более менее продвигаться в разработке [Mipu](https://github.com/32131333/Mipu), веб-площадка. А может еще раньше, но точно весной, когда я впервые записал эти мысли в записях
 - Долгий промежуток я откладывал эту идею, так как:
@@ -44,18 +46,27 @@
 
 
 ## Билдинг
+```cmd
+mkdir build
+cd build
+mkdir shaders
+
+cmake ..
+mingw32-make
 ```
-g++ client/main.cpp -o mainclient.exe -std=c++20 -I./bullet/src -L./bullet/lib -lBulletDynamics -lBulletCollision -lLinearMath -I./client -I./engine -lenet -lws2_32 -lwinmm -lraylib -lopengl32 -lgdi32
-g++ server/main.cpp -o mainserver.exe -std=c++20 -I./bullet/src -L./bullet/lib -lBulletDynamics -lBulletCollision -lLinearMath -lenet -lws2_32 -lwinmm
-```
-Первая команда билдит клиент, а второй сервер
+Однако для cmake может не всегда работать эта команда, а за место `mingw32-make` может быть `make`
 
 ## Установка
 Прежде чем билдить, убедись, что, помимо того, что ранее описывалось, у тебя есть такие модули, как:
 - ENet
-- Raylib
+- bgfx
+- SDL2
+- Jolt Physics
 - nlohmann/json
-- Bullet Physics (скорее всего, вам придется его билдить вручную, но все, что вам нужно - это только директория lib)
+- tinygltf
+- magic_enum
+- GLM (OpenGL Math)
+- CMake (сборка)
 и крч потом допишу, больше не помню :<
 
 
