@@ -1,0 +1,3 @@
+"C:\Program Files\CMake\bin\cmake.exe" -E rm -f CMakeFiles\example-51-gpufont.dir/objects.a
+C:\msys64\ucrt64\bin\ar.exe qc CMakeFiles\example-51-gpufont.dir/objects.a @CMakeFiles\example-51-gpufont.dir\objects1.rsp
+C:\msys64\ucrt64\bin\c++.exe  -msse4.2 -mwindows -Wl,--whole-archive CMakeFiles\example-51-gpufont.dir/objects.a -Wl,--no-whole-archive -o example-51-gpufont.exe -Wl,--out-implib,libexample-51-gpufont.dll.a -Wl,--major-image-version,0,--minor-image-version,0 @CMakeFiles\example-51-gpufont.dir\linkLibs.rsp

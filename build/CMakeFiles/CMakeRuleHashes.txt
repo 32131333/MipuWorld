@@ -1,0 +1,3 @@
+# Hashes of file build rules.
+15114dca1e45a3c486782b26651bad1c shaders/fs_simple.bin
+75eae3c62018379a6ac8596c96cc175b shaders/vs_simple.bin

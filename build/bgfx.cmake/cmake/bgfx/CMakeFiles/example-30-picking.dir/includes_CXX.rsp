@@ -1,0 +1,1 @@
+-IC:/dev/test/bgfx.cmake/bgfx/examples/common -IC:/dev/test/bgfx.cmake/bgfx/3rdparty -IC:/dev/test/bgfx.cmake/bgfx/include -IC:/dev/test/bgfx.cmake/bx/include -IC:/dev/test/bgfx.cmake/bx/3rdparty -IC:/dev/test/bgfx.cmake/bx/include/compat/mingw -IC:/dev/test/bgfx.cmake/bimg/include

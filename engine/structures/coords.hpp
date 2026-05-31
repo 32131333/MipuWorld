@@ -1,0 +1,298 @@
+#pragma once
+#include <string>
+#include <numbers>
+#include <cmath>
+
+#define GLM_ENABLE_EXPERIMENTAL
+#include <glm/glm.hpp>
+#include <glm/gtc/matrix_transform.hpp>
+#include <glm/gtc/type_ptr.hpp>
+#include <glm/gtx/euler_angles.hpp>
+
+float deg2rad = std::numbers::pi_v<float>/180.0f; // Т.к. raylib не используется на сервере, надо вручную вывести переменную
+float rad2deg = 180.0f / std::numbers::pi_v<float>;
+// lerp > Result = Start + (End - Start) * t
+
+float normalizeAngle(float target) {
+    while (target > 180) target -= 360;
+    while (target < -180) target += 360;
+    return target;
+}
+
+// Углы Эйлера XYZ
+struct Rotation {
+	float pitch = 0, yaw = 0, roll = 0; 
+	
+	std::string toString() const { return "r:"+std::to_string(pitch)+","+std::to_string(yaw)+","+std::to_string(roll); }
+
+	Rotation operator-(const Rotation& o) const {
+    	return {
+        	normalizeAngle(pitch - o.pitch),
+        	normalizeAngle(yaw - o.yaw),
+        	normalizeAngle(roll - o.roll)
+    	};
+	}
+	Rotation operator+(const Rotation& o) const {
+    	return {
+        	normalizeAngle(pitch + o.pitch),
+        	normalizeAngle(yaw + o.yaw),
+        	normalizeAngle(roll + o.roll)
+    	};
+	}
+
+	Rotation lerp(const Rotation& o, float t) const {
+		float newX, newY, newZ;
+
+		/*if (getHalfOf360Angle(pitch) == getHalfOf360Angle(o.pitch)) {
+			newX = pitch + normalizeAngle(o.pitch - pitch) * t;
+		} else {
+			newX = normalizeAngle(pitch + o.pitch*t);
+		}
+		if (getHalfOf360Angle(yaw) == getHalfOf360Angle(o.yaw)) {
+			newY = yaw + normalizeAngle(o.yaw - yaw) * t;
+		} else {
+			newY = normalizeAngle(yaw + o.yaw*t);
+		}
+		if (getHalfOf360Angle(roll) == getHalfOf360Angle(o.roll)) {
+			newZ = roll + normalizeAngle(o.roll - roll) * t;
+		} else {
+			newZ = normalizeAngle(roll + o.roll*t);
+		}
+
+		return { newX, newY, newZ };*/
+		return {
+        	normalizeAngle(pitch + normalizeAngle(o.pitch - pitch) * t),
+        	normalizeAngle(yaw   + normalizeAngle(o.yaw - yaw) * t),
+        	normalizeAngle(roll  + normalizeAngle(o.roll - roll) * t)
+    	};
+	}
+
+	static Rotation fromString(const std::string& s) { // Логика не меняется, поэтому оставлю то, что предлагал чат-ассистент
+		if (!s.starts_with("r:")) return {0,0,0};
+    
+		std::string data = s.substr(2);
+		std::stringstream ss(data);
+		std::string item;
+		std::vector<float> coords;
+
+		while (std::getline(ss, item, ',')) {
+			coords.push_back(std::stof(item));
+		}
+
+		if (coords.size() >= 3) {
+			return { coords[0], coords[1], coords[2] };
+		}
+		return {0,0,0};
+	}
+};
+
+
+struct Vec3 {
+    float x = 0, y = 0, z = 0;
+
+    Vec3 operator+(const Vec3& o) const { return {x+o.x, y+o.y, z+o.z}; }
+    Vec3 operator-(const Vec3& o) const { return {x-o.x, y-o.y, z-o.z}; }
+    Vec3 operator*(float s)       const { return {x*s, y*s, z*s}; }
+
+    Vec3& operator+=(const Vec3& other) {
+    	x += other.x;
+    	y += other.y;
+    	z += other.z;
+    	return *this;
+	}
+
+	Vec3& operator-=(const Vec3& other) {
+    	x -= other.x;
+    	y -= other.y;
+    	z -= other.z;
+    	return *this;
+	}
+
+	Vec3& operator*=(float s) {
+    	x *= s;
+    	y *= s;
+    	z *= s;
+    	return *this;
+	}
+	
+	Vec3 lerp(const Vec3& o, const float& k) const {
+		return (*this) + (o-(*this))*k;
+	}
+
+	/*bool operator==(const Vec3& o) const {
+    	return (x == o.x && y == o.y && z == o.z);
+	}
+
+	bool operator==(const std::string& o) const {
+    	Vec3 other = Vec3::fromString(o);
+	    return (*this == other);
+	}*/
+
+	std::string toString() const { return "v:"+std::to_string(x)+","+std::to_string(y)+","+std::to_string(z); } // Добавил этот вызов для теста
+	static Vec3 fromString(const std::string& s) {
+		if (!s.starts_with("v:")) return {0,0,0};
+    
+		// Убираем "v:"
+		std::string data = s.substr(2); 
+		std::stringstream ss(data);
+		std::string item;
+		std::vector<float> coords;
+
+		// Разбиваем по запятой
+		while (std::getline(ss, item, ',')) {
+			coords.push_back(std::stof(item));
+		}
+
+		if (coords.size() >= 3) {
+			return { coords[0], coords[1], coords[2] };
+		}
+		return {0,0,0};
+	}
+
+    float dot  (const Vec3& o) const { return x*o.x + y*o.y + z*o.z; }
+    Vec3  cross(const Vec3& o) const {
+        return { y*o.z - z*o.y, z*o.x - x*o.z, x*o.y - y*o.x };
+    }
+    float lengthSq() const { return x*x + y*y + z*z; }
+    float length()   const { return std::sqrt(lengthSq()); }
+    Vec3  normalized() const {
+        float l = length();
+        return l > 0 ? Vec3{x/l, y/l, z/l} : *this;
+    }
+
+	Vec3 getForwardVector(Rotation rot) const {
+		float pitchRad = rot.pitch * deg2rad;
+    	float yawRad = rot.yaw * deg2rad;
+
+		return {
+			cosf(pitchRad) * sinf(yawRad),
+			-sinf(pitchRad),
+			cosf(pitchRad) * cosf(yawRad)
+		};
+	}
+
+	static Vec3 fromRotation(Rotation rot) {
+		float fx = sin(rot.yaw * deg2rad) * cos(rot.pitch * deg2rad);
+		float fy = -sin(rot.pitch * deg2rad);
+		float fz = cos(rot.yaw * deg2rad) * cos(rot.pitch * deg2rad);
+
+		return { fx, fy, fz };
+	}
+
+    static Vec3 zero()   { return {0,0,0}; }
+    static Vec3 up()     { return {0,1,0}; }
+    static Vec3 right()  { return {1,0,0}; }
+    static Vec3 forward(){ return {0,0,-1}; }
+};
+
+
+// Coordinate Frame
+// В духе Roblox
+struct CFrame {
+    Vec3     position;
+    Rotation rotation;
+
+	std::string toString() const {
+		return "cf:"+
+			std::to_string(position.x)+","+std::to_string(position.y)+","+std::to_string(position.z)
+			+";"+
+			std::to_string(rotation.pitch)+","+std::to_string(rotation.yaw)+","+std::to_string(rotation.roll)
+			;
+	}
+
+	CFrame lerp(const CFrame& o, float t) const {
+    	return {
+        	position.lerp(o.position, t),
+        	rotation.lerp(o.rotation, t)
+    	};
+	}
+
+	CFrame operator-(const CFrame& o) const {
+		return {
+			position-o.position,
+			rotation-o.rotation
+		};
+	}
+
+	CFrame operator+(const CFrame& o) const {
+		return {
+			position+o.position,
+			rotation+o.rotation
+		};
+	}
+
+	static CFrame fromString(const std::string& s) {
+        if (!s.starts_with("cf:")) return CFrame::zero();
+        
+        std::string data = s.substr(3);
+        size_t sep = data.find(';');
+        
+        if (sep == std::string::npos) return CFrame::zero();
+
+        // Извлекаем части и добавляем нужные префиксы для вложенных парсеров
+        std::string posPart = "v:" + data.substr(0, sep);
+        std::string rotPart = "r:" + data.substr(sep + 1); // Используем "r:", так как это логичнее для Rotation
+
+        return {
+            Vec3::fromString(posPart),
+            Rotation::fromString(rotPart)
+        };
+    }
+
+	static CFrame from(const Rotation& rot) { return {{0, 0, 0}, rot}; }
+	static CFrame from(const Vec3& v) { return {v, {0, 0, 0}}; }
+
+	glm::mat4 toMat4() const {
+		glm::mat4 m(1.0f);
+    	m = glm::translate(m, glm::vec3(position.x, position.y, position.z));
+    	
+    	m = glm::rotate(m, glm::radians(rotation.yaw),   glm::vec3(0, 1, 0));
+		m = glm::rotate(m, glm::radians(rotation.pitch), glm::vec3(1, 0, 0));
+		m = glm::rotate(m, glm::radians(rotation.roll),  glm::vec3(0, 0, 1));
+    	return m;
+	}
+
+	CFrame operator*(const CFrame& anoth) const {
+		glm::mat4 f = this->toMat4();
+		glm::mat4 s = anoth.toMat4();
+
+		glm::mat4 r = f * s;
+
+		glm::vec3 pos = glm::vec3(r[3]);
+
+		glm::mat3 rotMatrix = glm::mat3(r);
+		float p, y, r_deg;
+    	glm::extractEulerAngleXYZ(r, p, y, r_deg);
+		return {
+			{
+				pos.x,
+				pos.y,
+				pos.z
+			},
+        	{ 
+            	glm::degrees(p),
+            	glm::degrees(y), 
+            	glm::degrees(r_deg) 
+        	}
+		};
+	}
+
+	CFrame operator*(const Vec3& v) const {
+    	glm::mat4 m = this->toMat4();
+    	glm::vec4 localPos(v.x, v.y, v.z, 1.0f);
+    	glm::vec4 worldPos = m * localPos;
+    	return {
+        	{ worldPos.x, worldPos.y, worldPos.z },
+        	this->rotation
+    	};
+	}
+	
+	CFrame operator*(const Rotation& r) const {
+		return (*this)*CFrame::from(r);
+	}
+
+
+    static CFrame identity() { return {}; }
+	static CFrame zero() { return { {0, 0, 0}, {0, 0, 0} }; }
+    static CFrame at(float x, float y, float z) { return {{x,y,z}, {}}; }
+};

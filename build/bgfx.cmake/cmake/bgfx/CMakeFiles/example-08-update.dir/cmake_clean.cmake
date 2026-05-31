@@ -1,0 +1,41 @@
+file(REMOVE_RECURSE
+  "C:/dev/test/bgfx.cmake/bgfx/examples/runtime/shaders/dx11/cs_update.bin"
+  "C:/dev/test/bgfx.cmake/bgfx/examples/runtime/shaders/dx11/fs_update.bin"
+  "C:/dev/test/bgfx.cmake/bgfx/examples/runtime/shaders/dx11/fs_update_3d.bin"
+  "C:/dev/test/bgfx.cmake/bgfx/examples/runtime/shaders/dx11/fs_update_cmp.bin"
+  "C:/dev/test/bgfx.cmake/bgfx/examples/runtime/shaders/dx11/fs_update_mip.bin"
+  "C:/dev/test/bgfx.cmake/bgfx/examples/runtime/shaders/dx11/vs_update.bin"
+  "C:/dev/test/bgfx.cmake/bgfx/examples/runtime/shaders/essl/fs_update.bin"
+  "C:/dev/test/bgfx.cmake/bgfx/examples/runtime/shaders/essl/fs_update_3d.bin"
+  "C:/dev/test/bgfx.cmake/bgfx/examples/runtime/shaders/essl/fs_update_cmp.bin"
+  "C:/dev/test/bgfx.cmake/bgfx/examples/runtime/shaders/essl/fs_update_mip.bin"
+  "C:/dev/test/bgfx.cmake/bgfx/examples/runtime/shaders/essl/vs_update.bin"
+  "C:/dev/test/bgfx.cmake/bgfx/examples/runtime/shaders/glsl/cs_update.bin"
+  "C:/dev/test/bgfx.cmake/bgfx/examples/runtime/shaders/glsl/fs_update.bin"
+  "C:/dev/test/bgfx.cmake/bgfx/examples/runtime/shaders/glsl/fs_update_3d.bin"
+  "C:/dev/test/bgfx.cmake/bgfx/examples/runtime/shaders/glsl/fs_update_cmp.bin"
+  "C:/dev/test/bgfx.cmake/bgfx/examples/runtime/shaders/glsl/fs_update_mip.bin"
+  "C:/dev/test/bgfx.cmake/bgfx/examples/runtime/shaders/glsl/vs_update.bin"
+  "C:/dev/test/bgfx.cmake/bgfx/examples/runtime/shaders/spirv/fs_update.bin"
+  "C:/dev/test/bgfx.cmake/bgfx/examples/runtime/shaders/spirv/fs_update_3d.bin"
+  "C:/dev/test/bgfx.cmake/bgfx/examples/runtime/shaders/spirv/fs_update_cmp.bin"
+  "C:/dev/test/bgfx.cmake/bgfx/examples/runtime/shaders/spirv/fs_update_mip.bin"
+  "C:/dev/test/bgfx.cmake/bgfx/examples/runtime/shaders/spirv/vs_update.bin"
+  "C:/dev/test/bgfx.cmake/bgfx/examples/runtime/shaders/wgsl/cs_update.bin"
+  "C:/dev/test/bgfx.cmake/bgfx/examples/runtime/shaders/wgsl/fs_update.bin"
+  "C:/dev/test/bgfx.cmake/bgfx/examples/runtime/shaders/wgsl/fs_update_3d.bin"
+  "C:/dev/test/bgfx.cmake/bgfx/examples/runtime/shaders/wgsl/fs_update_cmp.bin"
+  "C:/dev/test/bgfx.cmake/bgfx/examples/runtime/shaders/wgsl/fs_update_mip.bin"
+  "C:/dev/test/bgfx.cmake/bgfx/examples/runtime/shaders/wgsl/vs_update.bin"
+  "CMakeFiles/example-08-update.dir/__/__/bgfx/examples/08-update/update.cpp.obj"
+  "CMakeFiles/example-08-update.dir/__/__/bgfx/examples/08-update/update.cpp.obj.d"
+  "example-08-update.exe"
+  "example-08-update.exe.manifest"
+  "example-08-update.pdb"
+  "libexample-08-update.dll.a"
+)
+
+# Per-language clean rules from dependency scanning.
+foreach(lang CXX)
+  include(CMakeFiles/example-08-update.dir/cmake_clean_${lang}.cmake OPTIONAL)
+endforeach()

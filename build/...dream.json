@@ -1,0 +1,1141 @@
+{
+  "ClassName": "Game",
+  "Properties": {
+    "Name": "game(auto-generated)"
+  },
+  "Children": [
+    {
+      "ClassName": "Lightning",
+      "Properties": {
+        "Brightness": 1.0,
+        "FogColor": "#ffa3eb",
+        "FogEnabled": true,
+        "FogEnd": 1000.0,
+        "FogStart": 400.0,
+        "Name": "Lightning",
+        "SkyColor": "#ffa3eb",
+        "Time": 20000,
+        "OutdoorAmbient": 0.95
+      }
+    },
+    {
+      "ClassName": "World",
+      "Properties": {
+        "Name": "World",
+        "Gravity": "v:0.0,-3.0,0.0"
+      },
+      "Children": [
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "CFrame": "cf:0.0,-15.0,0.0;0.0,0.0,0.0",
+            "Size": "v:1024.0,-30.0,1024.0",
+            "Color": "#ffffff00",
+            "Name": "Invisible Plate",
+            "Anchored": true
+          }
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud idk :3",
+            "Anchored": true,
+            "Size": "v:126.941,10.0,92.999",
+            "CFrame": "cf:-284.538,9.825,41.473;0.0,0.0,0.0",
+            "Color": "#ffc6f39c"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud1 :3",
+            "Anchored": true,
+            "Size": "v:100.593,16.729,60.0",
+            "CFrame": "cf:493.86,7.513,-169.501;0.0,0.0,0.0",
+            "Color": "#ffe9fa89"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud2 :3",
+            "Anchored": true,
+            "Size": "v:60.0,33.066,60.0",
+            "CFrame": "cf:289.7,24.34,-407.899;0.0,0.0,0.0",
+            "Color": "#ffabedcb"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud3 :3",
+            "Anchored": true,
+            "Size": "v:60.0,10.2,95.759",
+            "CFrame": "cf:123.413,8.661,-309.088;0.0,0.0,0.0",
+            "Color": "#fffcfed2"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud4 :3",
+            "Anchored": true,
+            "Size": "v:60.0,10.0,60.0",
+            "CFrame": "cf:332.836,24.744,292.987;0.0,0.0,0.0",
+            "Color": "#ffb7efc4"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud5 :3",
+            "Anchored": true,
+            "Size": "v:149.324,10.0,64.944",
+            "CFrame": "cf:-236.751,18.232,279.742;0.0,0.0,0.0",
+            "Color": "#ffeefb66"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud6 :3",
+            "Anchored": true,
+            "Size": "v:133.727,10.0,60.0",
+            "CFrame": "cf:-460.412,21.397,-297.867;0.0,0.0,0.0",
+            "Color": "#ffc2f266"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud7 :3",
+            "Anchored": true,
+            "Size": "v:145.924,31.562,95.474",
+            "CFrame": "cf:-449.912,21.971,-439.479;0.0,0.0,0.0",
+            "Color": "#ffd8f666"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud8 :3",
+            "Anchored": true,
+            "Size": "v:60.0,33.456,127.464",
+            "CFrame": "cf:-74.043,13.834,189.009;0.0,0.0,0.0",
+            "Color": "#ffe7fad0"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud9 :3",
+            "Anchored": true,
+            "Size": "v:60.0,19.581,60.0",
+            "CFrame": "cf:-111.85,18.818,269.135;0.0,0.0,0.0",
+            "Color": "#fffbfe66"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud10 :3",
+            "Anchored": true,
+            "Size": "v:68.99,30.698,75.866",
+            "CFrame": "cf:507.329,24.057,6.625;0.0,0.0,0.0",
+            "Color": "#ff9ae985"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud11 :3",
+            "Anchored": true,
+            "Size": "v:128.351,28.057,60.0",
+            "CFrame": "cf:80.214,17.596,-142.797;0.0,0.0,0.0",
+            "Color": "#ffbbf0f9"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud12 :3",
+            "Anchored": true,
+            "Size": "v:114.398,10.0,60.0",
+            "CFrame": "cf:-382.295,20.178,-270.524;0.0,0.0,0.0",
+            "Color": "#ffb4ef88"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud13 :3",
+            "Anchored": true,
+            "Size": "v:82.766,29.271,60.0",
+            "CFrame": "cf:418.095,19.587,424.196;0.0,0.0,0.0",
+            "Color": "#ffffff66"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud14 :3",
+            "Anchored": true,
+            "Size": "v:60.0,10.0,60.0",
+            "CFrame": "cf:-307.787,24.434,-135.554;0.0,0.0,0.0",
+            "Color": "#ffd1f566"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud15 :3",
+            "Anchored": true,
+            "Size": "v:148.631,25.74,93.022",
+            "CFrame": "cf:378.441,14.487,288.029;0.0,0.0,0.0",
+            "Color": "#ffd8f7f5"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud16 :3",
+            "Anchored": true,
+            "Size": "v:142.997,13.903,77.711",
+            "CFrame": "cf:379.621,5.622,56.624;0.0,0.0,0.0",
+            "Color": "#ffd6f666"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud17 :3",
+            "Anchored": true,
+            "Size": "v:60.0,33.694,102.311",
+            "CFrame": "cf:-332.236,7.062,-396.11;0.0,0.0,0.0",
+            "Color": "#ffbdf17c"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud18 :3",
+            "Anchored": true,
+            "Size": "v:65.461,10.407,63.195",
+            "CFrame": "cf:319.197,11.358,289.156;0.0,0.0,0.0",
+            "Color": "#ff9fea66"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud19 :3",
+            "Anchored": true,
+            "Size": "v:90.623,10.0,60.0",
+            "CFrame": "cf:374.894,11.161,194.615;0.0,0.0,0.0",
+            "Color": "#ffbbf0a9"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud20 :3",
+            "Anchored": true,
+            "Size": "v:60.0,18.602,60.0",
+            "CFrame": "cf:207.817,12.892,197.479;0.0,0.0,0.0",
+            "Color": "#ffe4f9d2"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud21 :3",
+            "Anchored": true,
+            "Size": "v:117.016,21.176,83.695",
+            "CFrame": "cf:-458.062,9.722,332.6;0.0,0.0,0.0",
+            "Color": "#ffffff66"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud22 :3",
+            "Anchored": true,
+            "Size": "v:60.0,33.076,148.258",
+            "CFrame": "cf:31.057,11.174,-282.813;0.0,0.0,0.0",
+            "Color": "#ffdcf766"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud23 :3",
+            "Anchored": true,
+            "Size": "v:123.625,32.686,124.157",
+            "CFrame": "cf:215.14,23.005,-29.304;0.0,0.0,0.0",
+            "Color": "#ffb7ef9d"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud24 :3",
+            "Anchored": true,
+            "Size": "v:60.0,27.352,60.0",
+            "CFrame": "cf:270.373,23.328,25.623;0.0,0.0,0.0",
+            "Color": "#fffcfe66"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud25 :3",
+            "Anchored": true,
+            "Size": "v:60.0,20.085,60.0",
+            "CFrame": "cf:-254.437,12.223,-407.33;0.0,0.0,0.0",
+            "Color": "#ffcff48a"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud26 :3",
+            "Anchored": true,
+            "Size": "v:60.0,16.964,60.0",
+            "CFrame": "cf:-155.13,19.911,147.763;0.0,0.0,0.0",
+            "Color": "#ffffff7e"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud27 :3",
+            "Anchored": true,
+            "Size": "v:145.01,28.538,87.846",
+            "CFrame": "cf:-50.943,16.381,371.761;0.0,0.0,0.0",
+            "Color": "#fff8fddf"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud28 :3",
+            "Anchored": true,
+            "Size": "v:60.0,13.547,128.92",
+            "CFrame": "cf:-164.816,7.754,-428.937;0.0,0.0,0.0",
+            "Color": "#ffe0f8ab"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud29 :3",
+            "Anchored": true,
+            "Size": "v:93.083,20.491,129.021",
+            "CFrame": "cf:-295.707,15.62,222.583;0.0,0.0,0.0",
+            "Color": "#ffd9f77e"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud30 :3",
+            "Anchored": true,
+            "Size": "v:111.353,16.955,60.747",
+            "CFrame": "cf:-350.765,24.096,-453.75;0.0,0.0,0.0",
+            "Color": "#ffd8f766"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud31 :3",
+            "Anchored": true,
+            "Size": "v:127.003,24.27,129.427",
+            "CFrame": "cf:249.251,21.286,502.123;0.0,0.0,0.0",
+            "Color": "#ffadedf9"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud32 :3",
+            "Anchored": true,
+            "Size": "v:60.0,16.83,60.0",
+            "CFrame": "cf:65.406,16.628,-237.186;0.0,0.0,0.0",
+            "Color": "#ffd1f566"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud33 :3",
+            "Anchored": true,
+            "Size": "v:60.0,25.395,80.465",
+            "CFrame": "cf:-71.358,11.192,287.08;0.0,0.0,0.0",
+            "Color": "#ffe4f968"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud34 :3",
+            "Anchored": true,
+            "Size": "v:73.635,25.034,60.0",
+            "CFrame": "cf:511.827,17.214,-415.696;0.0,0.0,0.0",
+            "Color": "#ffe6fa66"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud35 :3",
+            "Anchored": true,
+            "Size": "v:115.673,23.993,106.621",
+            "CFrame": "cf:-184.907,7.348,-85.499;0.0,0.0,0.0",
+            "Color": "#ffd9f766"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud36 :3",
+            "Anchored": true,
+            "Size": "v:85.638,10.0,60.0",
+            "CFrame": "cf:-460.739,12.001,-423.473;0.0,0.0,0.0",
+            "Color": "#ffe9fa66"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud37 :3",
+            "Anchored": true,
+            "Size": "v:60.0,24.038,100.671",
+            "CFrame": "cf:399.643,16.578,-120.762;0.0,0.0,0.0",
+            "Color": "#fff3fc74"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud38 :3",
+            "Anchored": true,
+            "Size": "v:60.0,29.965,93.967",
+            "CFrame": "cf:482.805,20.358,92.83;0.0,0.0,0.0",
+            "Color": "#ffc6f366"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud39 :3",
+            "Anchored": true,
+            "Size": "v:60.0,31.411,86.74",
+            "CFrame": "cf:-446.665,15.102,-55.905;0.0,0.0,0.0",
+            "Color": "#ffadedae"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud40 :3",
+            "Anchored": true,
+            "Size": "v:90.264,14.696,74.683",
+            "CFrame": "cf:-177.938,22.279,-345.622;0.0,0.0,0.0",
+            "Color": "#ffffff66"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud41 :3",
+            "Anchored": true,
+            "Size": "v:62.125,10.0,77.017",
+            "CFrame": "cf:-446.746,20.264,452.29;0.0,0.0,0.0",
+            "Color": "#ffe1f966"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud42 :3",
+            "Anchored": true,
+            "Size": "v:60.0,10.0,117.875",
+            "CFrame": "cf:-356.906,22.367,59.604;0.0,0.0,0.0",
+            "Color": "#ffe3f966"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud43 :3",
+            "Anchored": true,
+            "Size": "v:60.0,10.0,66.981",
+            "CFrame": "cf:451.379,16.729,46.996;0.0,0.0,0.0",
+            "Color": "#ffe4f977"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud44 :3",
+            "Anchored": true,
+            "Size": "v:71.734,19.713,98.973",
+            "CFrame": "cf:-79.132,20.28,342.213;0.0,0.0,0.0",
+            "Color": "#ffd0f5c0"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud45 :3",
+            "Anchored": true,
+            "Size": "v:109.296,21.872,90.057",
+            "CFrame": "cf:482.019,9.712,215.699;0.0,0.0,0.0",
+            "Color": "#ffbaf066"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud46 :3",
+            "Anchored": true,
+            "Size": "v:93.66,23.01,61.203",
+            "CFrame": "cf:192.935,17.258,337.658;0.0,0.0,0.0",
+            "Color": "#ffbff166"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud47 :3",
+            "Anchored": true,
+            "Size": "v:60.0,10.0,141.219",
+            "CFrame": "cf:63.962,18.199,-370.883;0.0,0.0,0.0",
+            "Color": "#ffc4f2ea"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud48 :3",
+            "Anchored": true,
+            "Size": "v:118.994,17.093,92.359",
+            "CFrame": "cf:-222.822,5.947,265.862;0.0,0.0,0.0",
+            "Color": "#fff2fc66"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud49 :3",
+            "Anchored": true,
+            "Size": "v:60.0,10.0,118.549",
+            "CFrame": "cf:-506.144,22.706,66.947;0.0,0.0,0.0",
+            "Color": "#ff97e866"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud50 :3",
+            "Anchored": true,
+            "Size": "v:142.144,25.17,86.899",
+            "CFrame": "cf:220.345,5.676,-39.028;0.0,0.0,0.0",
+            "Color": "#ff99e966"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud51 :3",
+            "Anchored": true,
+            "Size": "v:64.846,31.599,126.814",
+            "CFrame": "cf:27.343,7.103,-285.857;0.0,0.0,0.0",
+            "Color": "#fffafea8"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud52 :3",
+            "Anchored": true,
+            "Size": "v:60.0,27.4,103.547",
+            "CFrame": "cf:-86.584,7.424,216.991;0.0,0.0,0.0",
+            "Color": "#fff0fc66"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud53 :3",
+            "Anchored": true,
+            "Size": "v:110.406,10.0,60.0",
+            "CFrame": "cf:389.783,23.355,-488.696;0.0,0.0,0.0",
+            "Color": "#ffe6fa97"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud54 :3",
+            "Anchored": true,
+            "Size": "v:76.475,15.705,122.022",
+            "CFrame": "cf:273.881,5.568,-42.924;0.0,0.0,0.0",
+            "Color": "#ffa3eb9f"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud55 :3",
+            "Anchored": true,
+            "Size": "v:65.246,10.0,143.074",
+            "CFrame": "cf:-183.165,17.814,-454.497;0.0,0.0,0.0",
+            "Color": "#ff93e7c3"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud56 :3",
+            "Anchored": true,
+            "Size": "v:80.337,21.649,60.0",
+            "CFrame": "cf:0.379,20.895,178.159;0.0,0.0,0.0",
+            "Color": "#fffbfe66"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud57 :3",
+            "Anchored": true,
+            "Size": "v:118.516,15.795,65.774",
+            "CFrame": "cf:-327.665,5.812,-97.959;0.0,0.0,0.0",
+            "Color": "#ff96e8ad"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud58 :3",
+            "Anchored": true,
+            "Size": "v:133.231,23.916,60.0",
+            "CFrame": "cf:-182.661,21.889,-371.423;0.0,0.0,0.0",
+            "Color": "#fffcfe66"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud59 :3",
+            "Anchored": true,
+            "Size": "v:60.0,10.0,74.646",
+            "CFrame": "cf:130.73,10.725,172.375;0.0,0.0,0.0",
+            "Color": "#ffeffcd1"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud60 :3",
+            "Anchored": true,
+            "Size": "v:60.0,22.736,60.0",
+            "CFrame": "cf:-110.687,22.762,-244.353;0.0,0.0,0.0",
+            "Color": "#ffe9fa66"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud61 :3",
+            "Anchored": true,
+            "Size": "v:138.01,25.035,69.545",
+            "CFrame": "cf:455.522,16.763,339.206;0.0,0.0,0.0",
+            "Color": "#ffd9f7d9"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud62 :3",
+            "Anchored": true,
+            "Size": "v:141.416,10.0,60.0",
+            "CFrame": "cf:-191.832,10.288,101.959;0.0,0.0,0.0",
+            "Color": "#ffc5f266"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud63 :3",
+            "Anchored": true,
+            "Size": "v:128.952,20.544,63.791",
+            "CFrame": "cf:-293.415,19.023,455.12;0.0,0.0,0.0",
+            "Color": "#ffaceda4"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud64 :3",
+            "Anchored": true,
+            "Size": "v:133.584,10.0,126.93",
+            "CFrame": "cf:84.718,6.047,-46.986;0.0,0.0,0.0",
+            "Color": "#ffe9fadf"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud65 :3",
+            "Anchored": true,
+            "Size": "v:60.0,10.0,73.096",
+            "CFrame": "cf:-466.079,14.196,-212.715;0.0,0.0,0.0",
+            "Color": "#fff7fd92"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud66 :3",
+            "Anchored": true,
+            "Size": "v:60.0,26.409,125.176",
+            "CFrame": "cf:281.335,20.917,-3.473;0.0,0.0,0.0",
+            "Color": "#ffcef466"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud67 :3",
+            "Anchored": true,
+            "Size": "v:149.882,29.274,97.726",
+            "CFrame": "cf:-418.517,9.852,-242.652;0.0,0.0,0.0",
+            "Color": "#ffcdf4ce"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud68 :3",
+            "Anchored": true,
+            "Size": "v:60.0,10.0,127.155",
+            "CFrame": "cf:249.087,16.4,108.712;0.0,0.0,0.0",
+            "Color": "#fffafec8"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud69 :3",
+            "Anchored": true,
+            "Size": "v:139.98,30.0,60.0",
+            "CFrame": "cf:494.604,13.286,268.408;0.0,0.0,0.0",
+            "Color": "#ffe8fa66"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud70 :3",
+            "Anchored": true,
+            "Size": "v:69.12,32.571,89.99",
+            "CFrame": "cf:-389.394,13.957,-452.612;0.0,0.0,0.0",
+            "Color": "#ffffffca"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud71 :3",
+            "Anchored": true,
+            "Size": "v:97.555,21.985,60.0",
+            "CFrame": "cf:-208.112,6.17,-63.182;0.0,0.0,0.0",
+            "Color": "#ffe2f966"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud72 :3",
+            "Anchored": true,
+            "Size": "v:77.277,16.686,124.49",
+            "CFrame": "cf:44.492,20.988,-361.33;0.0,0.0,0.0",
+            "Color": "#ffc9f390"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud73 :3",
+            "Anchored": true,
+            "Size": "v:76.398,20.856,148.052",
+            "CFrame": "cf:-58.224,12.11,-154.398;0.0,0.0,0.0",
+            "Color": "#ffeafaf8"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud74 :3",
+            "Anchored": true,
+            "Size": "v:70.635,33.647,106.695",
+            "CFrame": "cf:509.555,23.237,410.403;0.0,0.0,0.0",
+            "Color": "#ffe1f8e6"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud75 :3",
+            "Anchored": true,
+            "Size": "v:60.0,21.711,60.0",
+            "CFrame": "cf:-299.958,8.389,337.483;0.0,0.0,0.0",
+            "Color": "#ffb8f066"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud76 :3",
+            "Anchored": true,
+            "Size": "v:85.261,23.961,60.0",
+            "CFrame": "cf:444.305,21.39,363.681;0.0,0.0,0.0",
+            "Color": "#ffeafae0"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud77 :3",
+            "Anchored": true,
+            "Size": "v:94.856,18.924,102.711",
+            "CFrame": "cf:-421.488,7.51,373.04;0.0,0.0,0.0",
+            "Color": "#ffeffbd6"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud78 :3",
+            "Anchored": true,
+            "Size": "v:129.056,10.0,100.471",
+            "CFrame": "cf:37.277,24.204,312.865;0.0,0.0,0.0",
+            "Color": "#ffe7fa66"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud79 :3",
+            "Anchored": true,
+            "Size": "v:148.117,14.975,132.992",
+            "CFrame": "cf:393.177,13.84,-142.575;0.0,0.0,0.0",
+            "Color": "#ffd5f666"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud80 :3",
+            "Anchored": true,
+            "Size": "v:123.006,10.0,78.304",
+            "CFrame": "cf:-22.823,22.428,-403.875;0.0,0.0,0.0",
+            "Color": "#ffb9f067"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud81 :3",
+            "Anchored": true,
+            "Size": "v:60.0,28.415,60.0",
+            "CFrame": "cf:-450.896,16.681,98.772;0.0,0.0,0.0",
+            "Color": "#ffa3eb6f"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud82 :3",
+            "Anchored": true,
+            "Size": "v:60.0,25.684,66.039",
+            "CFrame": "cf:468.163,17.854,-71.485;0.0,0.0,0.0",
+            "Color": "#ffe1f976"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud83 :3",
+            "Anchored": true,
+            "Size": "v:60.0,10.0,96.876",
+            "CFrame": "cf:164.449,13.512,-118.296;0.0,0.0,0.0",
+            "Color": "#ffffff6a"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud84 :3",
+            "Anchored": true,
+            "Size": "v:60.0,33.334,80.56",
+            "CFrame": "cf:-375.73,8.796,155.198;0.0,0.0,0.0",
+            "Color": "#ffdff866"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud85 :3",
+            "Anchored": true,
+            "Size": "v:75.825,10.0,69.65",
+            "CFrame": "cf:119.65,5.502,-497.61;0.0,0.0,0.0",
+            "Color": "#ffd2f578"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud86 :3",
+            "Anchored": true,
+            "Size": "v:60.0,18.787,120.786",
+            "CFrame": "cf:-505.386,20.344,-436.517;0.0,0.0,0.0",
+            "Color": "#ffe6fa74"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud87 :3",
+            "Anchored": true,
+            "Size": "v:82.889,12.435,136.049",
+            "CFrame": "cf:261.998,14.813,328.522;0.0,0.0,0.0",
+            "Color": "#fff8fe75"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud88 :3",
+            "Anchored": true,
+            "Size": "v:65.978,34.117,85.855",
+            "CFrame": "cf:276.092,21.274,507.86;0.0,0.0,0.0",
+            "Color": "#ffeafadb"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud89 :3",
+            "Anchored": true,
+            "Size": "v:60.0,20.342,107.946",
+            "CFrame": "cf:-17.302,21.448,412.258;0.0,0.0,0.0",
+            "Color": "#ffc2f27b"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud90 :3",
+            "Anchored": true,
+            "Size": "v:60.0,22.105,60.0",
+            "CFrame": "cf:-409.536,11.018,457.517;0.0,0.0,0.0",
+            "Color": "#ffedfb66"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud91 :3",
+            "Anchored": true,
+            "Size": "v:83.483,10.0,143.095",
+            "CFrame": "cf:-76.461,9.836,115.72;0.0,0.0,0.0",
+            "Color": "#ffe2f987"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud92 :3",
+            "Anchored": true,
+            "Size": "v:128.556,29.579,123.616",
+            "CFrame": "cf:-331.633,18.336,261.041;0.0,0.0,0.0",
+            "Color": "#ffffff66"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud93 :3",
+            "Anchored": true,
+            "Size": "v:60.0,32.788,94.949",
+            "CFrame": "cf:267.595,11.169,98.062;0.0,0.0,0.0",
+            "Color": "#ffaded66"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud94 :3",
+            "Anchored": true,
+            "Size": "v:60.0,10.0,60.0",
+            "CFrame": "cf:295.655,16.363,341.952;0.0,0.0,0.0",
+            "Color": "#ffdff88e"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud95 :3",
+            "Anchored": true,
+            "Size": "v:123.614,17.052,110.896",
+            "CFrame": "cf:-485.714,17.121,-320.829;0.0,0.0,0.0",
+            "Color": "#ffeffc66"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud96 :3",
+            "Anchored": true,
+            "Size": "v:60.0,10.0,113.022",
+            "CFrame": "cf:501.357,5.799,358.036;0.0,0.0,0.0",
+            "Color": "#ffe6fa8c"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud97 :3",
+            "Anchored": true,
+            "Size": "v:84.544,31.656,123.19",
+            "CFrame": "cf:-281.032,22.818,225.438;0.0,0.0,0.0",
+            "Color": "#ffffff66"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud98 :3",
+            "Anchored": true,
+            "Size": "v:60.0,10.0,148.512",
+            "CFrame": "cf:-3.805,15.301,198.655;0.0,0.0,0.0",
+            "Color": "#ffd4f66b"
+          },
+          "Children": []
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Name": "cloud99 :3",
+            "Anchored": true,
+            "Size": "v:131.004,13.236,115.723",
+            "CFrame": "cf:-164.752,24.104,-96.279;0.0,0.0,0.0",
+            "Color": "#fff9fef2"
+          },
+          "Children": []
+        }
+      ]
+    }
+  ]
+}

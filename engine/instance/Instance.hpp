@@ -1,0 +1,575 @@
+#pragma once
+/*
+
+Пытется повторить иерархию Instance, подобная Roblox
+Мне реализацию уже что-то в своем духе кидал Claude
+
+Но есть проблемы:
+1. Он слишком не учел ядро: он просто тупо пытался переписать все, что было поверхностно видно
+2. В его реализации отсутствует какая-либо связка клиента с бэкендом
+
+Поэтому здесь я пробую по-своему реализовать
+Здесь будет представлен класс Instance - самый чистый вид экземпляра, который есть
+И в целом все необходимое, что может быть
+
+*/
+
+#include <string>
+#include <vector>
+#include <unordered_map>
+#include <stdexcept>
+#include <functional>
+#include <chrono>
+
+#include <random>
+#include <sstream>
+#include <iomanip>
+#include <optional>
+#include <algorithm>
+#include <variant>
+
+#include <nlohmann/json.hpp>
+#include "magic_enum.hpp"
+
+#include "../packets.hpp"
+#include "../binarypackets.hpp"
+
+#include "../structures/coords.hpp"
+#include "../structures/color.hpp"
+
+using PropertyValue = std::variant<int, float, std::string, bool, std::nullptr_t, Vec3, Rotation, CFrame, Color4>;
+
+template<typename... Args>
+class Signal {
+	using Callback = std::function<void(Args...)>;
+	protected:
+		std::vector<Callback> callbacks;
+	public:
+		Signal() {
+		}
+		
+		void connect(Callback callback) {
+			this->callbacks.push_back(callback);
+		}
+		void fire(Args... args) {
+			for (const auto& func : this->callbacks) {
+				(func)(args...);
+			}
+		}
+
+		~Signal() {};
+};
+		
+// Функция для конвертации PropertyValue в JSON
+nlohmann::json property_to_json(const PropertyValue& prop) {
+	return std::visit([](auto&& arg) -> nlohmann::json {
+		using T = std::decay_t<decltype(arg)>;
+		if constexpr (std::is_same_v<T, std::string>) return arg;
+		else if constexpr (std::is_same_v<T, int>) return arg;
+		else if constexpr (std::is_same_v<T, float>) return arg;
+		else if constexpr (std::is_same_v<T, bool>) return arg;
+		else if constexpr (std::is_same_v<T, Color4>) {
+			return arg.toHEXString();
+		}
+		else if constexpr (std::is_same_v<T, Vec3>) {
+			//return {{"x", arg.x}, {"y", arg.y}, {"z", arg.z}};
+			return arg.toString();
+		}
+		else if constexpr (std::is_same_v<T, Rotation>) {
+			//return {{"pitch", arg.pitch}, {"yaw", arg.yaw}, {"roll", arg.roll}};
+			return arg.toString();
+		}
+		else if constexpr (std::is_same_v<T, CFrame>) {
+			//return {
+			//	{"x", arg.position.x}, {"y", arg.position.y}, {"z", arg.position.z},
+			//	{"pitch", arg.rotation.pitch}, {"yaw", arg.rotation.yaw}, {"roll", arg.rotation.roll}
+			//};
+			return arg.toString();
+		}
+		/*else if constexpr (std::is_same_v<T, Instance>) {
+			return "i:"+arg.InstanceID;
+		}*/
+		return nullptr;
+	}, prop);
+};
+
+PropertyValue string_to_property(const nlohmann::json& val) {
+    if (val.is_string()) {
+        std::string s = val.get<std::string>();
+        if (s.starts_with("v:")) return Vec3::fromString(s);
+        if (s.starts_with("r:")) return Rotation::fromString(s);
+        if (s.starts_with("cf:")) return CFrame::fromString(s);
+        if (s.starts_with("#")) return Color4::fromHEXString(s);
+		if (s.starts_with("i:")) return ""; // Я не знаю, как это прочитывать
+        return s;
+    }
+    if (val.is_number_integer()) return val.get<int>();
+    if (val.is_number_float()) return val.get<float>();
+    if (val.is_boolean()) return val.get<bool>();
+    
+    return nullptr;
+}
+
+struct PropertyData {
+	bool canLerp = false;
+	bool ownableByPlayer = false;
+	StrictPropertyType type = StrictPropertyType::Null;
+	long long lastChanged = 0;
+	bool isStreaming = false;
+	bool isStramingEarlyWent = false;
+	PropertyValue lerpEnd = nullptr;
+	bool lerping = false;
+};
+
+struct SideInfo {
+	int Side = 0;
+	std::string PlayerID = "";
+};
+
+class Instance {
+	protected:
+	    // Генератор ID (сделал статическим внутри класса)
+		static std::string generateID() {
+			static std::mt19937_64 rng(std::random_device{}());
+			static std::uniform_int_distribution<uint32_t> dist(0, 0xFFFFFFFF);
+			std::ostringstream ss;
+			ss << std::hex << std::setfill('0')
+				<< std::setw(8)  << dist(rng) << '-'
+				<< std::setw(4)  << (dist(rng) & 0xFFFF) << '-'
+				<< std::setw(4)  << ((dist(rng) & 0x0FFF) | 0x4000) << '-'
+				<< std::setw(4)  << ((dist(rng) & 0x3FFF) | 0x8000) << '-'
+				<< std::setw(12) << (((uint64_t)dist(rng) << 16) | (dist(rng) & 0xFFFF));
+			return ss.str();
+		}
+
+		std::unordered_map<PropertyID, PropertyValue> RegisteredProperties;
+
+		void registerProperty(PropertyID Name, PropertyValue defaultValue, PropertyData data = PropertyData{}) {
+			this->RegisteredProperties[Name] = defaultValue;
+
+		    if (std::holds_alternative<std::string>(defaultValue)) data.type = StrictPropertyType::String;
+		    else if (std::holds_alternative<float>(defaultValue)) data.type = StrictPropertyType::Float;
+		    else if (std::holds_alternative<int>(defaultValue)) data.type = StrictPropertyType::Integer;
+		    else if (std::holds_alternative<bool>(defaultValue)) data.type = StrictPropertyType::Bool;
+		    else if (std::holds_alternative<Vec3>(defaultValue)) data.type = StrictPropertyType::Vector3;
+		    else if (std::holds_alternative<Rotation>(defaultValue)) data.type = StrictPropertyType::Rotation;
+		    else if (std::holds_alternative<CFrame>(defaultValue)) data.type = StrictPropertyType::CFrame;
+		    else if (std::holds_alternative<Color4>(defaultValue)) data.type = StrictPropertyType::Color;
+
+		    this->PropertiesData[Name] = data;
+		}
+
+		// фаллбэк
+		void registerProperty(const std::string& Name, PropertyValue defaultValue, PropertyData data = PropertyData{}) {
+			auto result = magic_enum::enum_cast<PropertyID>(Name);
+			if (result.has_value()) {
+				return registerProperty(result.value(), defaultValue, data);
+			} else {
+				throw std::out_of_range("Property ID doesnt exists");
+			}
+		}
+
+		void fillDescendants(Instance* node, std::vector<Instance*>& result) {
+			for (Instance* child : node->children) {
+				result.push_back(child);      // Добавляем ребенка
+				fillDescendants(child, result); // Идем глубже к его детям
+			}
+		}
+	public:
+		std::unordered_map<PropertyID, PropertyData> PropertiesData;
+        std::unordered_map<std::string, Instance*> InstancesByID;
+		std::vector<Instance*> children;
+		std::vector<std::string> classNames;
+
+		SideInfo* si = nullptr;
+
+		// Даем Instance айди, которое важно для репликации
+		std::string InstanceID;
+		std::string ParentID = "";
+		std::string OwnerID = "";
+
+		Instance* Owner = nullptr; // Тот, кто может реплицировать свойства
+		
+		//std::string className = "Instance";
+		bool destroyable = false;
+		bool saveable = true;
+		bool destroying = false;
+		bool local = false;
+		
+		Instance* Parent = nullptr;
+		
+		
+		Instance(std::optional<std::string> id = std::nullopt) {
+			InstanceID = id.value_or(generateID());
+			classNames.push_back("Instance");
+			
+			registerProperty("Name", std::string("Instance"));
+		}
+		
+		Signal<PropertyID, std::string> onBeforePropertyChanged;
+		Signal<PropertyID, std::string> onPropertyChanged;
+		Signal<Instance*, PropertyID, std::string> _onPropertyChanged;
+		Signal<Instance*, std::string> _onChildMoved;
+		Signal<Instance*, std::string> _onChildMovedInRoot; // Вызывается только из Game
+		Signal<Instance*> onMoved;
+		Signal<Instance*, std::optional<Instance*>> _onOwnerChanged;
+		Signal<std::optional<Instance*>> onOwnerChanged;
+		Signal<> onDestroy;
+		Signal<Instance*, std::string> _onAny;
+		
+		void setNewOwner(std::optional<Instance*> i = std::nullopt, bool e = false) {
+			this->Owner = i.value_or(nullptr);
+
+			if (this->Owner != nullptr) { this->OwnerID = this->Owner->InstanceID; }
+			else { this->OwnerID = ""; }
+
+			if (e) {
+				this->onOwnerChanged.fire(i);		
+				Instance* current = this;
+				while (current != nullptr) {
+					current->_onOwnerChanged.fire(this, i);
+					current = current->Parent;
+				}
+			}
+		}
+		Instance* getOwner() {
+			if (!this->Owner && this->OwnerID.empty()) return nullptr;
+			if (this->Owner) return this->Owner;
+			if (!this->OwnerID.empty()) {
+				Instance* root = this;
+				if (root->Parent != nullptr) root = this->getRoot();
+				try {
+					Instance& maybeOwner = root->getInstanceByID(this->OwnerID);
+					//this->Owner = &maybeOwner;
+					setNewOwner(&maybeOwner, true);
+					return this->Owner;
+				} catch(...) {
+					return nullptr;
+				}
+			}
+			return nullptr;
+		}
+
+		SideInfo* whoami() {
+			Instance* i = this;
+			while (i->Parent != nullptr) {
+				i = i->Parent;
+			}
+			return i->si;
+		}
+
+		bool isOwnedBy(std::optional<std::string> iid = std::nullopt) {
+			if (!iid.has_value()) return this->getOwner() == nullptr;
+			if (this->getOwner() == nullptr) return iid.value().empty();
+			return this->getOwner()->InstanceID == iid.value();
+		}
+
+		bool isA(std::string className) const {
+			//return this->classNames.count(className) > 0;
+		    auto it = std::find(this->classNames.begin(), this->classNames.end(), className);
+
+    		return it != this->classNames.end();
+		}
+
+		bool isAncestorOf(Instance* other) {
+			Instance* current = other;
+			while (current != nullptr) {
+				if (current == this) return true;
+				current = current->Parent;
+			}
+			return false;
+		}
+		
+		bool isDescendantOf(Instance* other) {
+			return this->isAncestorOf(other);
+		}
+
+		Instance* findFisrtChild(std::string Name) {
+			for (Instance* a : children) {
+				if (std::get<std::string>(a->getCorrectlyProperty("Name")) == Name) return a;
+			}
+			return nullptr;
+		}
+		Instance* findFirstChildWhichIsA(std::string Name) {
+			for (Instance* a : children) {
+				if (a->isA(Name)) return a;
+			}
+			return nullptr;
+		}
+
+		Instance* getParentUntilIsA(std::string className) {
+			Instance* current = this->Parent;
+			while (current != nullptr) {
+				if (current->isA(className)) {
+					return current;
+				}
+				current = current->Parent;
+			}
+			return nullptr;
+		}
+		Instance* getRoot() {
+			Instance* current = this;
+			while (current->Parent != nullptr) {
+				current = current->Parent;
+			};
+			return current;
+		}
+		
+		std::vector<Instance*> getDescendants() {
+			std::vector<Instance*> all;
+			fillDescendants(this, all);
+			return all;
+		}
+
+		void appendChild(Instance& i, bool e = true) {
+			if (i.isAncestorOf(this)) { return; }
+			
+			bool hadChildEarly = false;
+
+			i.ParentID = this->InstanceID;
+			if (i.Parent != nullptr) {
+				Instance* p = i.Parent;
+
+				p->removeChild(i, false);
+				if (e) {
+					p->_onChildMoved.fire(&i, "moved");
+				}
+
+				hadChildEarly = true;
+			};
+			i.Parent = this;
+			children.push_back(&i);
+
+			if (e) {
+				i.onMoved.fire(this);
+				Instance* current = this;
+				while (current != nullptr) {
+					current->_onChildMoved.fire(&i, hadChildEarly ? "moved" : "created");
+					current = current->Parent;
+				}
+			}
+		}
+		
+		void removeChild(Instance& i, bool e = true) {
+			if (i.ParentID == this->InstanceID) {
+				i.ParentID = "";
+				i.Parent = nullptr;
+				children.erase(std::remove(children.begin(), children.end(), &i), children.end());
+
+				if (e) {
+					i.onMoved.fire(nullptr);
+					Instance* current = this;
+					while (current != nullptr) {
+						current->_onChildMoved.fire(&i, "deleted");
+						current = current->Parent;
+					}
+				}
+			}
+		}
+
+		void fireOnAny(std::string data) {
+			Instance* current = this;
+			while (current != nullptr) {
+				current->_onAny.fire(this, data);
+				current = current->Parent;
+			}
+		}
+
+        Instance* findInstanceByID(std::string id) {
+            if (InstancesByID.count(id)) {
+                return InstancesByID[id];
+            }
+			return nullptr;
+        }
+        Instance& getInstanceByID(std::string id) {
+			// Фаллбэк
+			Instance* i = findInstanceByID(id);
+			if (i) {
+				return *i;
+			}
+			throw std::out_of_range("Instance not found :<");
+        }
+
+		bool propertyExists(PropertyID key) const {
+			return this->RegisteredProperties.count(key) > 0;
+		}
+		// фаллбэк
+		bool propertyExists(const std::string& key) const {
+			auto result = magic_enum::enum_cast<PropertyID>(key);
+			if (result.has_value()) {
+				return propertyExists(result.value());
+			} else {
+				throw std::out_of_range("Property ID doesnt exists");
+			}
+		}
+
+		std::unordered_map<PropertyID, PropertyValue>& getPropertiesName() { return this->RegisteredProperties; };
+		bool setProperty(PropertyID key, PropertyValue value, bool f = true, bool l = false, const std::string& whoami = "idk") {
+			if (!propertyExists(key)) return false;
+
+			if (f) {
+				onBeforePropertyChanged.fire(key, whoami);
+			}
+			
+			if (l && PropertiesData[key].canLerp) {
+				PropertiesData[key].lerping = true;
+				PropertiesData[key].lerpEnd = value;
+			} else {
+				if (PropertiesData[key].lerping) {
+					PropertiesData[key].lerping = false;
+					PropertiesData[key].lerpEnd = nullptr;
+				};
+				this->RegisteredProperties[key] = value;
+			}
+			
+			if (f) {
+				onPropertyChanged.fire(key, whoami);
+			
+				Instance* current = this;
+				while (current != nullptr) {
+					current->_onPropertyChanged.fire(this, key, whoami);
+					current = current->Parent;
+				}
+			}
+
+
+			this->PropertiesData[key].lastChanged = std::chrono::duration_cast<std::chrono::milliseconds>(
+				std::chrono::system_clock::now().time_since_epoch()
+			).count();
+			
+			return true;
+		}
+		// фаллбэк
+		bool setProperty(const std::string& key, PropertyValue value, bool f = true, bool l = false, const std::string& whoami = "idk") {
+			auto result = magic_enum::enum_cast<PropertyID>(key);
+			if (result.has_value()) {
+				return setProperty(result.value(), value, f, l, whoami);
+			} else {
+				throw std::out_of_range("Property ID doesnt exists");
+			}
+		}
+
+		PropertyValue& getCorrectlyProperty(PropertyID key) {
+			if (!propertyExists(key)) throw std::out_of_range("Propetry not found :<");
+			return this->RegisteredProperties[key];
+		}
+		
+		// фаллбэк
+		PropertyValue& getCorrectlyProperty(const std::string& key) {
+			auto result = magic_enum::enum_cast<PropertyID>(key);
+			if (result.has_value()) {
+				return getCorrectlyProperty(result.value());
+			} else {
+				throw std::out_of_range("Property ID doesnt exists");
+			}
+		}
+		
+		PropertyValue& operator[](PropertyID key) {
+			if (!propertyExists(key)) throw std::out_of_range("Propetry not found :<");
+			if (PropertiesData[key].lerping) return PropertiesData[key].lerpEnd;
+			return this->RegisteredProperties[key];
+		}
+		// фаллбэк
+		PropertyValue& operator[](const std::string& key) {
+			auto result = magic_enum::enum_cast<PropertyID>(key);
+			if (result.has_value()) {
+				return (*this)[result.value()];
+			} else {
+				throw std::out_of_range("Property ID doesnt exists");
+			}
+		}
+
+
+		void destroy(bool d = false) {
+			destroying = true;
+			this->onDestroy.fire();
+			for (Instance* child : children) {
+				child->Parent = nullptr;
+				child->ParentID = "";
+				child->destroy(d);
+			}
+			if (Parent) {
+				Parent->removeChild(*this);
+			}
+			if (d) delete this;
+		}
+		
+		// Сериализация(JSON)
+		nlohmann::json toJSON() {
+			nlohmann::json j;
+			j["ClassName"] = this->classNames.back();
+			j["InstanceID"] = this->InstanceID;
+			j["ParentID"] = this->ParentID;
+			j["OwnerID"] = this->OwnerID;
+			
+			// Свойства экземпляра в JSON
+			for (auto const& [name, value] : RegisteredProperties) {
+				std::string_view NameStr = magic_enum::enum_name(name);
+				//if (!NameStr) continue;
+				if (PropertiesData[name].lerping) {
+					j["Properties"][NameStr] = property_to_json(PropertiesData[name].lerpEnd);
+				} else {
+					j["Properties"][NameStr] = property_to_json(value);
+				}
+			}
+			
+			// Дети
+			j["Children"] = nlohmann::json::array();
+			for (Instance* i : children) {
+				if (!i->local) j["Children"].push_back(i->toJSON());
+			}
+			
+			return j;
+		}
+
+		virtual void update(float dt) {
+    		for (auto& [name, data] : PropertiesData) {
+        		if (data.canLerp && data.lerping) {
+					//std::cout << "[System] Lerping something :b" << std::endl;
+        		    // Берем текущее значение и цель
+        		    auto& current = RegisteredProperties[name];
+    	    	    auto& target = data.lerpEnd;
+
+					bool tooClose = false;
+
+					float alpha = 1.0f - exp(-5.0f * dt);
+					if (std::holds_alternative<Vec3>(target)) {
+						this->RegisteredProperties[name] = 
+							std::get<Vec3>(current)
+								.lerp(std::get<Vec3>(target), alpha);
+						tooClose = (
+							std::get<Vec3>(this->RegisteredProperties[name])
+							-
+							std::get<Vec3>(target)
+						).length() <= 0.01;
+					}
+					if (std::holds_alternative<CFrame>(target)) {
+						this->RegisteredProperties[name] = 
+							std::get<CFrame>(current)
+								.lerp(std::get<CFrame>(target), alpha);
+						tooClose = (
+							std::get<CFrame>(this->RegisteredProperties[name]).position
+							-
+							std::get<CFrame>(target).position
+						).length() <= 0.01;
+					}
+
+					if (tooClose) {
+						this->RegisteredProperties[name] = data.lerpEnd;
+						data.lerping = false;
+						data.lerpEnd = nullptr;
+					}
+    		    }
+    		}
+    		// Рекурсия по детям
+    		for (auto child : children) child->update(dt);
+		}
+
+		virtual ~Instance() {
+			if (destroying) return;
+			for (Instance* child : children) {
+				delete child;
+			}
+		};
+};
+

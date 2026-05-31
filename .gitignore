@@ -1,0 +1,16 @@
+# Сторонние зависимости, которые нужно самим качать (third-party)
+# Остальные я качаю через msys2(ucrt64)
+./bgfx.cmake
+./tinygltf
+./magic_enum
+
+# Тестируемые файлы
+./main.cpp
+./main1.cpp
+./main.exe
+./main1.exe
+
+# Билды
+./mainclient.exe
+./mainserver.exe
+./build

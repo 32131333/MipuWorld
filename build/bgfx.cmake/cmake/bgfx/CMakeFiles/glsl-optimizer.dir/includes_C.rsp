@@ -1,0 +1,1 @@
+-I"C:/dev/test/bgfx.cmake/bgfx/3rdparty/glsl-optimizer/include" -I"C:/dev/test/bgfx.cmake/bgfx/3rdparty/glsl-optimizer/src/glsl" -I"C:/dev/test/bgfx.cmake/bgfx/3rdparty/glsl-optimizer/src" -I"C:/dev/test/bgfx.cmake/bgfx/3rdparty/glsl-optimizer/src/mesa" -I"C:/dev/test/bgfx.cmake/bgfx/3rdparty/glsl-optimizer/src/mapi"

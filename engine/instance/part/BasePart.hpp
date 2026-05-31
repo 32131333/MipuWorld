@@ -1,0 +1,74 @@
+#pragma once
+
+#include "../Instance.hpp"
+#include "../assetmanager/assetmanager.hpp"
+#include <string>
+#include <vector>
+#include <algorithm>
+
+#include "../../structures/coords.hpp"
+#include "../../structures/color.hpp"
+
+class BasePart : public Instance {
+	public:
+		std::vector<Instance*> Constraints;
+		BasePart() : Instance() {
+			//className = "BasePart";
+			classNames.push_back("BasePart");
+			
+			registerProperty(PropertyID::CFrame, CFrame::zero(), PropertyData{ true, true });
+			registerProperty(PropertyID::Size, Vec3{10, 5, 2});
+			registerProperty(PropertyID::Anchored, false);
+			//registerProperty("CanCollide", true); не реализовано
+			registerProperty(PropertyID::Color, Color4::zero());
+
+			
+			registerProperty(PropertyID::Velocity, Vec3::zero(), PropertyData{ false, true });
+			registerProperty(PropertyID::RotVelocity, Vec3::zero(), PropertyData{ false, true });
+			registerProperty(PropertyID::AngularFactor, Vec3{1.0f, 1.0f, 1.0f});
+
+			registerProperty(PropertyID::Mass, 1.0f);
+			registerProperty(PropertyID::Shape, 0);
+
+			// Материал
+			registerProperty(PropertyID::Emissive, 0.0f);
+		}
+		void addConstraint(Instance* c) {
+			if (c->isA("Constraint")) {
+				this->Constraints.push_back(c);
+			}
+		}
+		void removeConstraint(Instance* c) {
+			auto it = this->Constraints.begin();
+			while (it != this->Constraints.end()) {
+				if (*it == c) {
+					this->Constraints.erase(it);
+					break;
+				} else {
+					++it;
+				}
+			}
+		}
+};
+
+class Part : public BasePart {
+	public:
+		Part() : BasePart() {
+			//className = "Part";
+			classNames.push_back("Part");
+		}
+};
+
+class MeshPart : public BasePart, public UsingAssets {
+	public:
+		MeshPart() : BasePart(), UsingAssets(this) {
+			classNames.push_back("MeshPart");
+
+			registerProperty(PropertyID::Asset, "");
+			bindPropertyWithAsset(PropertyID::Asset, 1); // type 1 is a GLB Mesh
+
+			registerProperty(PropertyID::ForcePhysicsBodyToPrimitive, false);
+
+			setProperty(PropertyID::Size, Vec3{1, 1, 1});
+		}
+};

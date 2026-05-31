@@ -1,0 +1,49 @@
+#pragma once
+
+#include "../Instance.hpp"
+#include "../../structures/coords.hpp"
+#include "../../structures/color.hpp"
+
+class World : public Instance {
+	protected:
+		
+	public:
+		World() : Instance() {
+			//className = "World";
+			classNames.push_back("World");
+
+			registerProperty("Gravity", Vec3{0, -9.81f, 0});
+		}
+		
+};
+
+class Lightning : public Instance {
+	public:
+		Lightning() : Instance() {
+			//className = "Lightning";
+			classNames.push_back("Lightning");
+
+			registerProperty("Time", 21600); // 86400 секунд
+			registerProperty("Brightness", 1.0f); // Я не знаю, какая должна быть яркость, поэтому пускай будет 1
+			
+			// Свойства нативного неба
+			registerProperty("SkyColor", Color4{135, 206, 235, 255}); // Вроде бы цвет неба
+			// Вроде бы пока все :<
+
+			registerProperty("FogEnabled", true);
+			registerProperty("FogColor", Color4{135, 206, 235, 255}); // Обычно совпадает с небом
+			registerProperty("FogStart", 10.0f);
+			registerProperty("FogEnd", 500.0f);
+
+			registerProperty("OutdoorAmbient", 0.45f);
+
+			registerProperty("HemiStrength", 1.0f);
+			registerProperty("GroundColor", Color4{74, 55, 40, 255});
+
+			/*registerProperty("SkyTopColor", Color4{135, 206, 235, 255});
+			registerProperty("SkyHorizonColor", Color4{255, 137, 33, 255});
+			registerProperty("SkyBottomColor", Color4{102, 86, 71, 255});
+
+			registerProperty("UseGradientSky", true);*/
+		}
+};

@@ -1,0 +1,222 @@
+#pragma once
+#include "Instance.hpp"
+#include "InstanceFactory.hpp"
+#include <nlohmann/json.hpp>
+
+#include "../binarypackets.hpp"
+
+
+#include "Instance.hpp"
+
+PropertyValue readPropertyValue(BinaryReader& reader, StrictPropertyType type) {
+    switch (type) {
+        case StrictPropertyType::Integer:
+            return reader.read<int>();
+
+        case StrictPropertyType::Float:
+            return reader.read<float>();
+
+        case StrictPropertyType::Bool:
+            return reader.read<uint8_t>() != 0;
+
+        case StrictPropertyType::String:
+            return reader.readString();
+
+        case StrictPropertyType::Vector3: {
+            float x = reader.read<float>();
+            float y = reader.read<float>();
+            float z = reader.read<float>();
+            return Vec3{x, y, z};
+        }
+
+        case StrictPropertyType::CFrame: {
+            float px = reader.read<float>();
+            float py = reader.read<float>();
+            float pz = reader.read<float>();
+            float pitch = reader.read<float>();
+            float yaw = reader.read<float>();
+            float roll = reader.read<float>();
+            return CFrame{px, py, pz, pitch, yaw, roll};
+        }
+
+        case StrictPropertyType::Rotation: {
+            float pitch = reader.read<float>();
+            float yaw = reader.read<float>();
+            float roll = reader.read<float>();
+            return Rotation{pitch, yaw, roll};
+        }
+
+        case StrictPropertyType::Color: {
+            int r = reader.read<int>();
+            int g = reader.read<int>();
+            int b = reader.read<int>();
+            int a = reader.read<int>();
+            return Color4{r, g, b, a};
+        }
+
+        default:
+            return nullptr;
+    }
+}
+
+void writePropertyValue(BinaryPacket& b, const PropertyValue& prop, StrictPropertyType type) {
+    switch (type) {
+        case StrictPropertyType::Integer: b.write(std::get<int>(prop)); break;
+        case StrictPropertyType::Float:   b.write(std::get<float>(prop)); break;
+        case StrictPropertyType::Bool:    b.write((uint8_t)std::get<bool>(prop)); break;
+        case StrictPropertyType::String:  b.writeString(std::get<std::string>(prop)); break;
+        case StrictPropertyType::Vector3: {
+            auto v = std::get<Vec3>(prop);
+            b.write(v.x); b.write(v.y); b.write(v.z);
+            break;
+        }
+        case StrictPropertyType::CFrame: {
+            auto cf = std::get<CFrame>(prop);
+            b.write(cf.position.x); b.write(cf.position.y); b.write(cf.position.z);
+            b.write(cf.rotation.pitch); b.write(cf.rotation.yaw); b.write(cf.rotation.roll);
+            break;
+        }
+        // Добавь Color4 и Rotation по аналогии
+		
+        case StrictPropertyType::Rotation: {
+            auto d = std::get<Rotation>(prop);
+			b.write(d.pitch);b.write(d.yaw);b.write(d.roll);
+			break;
+		}
+
+        case StrictPropertyType::Color: {
+            auto d = std::get<Color4>(prop);
+			b.write(d.r);b.write(d.g);b.write(d.b);b.write(d.a);
+			break;
+		}
+    }
+}
+
+Instance* deserializeInstanceRecursive(BinaryReader& reader) {
+    // 1. Читаем заголовок объекта
+    std::string className = reader.readString();
+    std::string instanceID = reader.readString();
+    std::string ownerID = reader.readString();
+
+    // 2. Создаем пустой объект нужного класса через фабрику
+    Instance* obj = InstanceFactory::getInstance().create(className);
+    if (!obj) {
+        std::cout << "[Deserializer] ERROR: Failed to create instance of class: " << className << std::endl;
+        return nullptr;
+    }
+
+    obj->InstanceID = instanceID;
+    obj->OwnerID = ownerID;
+
+    // 3. Считываем и применяем свойства
+    uint16_t propertyCount = reader.read<uint16_t>();
+    for (uint16_t i = 0; i < propertyCount; ++i) {
+        PropertyID propID = static_cast<PropertyID>(reader.read<uint16_t>());
+        StrictPropertyType propType = static_cast<StrictPropertyType>(reader.read<uint8_t>());
+
+        PropertyValue val = readPropertyValue(reader, propType);
+        
+        // false — чтобы изменение свойств при инициализации мира не пыталось реплицироваться обратно на сервер
+        obj->setProperty(propID, val, true); 
+    }
+
+    // 4. Рекурсивно считываем и добавляем детей
+    uint16_t childCount = reader.read<uint16_t>();
+    for (uint16_t i = 0; i < childCount; ++i) {
+        Instance* child = deserializeInstanceRecursive(reader);
+        if (child) {
+            // false — не вызываем события репликации/модификации при сборке дерева
+            obj->appendChild(*child, true); 
+        }
+    }
+
+    return obj;
+}
+
+void serializeInstanceRecursive(Instance* i, BinaryPacket& b) {
+    if (!i || i->local) return; // Защита от пустых указателей
+
+    // 1. Имя класса
+    // Используем back(), так как это самый актуальный класс в иерархии[cite: 3]
+    b.writeString(i->classNames.back()); 
+    
+    // 2. Идентификаторы
+    b.writeString(i->InstanceID);
+    // Важно: если OwnerID пустой, writeString должен записать 0 (uint8_t или uint16_t длины)[cite: 3]
+    b.writeString(i->OwnerID); 
+
+    // 3. Свойства
+    auto& props = i->getPropertiesName();
+    // Пишем количество свойств. uint16_t хватит за глаза[cite: 3]
+    b.write((uint16_t)props.size()); 
+    
+    for (auto const& [id, value] : props) {
+        // Записываем ID свойства (это enum)[cite: 3]
+        b.write((uint16_t)id); 
+        
+        // Записываем ТИП свойства перед значением. 
+        // Это КРИТИЧНО для клиента, чтобы он знал, как парсить variant!
+        StrictPropertyType pType = i->PropertiesData[id].type;
+        b.write((uint8_t)pType); 
+
+        writePropertyValue(b, value, pType);
+    }
+
+    // 4. Дети (Рекурсия)
+    uint16_t childCount = 0;
+    for (auto c : i->children) {
+        if (c && !c->local) childCount++;
+    }
+    
+    b.write(childCount);
+    for (auto c : i->children) {
+        if (c && !c->local) {
+            serializeInstanceRecursive(c, b);
+        }
+    }
+}
+
+
+
+
+
+
+// Переименовал в dInstance для соответствия вызову внутри рекурсии
+Instance* dInstance(const nlohmann::json& j) {
+    std::string className = j["ClassName"];
+    Instance* obj = InstanceFactory::getInstance().create(className);
+    
+    if (!obj) return nullptr;
+
+    if (j.contains("InstanceID")) obj->InstanceID = j["InstanceID"];
+    if (j.contains("ParentID")) obj->ParentID = j["ParentID"]; // Это поле обновится при appendChild, но для верности оставляем
+    if (j.contains("OwnerID")) obj->OwnerID = j["OwnerID"]; // В случае присутствия этого поля, Owner лениво прогрузится
+
+    // Загружаем свойства
+    if (j.contains("Properties")) {
+        for (auto it = j["Properties"].begin(); it != j["Properties"].end(); ++it) {
+            // Используем твою функцию string_to_property из Instance.hpp
+            obj->setProperty(it.key(), string_to_property(it.value()), false);
+        }
+    }
+    
+    // Рекурсия по детям
+    if (j.contains("Children")) {
+        for (auto const& childJson : j["Children"]) {
+            Instance* child = dInstance(childJson);
+            if (child) {
+                obj->appendChild(*child, true); // appendChild корректно свяжет Parent/Child
+            }
+        }
+    }
+    
+    return obj;
+}
+
+Instance* InstanceFromString(std::string s) {
+    try {
+        return dInstance(nlohmann::json::parse(s));
+    } catch (...) { // Добавили три точки в catch
+        return nullptr;
+    }
+}
