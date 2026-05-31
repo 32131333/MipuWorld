@@ -1,0 +1,64 @@
+{
+  "ClassName": "Game",
+  "Properties": { "Name": "навайбкоденный обби(да, я великий хакир)" },
+  "Children": [
+    {
+      "ClassName": "Lightning",
+      "Properties": {
+        "Brightness": 1.0,
+        "FogEnabled": false,
+        "Name": "Atmosphere",
+        "SkyColor": "#A0D8EF",
+        "Time": 12000,
+        "OutdoorAmbient": 0.45
+      }
+    },
+    {
+      "ClassName": "World",
+      "Properties": { "Gravity": "v:0.0,-9.8,0.0", "Name": "Instance" },
+      "Children": [
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Anchored": true,
+            "CFrame": "cf:0.0, 5.0, 0.0; 0.0, 0.0, 0.0",
+            "Color": "#32CD32",
+            "Name": "Spawn_Platform",
+            "Size": "v:20.0, 2.0, 20.0"
+          }
+        },
+        { "ClassName": "Part", "Properties": { "Anchored": true, "CFrame": "cf:0.0, 7.0, 25.0; 0.0, 0.0, 0.0", "Color": "#FF0000", "Name": "Step_1", "Size": "v:8.0, 1.0, 8.0" } },
+        { "ClassName": "Part", "Properties": { "Anchored": true, "CFrame": "cf:10.0, 9.0, 35.0; 0.0, 0.0, 0.0", "Color": "#FF7F00", "Name": "Step_2", "Size": "v:8.0, 1.0, 8.0" } },
+        
+        { "ClassName": "Part", "Properties": { "Anchored": true, "CFrame": "cf:0.0, 10.0, 60.0; 0.0, 0.0, 0.0", "Color": "#808080", "Name": "Spiral_Center", "Size": "v:2.0, 40.0, 2.0" } },
+        { "ClassName": "Part", "Properties": { "Anchored": true, "CFrame": "cf:5.0, 12.0, 60.0; 0.0, 0.0, 0.0", "Color": "#FF0000", "Name": "Rainbow_Spiral_1", "Size": "v:4.0, 0.5, 4.0" } },
+        { "ClassName": "Part", "Properties": { "Anchored": true, "CFrame": "cf:3.5, 15.0, 63.5; 0.0, 45.0, 0.0", "Color": "#FF7F00", "Name": "Rainbow_Spiral_2", "Size": "v:4.0, 0.5, 4.0" } },
+        { "ClassName": "Part", "Properties": { "Anchored": true, "CFrame": "cf:0.0, 18.0, 65.0; 0.0, 90.0, 0.0", "Color": "#FFFF00", "Name": "Rainbow_Spiral_3", "Size": "v:4.0, 0.5, 4.0" } },
+        { "ClassName": "Part", "Properties": { "Anchored": true, "CFrame": "cf:-3.5, 21.0, 63.5; 0.0, 135.0, 0.0", "Color": "#00FF00", "Name": "Rainbow_Spiral_4", "Size": "v:4.0, 0.5, 4.0" } },
+        { "ClassName": "Part", "Properties": { "Anchored": true, "CFrame": "cf:-5.0, 24.0, 60.0; 0.0, 180.0, 0.0", "Color": "#00FFFF", "Name": "Rainbow_Spiral_5", "Size": "v:4.0, 0.5, 4.0" } },
+        { "ClassName": "Part", "Properties": { "Anchored": true, "CFrame": "cf:-3.5, 27.0, 56.5; 0.0, 225.0, 0.0", "Color": "#0000FF", "Name": "Rainbow_Spiral_6", "Size": "v:4.0, 0.5, 4.0" } },
+        { "ClassName": "Part", "Properties": { "Anchored": true, "CFrame": "cf:0.0, 30.0, 55.0; 0.0, 270.0, 0.0", "Color": "#8B00FF", "Name": "Rainbow_Spiral_7", "Size": "v:4.0, 0.5, 4.0" } },
+
+        { "ClassName": "Part", "Properties": { "Anchored": true, "CFrame": "cf:0.0, 31.0, 100.0; 0.0, 0.0, 0.0", "Color": "#FFFFFF", "Name": "Checker_Platform", "Size": "v:20.0, 1.0, 20.0" } },
+        { "ClassName": "Part", "Properties": { "Anchored": true, "CFrame": "cf:5.0, 33.0, 125.0; 0.0, 0.0, 0.0", "Color": "#111111", "Name": "Chess_1", "Size": "v:4.0, 1.0, 4.0" } },
+        { "ClassName": "Part", "Properties": { "Anchored": true, "CFrame": "cf:-5.0, 33.0, 135.0; 0.0, 0.0, 0.0", "Color": "#EEEEEE", "Name": "Chess_2", "Size": "v:4.0, 1.0, 4.0" } },
+        { "ClassName": "Part", "Properties": { "Anchored": true, "CFrame": "cf:5.0, 33.0, 145.0; 0.0, 0.0, 0.0", "Color": "#111111", "Name": "Chess_3", "Size": "v:4.0, 1.0, 4.0" } },
+
+        { "ClassName": "Part", "Properties": { "Anchored": true, "CFrame": "cf:0.0, 34.0, 180.0; 0.0, 0.0, 0.0", "Color": "#A9A9A9", "Name": "Thin_Bridge", "Size": "v:1.5, 0.5, 50.0" } },
+
+        { "ClassName": "Part", "Properties": { "Anchored": true, "CFrame": "cf:0.0, 35.0, 220.0; 0.0, 0.0, 0.0", "Color": "#FF4500", "Name": "Lava_Jump_Area", "Size": "v:15.0, 1.0, 15.0" } },
+        { "ClassName": "Part", "Properties": { "Anchored": true, "CFrame": "cf:0.0, 38.0, 240.0; 0.0, 0.0, 0.0", "Color": "#FF0000", "Name": "Lava_Bar_1", "Size": "v:12.0, 2.0, 2.0" } },
+        { "ClassName": "Part", "Properties": { "Anchored": true, "CFrame": "cf:0.0, 38.0, 255.0; 0.0, 0.0, 0.0", "Color": "#FF0000", "Name": "Lava_Bar_2", "Size": "v:12.0, 2.0, 2.0" } },
+
+        { "ClassName": "Part", "Properties": { "Anchored": true, "CFrame": "cf:0.0, 40.0, 280.0; 0.0, 0.0, 0.0", "Color": "#00FF7F", "Name": "Head_Hitter_Base", "Size": "v:10.0, 1.0, 30.0" } },
+        { "ClassName": "Part", "Properties": { "Anchored": true, "CFrame": "cf:0.0, 46.0, 280.0; 0.0, 0.0, 0.0", "Color": "#333333", "Name": "Low_Ceiling", "Size": "v:10.0, 1.0, 30.0" } },
+
+        { "ClassName": "Part", "Properties": { "Anchored": true, "CFrame": "cf:15.0, 45.0, 320.0; 0.0, 0.0, 0.0", "Color": "#1E90FF", "Name": "Side_Step_1", "Size": "v:5.0, 1.0, 5.0" } },
+        { "ClassName": "Part", "Properties": { "Anchored": true, "CFrame": "cf:0.0, 50.0, 340.0; 0.0, 0.0, 0.0", "Color": "#1E90FF", "Name": "Side_Step_2", "Size": "v:5.0, 1.0, 5.0" } },
+        { "ClassName": "Part", "Properties": { "Anchored": true, "CFrame": "cf:-15.0, 55.0, 360.0; 0.0, 0.0, 0.0", "Color": "#1E90FF", "Name": "Side_Step_3", "Size": "v:5.0, 1.0, 5.0" } },
+
+        { "ClassName": "Part", "Properties": { "Anchored": true, "CFrame": "cf:0.0, 60.0, 400.0; 0.0, 0.0, 0.0", "Color": "#FFD700", "Emissive": 1.5, "Name": "VICTORY_PLATE", "Size": "v:25.0, 2.0, 25.0" } }
+      ]
+    }
+  ]
+}

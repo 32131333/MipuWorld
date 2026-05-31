@@ -1,0 +1,262 @@
+{
+  "ClassName": "Game",
+  "Properties": {
+    "Name": "game"
+  },
+  "Children": [
+    {
+      "ClassName": "Lightning",
+      "Properties": {
+        "Brightness": 1.0,
+        "FogColor": "#0A0A1F",
+        "FogEnabled": true,
+        "FogEnd": 800.0,
+        "FogStart": 50.0,
+        "Name": "Atmosphere",
+        "SkyColor": "#0A0A1F",
+        "Time": 20000,
+        "OutdoorAmbient": 0.5
+      }
+    },
+    {
+      "ClassName": "World",
+      "Properties": {
+        "Gravity": "v:0.000000,-9.81000,0.000000",
+        "Name": "Instance"
+      },
+      "Children": [
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Anchored": true,
+            "CFrame": "cf:0.0, -1.0, 0.0; 0.0, 0.0, 0.0",
+            "Color": "#222222",
+            "Name": "Baseplate",
+            "Shape": 0,
+            "Size": "v:1000.0, 2.0, 1000.0"
+          }
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Anchored": true,
+            "CFrame": "cf:0.0, 0.1, 80.0; 0.0, 0.0, 0.0",
+            "Color": "#111111",
+            "Name": "Road",
+            "Shape": 0,
+            "Size": "v:1000.0, 0.2, 40.0"
+          }
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Anchored": true,
+            "CFrame": "cf:0.0, 25.0, 0.0; 0.0, 0.0, 0.0",
+            "Color": "#444444",
+            "Name": "Office_Core",
+            "Shape": 0,
+            "Size": "v:10.0, 50.0, 10.0"
+          }
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Anchored": true,
+            "CFrame": "cf:0.0, 0.5, 0.0; 0.0, 0.0, 0.0",
+            "Color": "#333333",
+            "Name": "Office_Floor_1",
+            "Shape": 0,
+            "Size": "v:60.0, 1.0, 60.0"
+          }
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Anchored": true,
+            "CFrame": "cf:0.0, 25.0, 0.0; 0.0, 0.0, 0.0",
+            "Color": "#333333",
+            "Name": "Office_Floor_2",
+            "Shape": 0,
+            "Size": "v:60.0, 1.0, 60.0"
+          }
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Anchored": true,
+            "CFrame": "cf:0.0, 50.0, 0.0; 0.0, 0.0, 0.0",
+            "Color": "#333333",
+            "Name": "Office_Roof",
+            "Shape": 0,
+            "Size": "v:65.0, 2.0, 65.0"
+          }
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Anchored": true,
+            "CFrame": "cf:30.0, 25.0, 0.0; 0.0, 0.0, 0.0",
+            "Color": "#88CCFF44",
+            "Name": "Glass_Wall_Right",
+            "Shape": 0,
+            "Size": "v:1.0, 50.0, 60.0"
+          }
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Anchored": true,
+            "CFrame": "cf:-30.0, 25.0, 0.0; 0.0, 0.0, 0.0",
+            "Color": "#88CCFF44",
+            "Name": "Glass_Wall_Left",
+            "Shape": 0,
+            "Size": "v:1.0, 50.0, 60.0"
+          }
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Anchored": true,
+            "CFrame": "cf:0.0, 25.0, 30.0; 0.0, 0.0, 0.0",
+            "Color": "#88CCFF44",
+            "Name": "Glass_Wall_Front",
+            "Shape": 0,
+            "Size": "v:60.0, 50.0, 1.0"
+          }
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Anchored": true,
+            "CFrame": "cf:35.0, 5.0, 60.0; 0.0, 0.0, 0.0",
+            "Color": "#555555",
+            "Name": "Lamp_Post",
+            "Shape": 0,
+            "Size": "v:1.0, 10.0, 1.0"
+          }
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Anchored": true,
+            "CFrame": "cf:35.0, 10.5, 60.0; 0.0, 0.0, 0.0",
+            "Color": "#ffff2b",
+            "Name": "Lamp_Glow",
+            "Emissive": 1.0,
+            "Shape": 1,
+            "Size": "v:4.5, 4.5, 4.5"
+          }
+        },
+        {
+          "ClassName": "MeshPart",
+          "Properties": {
+            "Anchored": false,
+            "Asset": "asset://teststar1.glb",
+            "CFrame": "cf:90.0, 0.5, -40.0; 0.0, 0.0, 0.0",
+            "Color": "#FFFFFF",
+            "Name": "star",
+            "Shape": 0,
+            "Size": "v:3.0, 3.0, 3.0"
+          }
+        },
+        {
+          "ClassName": "MeshPart",
+          "Properties": {
+            "Anchored": false,
+            "Asset": "asset://teststar2.glb",
+            "CFrame": "cf:95.0, 0.5, -40.0; 0.0, 0.0, 0.0",
+            "Color": "#FFFFFF",
+            "Name": "star1",
+            "Shape": 0,
+            "Size": "v:3.0, 3.0, 3.0"
+          }
+        },
+        {
+          "ClassName": "MeshPart",
+          "Properties": {
+            "Anchored": false,
+            "Asset": "asset://teststar3.glb",
+            "CFrame": "cf:100.0, 0.5, -40.0; 0.0, 0.0, 0.0",
+            "Color": "#FFFFFF",
+            "Name": "star2",
+            "Shape": 0,
+            "Size": "v:3.0, 3.0, 3.0"
+          }
+        },
+        {
+          "ClassName": "MeshPart",
+          "Properties": {
+            "Anchored": false,
+            "Asset": "asset://test.glb",
+            "CFrame": "cf:90.0, 0.5, 40.0; 0.0, 63.0, 0.0",
+            "Color": "#FFFFFF",
+            "Name": "Art_Statue",
+            "Shape": 0,
+            "Size": "v:1.0, 1.0, 1.0",
+            "Mass": 50000.0
+          }
+        },
+        {
+          "ClassName": "MeshPart",
+          "Properties": {
+            "Anchored": false,
+            "Asset": "asset://can.glb",
+            "CFrame": "cf:45.0, 1.0, -50.0; 0.0, 0.0, 0.0",
+            "Color": "#FFD700",
+            "Name": "Gold_Can",
+            "Shape": 0,
+            "Size": "v:1.0, 1.0, 1.0"
+          }
+        },
+        {
+          "ClassName": "MeshPart",
+          "Properties": {
+            "Anchored": false,
+            "Asset": "asset://can.glb",
+            "CFrame": "cf:100.0, 1.0, -50.0; 0.0, 0.0, 0.0",
+            "Color": "#FFD700",
+            "Name": "idk",
+            "Shape": 0,
+            "Size": "v:10.0, 5.0, 2.0"
+          }
+        },
+        {
+          "ClassName": "MeshPart",
+          "Properties": {
+            "Anchored": false,
+            "Asset": "asset://ai_generated_mesh.glb",
+            "CFrame": "cf:312.0, 1.0, -50.0; 0.0, 0.0, 0.0",
+            "Color": "#FFD700",
+            "Name": "idk",
+            "Shape": 0,
+            "Size": "v:100.0, 100.0, 100.0"
+          }
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Anchored": true,
+            "CFrame": "cf:-50.0, 0.2, 80.0; 0.0, 0.0, 0.0",
+            "Color": "#FFFFFF",
+            "Name": "Road_Stripes",
+            "Shape": 0,
+            "Size": "v:20.0, 0.1, 2.0"
+          }
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Anchored": false,
+            "CFrame": "cf:10.0, 500.0, 10.0; 0.0, 0.0, 0.0",
+            "Color": "#FF0000",
+            "Name": "Physics_Test_Ball",
+            "Shape": 1,
+            "Size": "v:4.0, 4.0, 4.0",
+            "Velocity": "v:10.0, 0.0, 0.0",
+            "RotVelocity": "v:10.0, 0.0, 0.0"
+          }
+        }
+      ]
+    }
+  ]
+}
