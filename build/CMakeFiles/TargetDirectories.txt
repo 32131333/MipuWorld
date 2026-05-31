@@ -1,4 +1,0 @@
-C:/dev/test/build/CMakeFiles/mainclient.dir
-C:/dev/test/build/CMakeFiles/mainserver.dir
-C:/dev/test/build/CMakeFiles/edit_cache.dir
-C:/dev/test/build/CMakeFiles/rebuild_cache.dir

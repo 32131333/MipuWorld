@@ -1,1 +1,0 @@
--IC:/dev/test/client -IC:/dev/test/engine -IC:/dev/test/bgfx.cmake/bgfx/include -IC:/dev/test/bgfx.cmake/bx/include -IC:/dev/test/bgfx.cmake/bimg/include -IC:/dev/test/tinygltf -IC:/dev/test/magic_enum

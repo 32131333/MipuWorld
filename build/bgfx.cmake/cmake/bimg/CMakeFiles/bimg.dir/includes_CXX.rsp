@@ -1,1 +1,0 @@
--IC:/dev/test/bgfx.cmake/bimg/include -I"C:/dev/test/bgfx.cmake/bimg/3rdparty/astc-encoder/include" -IC:/dev/test/bgfx.cmake/bimg/3rdparty/tinyexr/deps -IC:/dev/test/bgfx.cmake/bx/include -IC:/dev/test/bgfx.cmake/bx/3rdparty -IC:/dev/test/bgfx.cmake/bx/include/compat/mingw

@@ -1,3 +1,0 @@
-"C:\Program Files\CMake\bin\cmake.exe" -E rm -f CMakeFiles\example-16-shadowmaps.dir/objects.a
-C:\msys64\ucrt64\bin\ar.exe qc CMakeFiles\example-16-shadowmaps.dir/objects.a @CMakeFiles\example-16-shadowmaps.dir\objects1.rsp
-C:\msys64\ucrt64\bin\c++.exe  -msse4.2 -mwindows -Wl,--whole-archive CMakeFiles\example-16-shadowmaps.dir/objects.a -Wl,--no-whole-archive -o example-16-shadowmaps.exe -Wl,--out-implib,libexample-16-shadowmaps.dll.a -Wl,--major-image-version,0,--minor-image-version,0 @CMakeFiles\example-16-shadowmaps.dir\linkLibs.rsp

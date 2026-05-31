@@ -1,2 +1,0 @@
-C:\msys64\ucrt64\bin\ar.exe qc libfcpp.a CMakeFiles/fcpp.dir/__/__/bgfx/3rdparty/fcpp/cpp1.c.obj CMakeFiles/fcpp.dir/__/__/bgfx/3rdparty/fcpp/cpp2.c.obj CMakeFiles/fcpp.dir/__/__/bgfx/3rdparty/fcpp/cpp3.c.obj CMakeFiles/fcpp.dir/__/__/bgfx/3rdparty/fcpp/cpp4.c.obj CMakeFiles/fcpp.dir/__/__/bgfx/3rdparty/fcpp/cpp5.c.obj CMakeFiles/fcpp.dir/__/__/bgfx/3rdparty/fcpp/cpp6.c.obj
-C:\msys64\ucrt64\bin\ranlib.exe libfcpp.a

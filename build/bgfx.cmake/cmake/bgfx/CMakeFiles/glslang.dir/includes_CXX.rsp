@@ -1,1 +1,0 @@
--IC:/dev/test/bgfx.cmake/bgfx/3rdparty/glslang -IC:/dev/test/bgfx.cmake/bgfx/3rdparty/glslang/glslang/Public -IC:/dev/test/bgfx.cmake/bgfx/3rdparty/glslang/glslang/Include -IC:/dev/test/bgfx.cmake/bgfx/3rdparty/glslang/.. -I"C:/dev/test/bgfx.cmake/bgfx/3rdparty/spirv-tools/include" -I"C:/dev/test/bgfx.cmake/bgfx/3rdparty/spirv-tools/source"

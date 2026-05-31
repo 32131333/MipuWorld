@@ -1,1 +1,0 @@
-  -LC:/dev/test/bgfx.cmake/cmake  -lSDL2main -lSDL2 -mconsole C:/dev/test/bgfx.cmake/cmake/bgfx/libbgfx.a C:/dev/test/bgfx.cmake/cmake/bx/libbx.a C:/dev/test/bgfx.cmake/cmake/bimg/libbimg.a -lenet -lws2_32 -lwinmm C:/msys64/ucrt64/lib/libJolt.dll.a -lkernel32 -luser32 -lgdi32 -lwinspool -lshell32 -lole32 -loleaut32 -luuid -lcomdlg32 -ladvapi32 
