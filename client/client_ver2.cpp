@@ -32,6 +32,7 @@ int drawableWidth, drawableHeight;
 MeshMap Meshes;
 
 bgfx::ProgramHandle shaderProgram = BGFX_INVALID_HANDLE;
+bgfx::ProgramHandle lightProgram = BGFX_INVALID_HANDLE;
 
 #include "idk/rootDrawer.hpp"
 #include "idk/handleEvent.hpp"
@@ -89,7 +90,9 @@ int main(int argc, char* argv[]) {
 
     PosColorVertex::init();
     Meshes["Primitive"] = initiliazePrimitives();
+    initQuad();
     shaderProgram = loadShaderProgram("shaders/vs_simple.bin", "shaders/fs_simple.bin");
+    lightProgram = loadShaderProgram("shaders/vs_light.bin", "shaders/fs_light.bin");
     initializeUniformHandle();
 
     bgfx::setState(BGFX_STATE_DEFAULT);
@@ -105,6 +108,9 @@ int main(int argc, char* argv[]) {
         addr = std::string(argv[1]);
     }
     GameClient client(addr);
+
+    
+    updateGBuffer(drawableWidth, drawableHeight);
     
     while (!quit) {
         while (SDL_PollEvent(&e) != 0) {
@@ -118,6 +124,8 @@ int main(int argc, char* argv[]) {
                 
                 bgfx::reset(static_cast<uint32_t>(drawableWidth), static_cast<uint32_t>(drawableHeight), BGFX_RESET_VSYNC);
                 bgfx::setViewRect(0, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
+                
+                updateGBuffer(drawableWidth, drawableHeight);
             }
             handleEvent(e, &client);
         }
@@ -157,8 +165,11 @@ int main(int argc, char* argv[]) {
         );
 
         bgfx::setViewTransform(0, glm::value_ptr(CameraViewMatrix), glm::value_ptr(CameraProjMatrix));
+        bgfx::setViewTransform(1, glm::value_ptr(CameraViewMatrix), glm::value_ptr(CameraProjMatrix));
+        //bgfx::setViewTransform(1, nullptr, nullptr);
 
         bgfx::touch(0);
+        bgfx::touch(1);
 
         // А здесь будет типо рендер всего дерева
         if (client.Root) {

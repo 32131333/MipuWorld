@@ -26,7 +26,8 @@ enum ClientPacketType : uint8_t {
 // Все значения свойств
 enum class PropertyID : uint8_t {
     Name,
-    CFrame, Size, Anchored, Color, Velocity, RotVelocity, AngularFactor, Mass, Shape, Emissive,
+    CFrame, Position,
+    Size, Anchored, Color, Velocity, RotVelocity, AngularFactor, Mass, Shape, Emissive,
     Asset, ForcePhysicsBodyToPrimitive,
     PrimaryPart,
     Gravity, Time, Brightness, SkyColor, FogEnabled, FogColor, FogStart, FogEnd, OutdoorAmbient,
@@ -34,10 +35,8 @@ enum class PropertyID : uint8_t {
     Character,
     Part0, Part1,
     Health, MaxHealth, RegenerationSpeed, WalkSpeed, RunSpeedMultipler, JumpPower,
-
-    // Новые свойства для Lightning
-    // В рамках обратной совместимости со старой версией ради теста, они добавлены в конец кода
-    HemiStrength, GroundColor, Camera
+    HemiStrength, GroundColor, Camera,
+    Intensity, Radius
 };
 
 enum class StrictPropertyType : uint8_t {

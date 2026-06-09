@@ -23,6 +23,20 @@ struct PosColorVertex {
 };
 bgfx::VertexLayout PosColorVertex::ms_layout;
 
+struct PosTexCoordVertex {
+    float x, y, z;
+    float u, v;
+
+    static void init() {
+        ms_layout
+            .begin()
+            .add(bgfx::Attrib::Position,  3, bgfx::AttribType::Float)
+            .add(bgfx::Attrib::TexCoord0, 2, bgfx::AttribType::Float)
+            .end();
+    }
+    static bgfx::VertexLayout ms_layout;
+};
+bgfx::VertexLayout PosTexCoordVertex::ms_layout;
 
 struct Mesh {
     bgfx::VertexBufferHandle vert = BGFX_INVALID_HANDLE;
@@ -49,6 +63,28 @@ struct Mesh {
         bgfx::setIndexBuffer(indx);
     }
 };
+
+
+bgfx::VertexBufferHandle s_quadVB = BGFX_INVALID_HANDLE;
+bgfx::IndexBufferHandle s_quadIB = BGFX_INVALID_HANDLE;
+
+void initQuad() {
+    PosTexCoordVertex::init();
+
+    PosTexCoordVertex vertices[] = {
+        { -1.0f,  1.0f, 0.0f,  0.0f, 0.0f },
+        {  1.0f,  1.0f, 0.0f,  1.0f, 0.0f },
+        { -1.0f, -1.0f, 0.0f,  0.0f, 1.0f },
+        {  1.0f, -1.0f, 0.0f,  1.0f, 1.0f },
+    };
+
+    uint16_t indices[] = { 0, 1, 2, 1, 3, 2 };
+
+    // ИСПОЛЬЗУЕМ bgfx::copy вместо bgfx::makeRef
+    s_quadVB = bgfx::createVertexBuffer(bgfx::copy(vertices, sizeof(vertices)), PosTexCoordVertex::ms_layout);
+    s_quadIB = bgfx::createIndexBuffer(bgfx::copy(indices, sizeof(indices)));
+}
+
 
 std::vector<Mesh> initiliazePrimitives() {
     std::vector<Mesh> result;

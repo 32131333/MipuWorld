@@ -92,9 +92,14 @@ target_link_libraries(tinygltf INTERFACE nlohmann_json::nlohmann_json)
 #)
 compile_shader(vs_simple vertex)
 compile_shader(fs_simple fragment)
+compile_shader(vs_light vertex)
+compile_shader(fs_light fragment)
 
 set_source_files_properties("${SHADER_BIN_DIR}/vs_simple.bin" PROPERTIES GENERATED TRUE)
 set_source_files_properties("${SHADER_BIN_DIR}/fs_simple.bin" PROPERTIES GENERATED TRUE)
+
+set_source_files_properties("${SHADER_BIN_DIR}/vs_light.bin" PROPERTIES GENERATED TRUE)
+set_source_files_properties("${SHADER_BIN_DIR}/fs_light.bin" PROPERTIES GENERATED TRUE)
 
 link_directories("C:/dev/test/bgfx.cmake/cmake")
 
@@ -102,6 +107,13 @@ add_executable(mainclient
     client/client_ver2.cpp
     "${SHADER_BIN_DIR}/vs_simple.bin"
     "${SHADER_BIN_DIR}/fs_simple.bin"
+    "${SHADER_BIN_DIR}/vs_light.bin"
+    "${SHADER_BIN_DIR}/fs_light.bin"
+)
+
+target_compile_definitions(mainclient PRIVATE 
+    $<$<CONFIG:Debug>:BX_CONFIG_DEBUG=1>
+    $<$<NOT:$<CONFIG:Debug>>:BX_CONFIG_DEBUG=0>
 )
 
 target_include_directories(mainclient PRIVATE client engine

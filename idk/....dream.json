@@ -1,0 +1,35 @@
+{
+  "ClassName": "Game",
+  "Properties": { "Name": "game" },
+  "Children": [
+    {
+      "ClassName": "Lightning",
+      "Properties": {
+      }
+    },
+    {
+      "ClassName": "World",
+      "Properties": { "Name": "Instance" },
+      "Children": [
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Anchored": true,
+            "CFrame": "cf:0.0, -5.0, 0.0; 0.0, 0.0, 0.0",
+            "Color": "#FFFFFF",
+            "Name": "baseplate",
+            "Size": "v:512.0, 10.0, 512.0"
+          }
+        },
+        {
+          "ClassName": "PointLight",
+          "Properties": {
+            "Position": "v:0.0, 1.0, 0.0",
+            "Radius": 10.0,
+            "Intensity": 10.0
+          }
+        }
+      ]
+    }
+  ]
+}

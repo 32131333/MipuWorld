@@ -19,6 +19,7 @@
 #include "assetmanager/assetmanager.hpp"
 #include "character/Character.hpp"
 #include "character/CharacterManagerService.hpp"
+#include "light/BaseLight.hpp"
 
 #define REGISTER_CLASS(T) \
     InstanceFactory::getInstance().registerClass(#T, []() { return new T(); })
@@ -30,7 +31,7 @@ void loadInstanceClasses() {
 	loaded = true; // В целом даже если ничо и не выйдет, в любом случае ничо не поменяю через repl
 
 	REGISTER_CLASS(Instance);
-	REGISTER_CLASS(BasePart);
+	// REGISTER_CLASS(BasePart);
 	REGISTER_CLASS(Model);
 	REGISTER_CLASS(World);
 	REGISTER_CLASS(Part);
@@ -47,6 +48,7 @@ void loadInstanceClasses() {
 	REGISTER_CLASS(AssetManager);
 	REGISTER_CLASS(Character);
 	REGISTER_CLASS(CharacterManagerService);
+	REGISTER_CLASS(PointLight);
     // factory.registerClass("Part", []() { return new Part(); });
 
 	std::cout << "[System] MipuWorld core instances is now initiliazed OvO" << std::endl;

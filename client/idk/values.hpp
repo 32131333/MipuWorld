@@ -1,12 +1,64 @@
 #pragma once
 
 #include <bgfx/bgfx.h>
+#include <bx/bx.h>
 
 
 bgfx::UniformHandle u_color = BGFX_INVALID_HANDLE;
 bgfx::UniformHandle u_lightDir = BGFX_INVALID_HANDLE;
+bgfx::UniformHandle u_Ambient = BGFX_INVALID_HANDLE;
+bgfx::UniformHandle u_Brightness = BGFX_INVALID_HANDLE;
+//bgfx::UniformHandle u_FogEnabled = BGFX_INVALID_HANDLE;
+
+bgfx::UniformHandle u_lightPos = BGFX_INVALID_HANDLE;
+bgfx::UniformHandle u_lightColor = BGFX_INVALID_HANDLE;
+bgfx::UniformHandle u_lightRadius = BGFX_INVALID_HANDLE;
+
+bgfx::UniformHandle s_gBufferAlbedo = BGFX_INVALID_HANDLE;
+bgfx::UniformHandle s_gBufferNormal = BGFX_INVALID_HANDLE;
+bgfx::UniformHandle s_gBufferDepth  = BGFX_INVALID_HANDLE;
+
+bgfx::TextureHandle gBufferTextures[3] = {
+    /*bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA8),  // Цвет
+    bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA16F), // Нормали
+    bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::D24)     // Глубина*/
+    // Размер и высота достается в основном цикле
+    BGFX_INVALID_HANDLE, BGFX_INVALID_HANDLE, BGFX_INVALID_HANDLE
+};
+bgfx::FrameBufferHandle gBuffer = BGFX_INVALID_HANDLE;
+
+void updateGBuffer(int width, int height) {
+    // Если буферы уже были созданы, сначала уничтожаем их, чтобы не было крашей при изменении окна
+    if (gBuffer.idx != bgfx::kInvalidHandle) {
+        bgfx::destroy(gBuffer);
+        bgfx::destroy(gBufferTextures[0]);
+        bgfx::destroy(gBufferTextures[1]);
+        bgfx::destroy(gBufferTextures[2]);
+    }
+
+    // Текстурные флаги: для MRT буферов важен корректный сэмпл
+    uint64_t textureFlags = BGFX_TEXTURE_RT | BGFX_SAMPLER_MIN_POINT | BGFX_SAMPLER_MAG_POINT;
+
+    gBufferTextures[0] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA8,  textureFlags); // Альбедо
+    gBufferTextures[1] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA16F, textureFlags); // Нормали
+    gBufferTextures[2] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::D24,    textureFlags); // Глубина
+
+    gBuffer = bgfx::createFrameBuffer(3, gBufferTextures, true);
+}
 
 void initializeUniformHandle() {
+    // После инициализации bgfx
     u_color = bgfx::createUniform("u_color", bgfx::UniformType::Vec4);
-    u_color = bgfx::createUniform("u_lightDir", bgfx::UniformType::Vec3);
+    u_lightDir = bgfx::createUniform("u_lightDir", bgfx::UniformType::Vec4);
+    u_Ambient = bgfx::createUniform("u_Ambient", bgfx::UniformType::Vec4);
+    u_Brightness = bgfx::createUniform("u_Brightness", bgfx::UniformType::Vec4);
+    //u_FogEnabled = bgfx::createUniform("u_FogEnabled", bgfx::UniformType::Bool);
+
+    u_lightPos   = bgfx::createUniform("u_lightPos", bgfx::UniformType::Vec4);
+    u_lightColor = bgfx::createUniform("u_lightColor", bgfx::UniformType::Vec4);
+    u_lightRadius= bgfx::createUniform("u_lightRadius", bgfx::UniformType::Vec4);
+
+    s_gBufferAlbedo = bgfx::createUniform("s_gBufferAlbedo", bgfx::UniformType::Sampler);
+    s_gBufferNormal = bgfx::createUniform("s_gBufferNormal", bgfx::UniformType::Sampler);
+    s_gBufferDepth  = bgfx::createUniform("s_gBufferDepth",  bgfx::UniformType::Sampler);
 }
