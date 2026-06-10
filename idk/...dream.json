@@ -14,6 +14,7 @@
         "FogStart": 400.0,
         "Name": "Lightning",
         "SkyColor": "#ffa3eb",
+        "HorizonColor": "#ffa3eb00",
         "Time": 20000,
         "OutdoorAmbient": 0.95
       }

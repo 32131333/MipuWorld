@@ -35,7 +35,7 @@ enum class PropertyID : uint8_t {
     Character,
     Part0, Part1,
     Health, MaxHealth, RegenerationSpeed, WalkSpeed, RunSpeedMultipler, JumpPower,
-    HemiStrength, GroundColor, Camera,
+    HorizonColor, Camera,
     Intensity, Radius
 };
 

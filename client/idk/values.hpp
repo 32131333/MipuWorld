@@ -16,7 +16,13 @@ bgfx::UniformHandle u_lightRadius = BGFX_INVALID_HANDLE;
 
 bgfx::UniformHandle s_gBufferAlbedo = BGFX_INVALID_HANDLE;
 bgfx::UniformHandle s_gBufferNormal = BGFX_INVALID_HANDLE;
-bgfx::UniformHandle s_gBufferDepth  = BGFX_INVALID_HANDLE;
+bgfx::UniformHandle s_gBufferDepth = BGFX_INVALID_HANDLE;
+
+bgfx::UniformHandle u_SkyColor = BGFX_INVALID_HANDLE;
+bgfx::UniformHandle u_SkyHorizonColor = BGFX_INVALID_HANDLE;
+
+bgfx::UniformHandle u_FogData = BGFX_INVALID_HANDLE;
+bgfx::UniformHandle u_FogColor = BGFX_INVALID_HANDLE;
 
 bgfx::TextureHandle gBufferTextures[3] = {
     /*bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA8),  // Цвет
@@ -61,4 +67,10 @@ void initializeUniformHandle() {
     s_gBufferAlbedo = bgfx::createUniform("s_gBufferAlbedo", bgfx::UniformType::Sampler);
     s_gBufferNormal = bgfx::createUniform("s_gBufferNormal", bgfx::UniformType::Sampler);
     s_gBufferDepth  = bgfx::createUniform("s_gBufferDepth",  bgfx::UniformType::Sampler);
+
+    u_SkyColor = bgfx::createUniform("u_skyColor", bgfx::UniformType::Vec4);
+    u_SkyHorizonColor = bgfx::createUniform("u_skyHorizonColor", bgfx::UniformType::Vec4);
+
+    u_FogData = bgfx::createUniform("u_FogData", bgfx::UniformType::Vec4);
+    u_FogColor = bgfx::createUniform("u_FogColor", bgfx::UniformType::Vec4);
 }

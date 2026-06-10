@@ -6,10 +6,18 @@ SAMPLER2D(s_gBufferAlbedo, 0);
 SAMPLER2D(s_gBufferNormal, 1);
 SAMPLER2D(s_gBufferDepth,  2);
 
-// ИСПРАВЛЕНО: Все юниформы строго vec4, как в C++!
 uniform vec4 u_lightPos;
 uniform vec4 u_lightColor;
 uniform vec4 u_lightRadius;
+
+uniform vec4 u_skyColor;
+uniform vec4 u_skyHorizonColor;
+
+uniform vec4 u_FogData;
+uniform vec4 u_FogColor;
+
+uniform vec4 u_Ambient;
+uniform vec4 u_Brightness;
 
 vec3 getPositionFromDepth(vec2 uv, float depth)
 {
@@ -22,14 +30,37 @@ vec3 getPositionFromDepth(vec2 uv, float depth)
     return worldPos.xyz;
 }
 
+
+vec3 getSkyColor(vec2 v, vec3 cameraPos) {
+    float horizontFactor = u_skyHorizonColor.w;
+    if (horizontFactor == 0.0) return u_skyColor.rgb;
+
+    vec3 worldPos = getPositionFromDepth(v, 1.0);
+
+    vec3 pixelDir = normalize(worldPos - cameraPos);
+
+    float verticalLook = pixelDir.y;
+
+    float skyFactor = clamp(verticalLook, 0.0, 1.0);
+    vec3 finalSkyColor = mix(u_skyColor.xyz, u_skyHorizonColor.xyz, 1-(pow(skyFactor, horizontFactor)));
+
+    return finalSkyColor;  
+}
+
 void main()
 {
+
     // 1. Получаем глубину. Если глубина равна 1.0 (или близка к ней) — это пустой фон!
     float depth = texture2D(s_gBufferDepth, v_texcoord0).x;
+    vec3 cameraPos = u_invView[3].xyz;
     
-    // Отсекаем пустой фон заднего плана, чтобы он не закрашивал экран мусором
-    if (depth >= 0.999) {
-        return; // Перестаем рисовать этот пиксель (останется фоновый цвет View 1)
+    if (depth >= 1) {
+        if (u_skyColor.w == 0.0) {
+            return;
+        }
+        
+        gl_FragColor = vec4(getSkyColor(v_texcoord0, cameraPos), 1.0);
+        return;
     }
 
     // 2. Считываем данные объектов
@@ -57,7 +88,21 @@ void main()
     float attenuation = max(0.0, 1.0 - (distance / lightRadius));
 
     // Финальный расчет цвета
-    vec3 finalColor = albedo.rgb * lightColor * diffuseFactor * attenuation;
+    vec3 finalColor = albedo.rgb * u_Brightness.x * max(lightColor * diffuseFactor * attenuation, u_Ambient.x);
+
+    //if (u_FogData.x == 1.0) {
+    //    vec3 fogColor = u_FogColor;
+    //    if (u_FogColor.w == 0.0) {
+    //        fogColor = getSkyColor(v_texcoord0, cameraPos);
+    //    }
+        
+    //    float fogStart = u_FogData.y;
+    //    float fogEnd = u_FogData.z;
+
+    //    float fogDistance = length(worldPos - cameraPos);
+    //    float fogFactor = clamp((fogEnd - fogDistance) / (fogEnd - fogStart), 0.0, 1.0);
+    //    finalColor = mix(fogColor, finalColor, fogFactor);
+    //}
 
     // ТЕСТОВЫЙ ВЫВОД №1: Закомментируй строку ниже, если хочешь увидеть реальный свет.
     // Если оставить эту строку, ты увидишь чистые нормали ТОЛЬКО НА ОБЪЕКТАХ, а фон пропадет.

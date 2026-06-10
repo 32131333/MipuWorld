@@ -27,7 +27,7 @@ class Lightning : public Instance {
 			registerProperty("Brightness", 1.0f); // Я не знаю, какая должна быть яркость, поэтому пускай будет 1
 			
 			// Свойства нативного неба
-			registerProperty("SkyColor", Color4{135, 206, 235, 255}); // Вроде бы цвет неба
+			registerProperty("SkyColor", Color4{26, 5, 255, 255}); // Вроде бы цвет неба
 			// Вроде бы пока все :<
 
 			registerProperty("FogEnabled", true);
@@ -37,8 +37,7 @@ class Lightning : public Instance {
 
 			registerProperty("OutdoorAmbient", 0.45f);
 
-			registerProperty("HemiStrength", 1.0f);
-			registerProperty("GroundColor", Color4{74, 55, 40, 255});
+			registerProperty("HorizonColor", Color4{17, 2, 186, 70});
 
 			/*registerProperty("SkyTopColor", Color4{135, 206, 235, 255});
 			registerProperty("SkyHorizonColor", Color4{255, 137, 33, 255});

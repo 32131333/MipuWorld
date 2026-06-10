@@ -5,6 +5,8 @@
     {
       "ClassName": "Lightning",
       "Properties": {
+        "SkyColor": "#1A05FF",
+        "HorizonColor": "#1102BA43"
       }
     },
     {
@@ -12,22 +14,87 @@
       "Properties": { "Name": "Instance" },
       "Children": [
         {
+          "ClassName": "PointLight",
+          "Properties": {
+            "Position": "v:0.0, 1000.0, 0.0",
+            "Radius": 2000.0,
+            "Intensity": 20.0
+          }
+        },
+        {
           "ClassName": "Part",
           "Properties": {
             "Anchored": true,
             "CFrame": "cf:0.0, -5.0, 0.0; 0.0, 0.0, 0.0",
-            "Color": "#FFFFFF",
+            "Color": "#FFFFFFFF",
             "Name": "baseplate",
-            "Size": "v:512.0, 10.0, 512.0"
+            "Size": "v:200.0, 10.0, 200.0"
           }
         },
         {
-          "ClassName": "PointLight",
+          "ClassName": "Part",
           "Properties": {
-            "Position": "v:0.0, 1.0, 0.0",
-            "Radius": 10.0,
-            "Intensity": 10.0
+            "Anchored": false,
+            "CFrame": "cf:0.0, 2.0, 0.0; 0.0, 0.0, 0.0",
+            "Color": "#FFFFFFFF",
+            "Name": "idk",
+            "Size": "v:4.0, 4.0, 4.0",
+            "Shape": 1
           }
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Anchored": false,
+            "CFrame": "cf:0.0, 2.0, 0.0; 0.0, 0.0, 0.0",
+            "Color": "#FFFFFFFF",
+            "Name": "idk",
+            "Size": "v:4.0, 4.0, 4.0",
+            "Shape": 1
+          }
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Anchored": false,
+            "CFrame": "cf:0.0, 2.0, 0.0; 0.0, 0.0, 0.0",
+            "Color": "#FFFFFFFF",
+            "Name": "idk",
+            "Size": "v:4.0, 4.0, 4.0",
+            "Shape": 1
+          }
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Anchored": false,
+            "CFrame": "cf:0.0, 5.0, 16.0; 0.0, 0.0, 0.0",
+            "Color": "#FFFFFFFF",
+            "Name": "idk",
+            "Size": "v:10.0, 10.0, 10.0"
+          }
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Anchored": false,
+            "CFrame": "cf:0.0, 5.0, -16.0; 0.0, 0.0, 0.0",
+            "Color": "#FFFFFFFF",
+            "Name": "idk",
+            "Size": "v:1.0, 1.0, 1.0",
+            "Shape": 1,
+            "Emissive": 1.0
+          },
+          "Children": [
+              {
+                "ClassName": "PointLight",
+                "Properties": {
+                  "Position": "v:0.0, 0.0, 0.0",
+                  "Radius": 10.0,
+                  "Intensity": 5.0
+                }
+              }
+          ]
         }
       ]
     }

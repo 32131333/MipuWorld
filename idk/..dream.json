@@ -8,7 +8,6 @@
         "Brightness": 1.0,
         "FogEnabled": false,
         "Name": "Atmosphere",
-        "SkyColor": "#A0D8EF",
         "Time": 12000,
         "OutdoorAmbient": 0.45
       }

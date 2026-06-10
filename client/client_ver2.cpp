@@ -181,6 +181,7 @@ int main(int argc, char* argv[]) {
         bgfx::frame();
     }
 
+    client.disconnect();
     bgfx::shutdown();
     SDL_DestroyWindow(window);
     SDL_Quit();

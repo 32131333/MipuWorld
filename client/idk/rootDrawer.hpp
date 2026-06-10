@@ -78,7 +78,8 @@ void DrawPart(Instance* Part) {
 
 void DrawLightning(Instance* Lightning) {
     Color4 color = std::get<Color4>((*Lightning)[PropertyID::SkyColor]);
-    Color4 forGolor = std::get<Color4>((*Lightning)[PropertyID::FogColor]);
+    Color4 horizonColor = std::get<Color4>((*Lightning)[PropertyID::HorizonColor]);
+    Color4 fogGolor = std::get<Color4>((*Lightning)[PropertyID::FogColor]);
     float fogStart = std::get<float>((*Lightning)[PropertyID::FogStart]);
     float fogEnd = std::get<float>((*Lightning)[PropertyID::FogEnd]);
     bool fogEnabled = std::get<bool>((*Lightning)[PropertyID::FogEnabled]);
@@ -98,9 +99,35 @@ void DrawLightning(Instance* Lightning) {
     bgfx::setUniform(u_lightDir, memLightDir->data);*/
     float brightnessData[4] = { Brightness, 0.0f, 0.0f, 0.0f };
     float ambientData[4]    = { Ambient, 0.0f, 0.0f, 0.0f };
+    float skyColorData[4] = { 
+        color.r/255.0f,
+        color.g/255.0f,
+        color.b/255.0f,
+        color.a/255.0f
+    };
+    float horizonColorData[4] = {
+        horizonColor.r/255.0f,
+        horizonColor.g/255.0f,
+        horizonColor.b/255.0f,
+        horizonColor.a/255.0f
+    };
+    float fogData[4] = {
+        fogEnabled ? 1.0f : 0.0f,
+        fogStart, fogEnd, 0.0
+    };
+    float fogColorData[4] = {
+        fogGolor.r/255.0f,
+        fogGolor.g/255.0f,
+        fogGolor.b/255.0f,
+        fogGolor.a/255.0f
+    };
     
     bgfx::setUniform(u_Brightness, brightnessData);
     bgfx::setUniform(u_Ambient, ambientData);
+    bgfx::setUniform(u_SkyColor, skyColorData);
+    bgfx::setUniform(u_SkyHorizonColor, horizonColorData);
+    bgfx::setUniform(u_FogData, fogData);
+    bgfx::setUniform(u_FogColor, fogColorData);
 }
 
 void DrawWorld(Instance* World, Instance* ch = nullptr) {
@@ -120,6 +147,8 @@ void DrawWorld(Instance* World, Instance* ch = nullptr) {
                         std::get<Vec3>(child->getCorrectlyProperty(PropertyID::Position))
                     ).position
                     ;
+            } else {
+                l->absolutePosition = std::move(std::get<Vec3>(child->getCorrectlyProperty(PropertyID::Position)));
             }
             lights.push_back(l);
         }

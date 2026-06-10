@@ -16,6 +16,7 @@
 #include <unordered_map>
 #include <cstdint>
 #include <sstream>
+#include <atomic>
 
 // Модули MipuWorld
 #include "../engine/instance/Instance.hpp"
@@ -372,7 +373,8 @@ class GameClient {
         
         std::unordered_map<Instance*, mpJtWorld*> Worlds;
 
-        bool disconnected = false;
+        std::atomic<bool> disconnected{false};
+
         GameClient(std::optional<std::string> straddress = std::nullopt) {
             loadInstanceClasses();
 
@@ -442,8 +444,8 @@ class GameClient {
         }
 
         ~GameClient() {
+            disconnect();
             if(nth.joinable()) nth.join();
-            enet_peer_reset(this->peer);
             enet_host_destroy(this->client);
             enet_deinitialize();
         };
@@ -457,7 +459,8 @@ class GameClient {
                             enet_packet_destroy(event.packet);
                             break;
                         case ENET_EVENT_TYPE_DISCONNECT:
-                            std::cout << "[Client] ITS SO BAD!!! WE ARE DISCONNECTED";
+                            std::cout << "[Client] ITS SO BAD!!! WE ARE DISCONNECTED " <<
+                                                "(Data: " << event.data << ")";
                             disconnected = true;
                             break;
                         default:
@@ -518,5 +521,17 @@ class GameClient {
 
 
             t++;
+        }
+
+        void disconnect() {
+            if (this->peer && !disconnected) {
+                enet_peer_disconnect(this->peer, 0);
+                int attempts = 20;
+                while (!disconnected && attempts > 0) {
+                    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+                    attempts--;
+                }
+            }
+            disconnected = true;
         }
 };

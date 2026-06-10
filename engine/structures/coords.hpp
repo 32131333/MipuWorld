@@ -18,6 +18,14 @@ float normalizeAngle(float target) {
     while (target < -180) target += 360;
     return target;
 }
+float lerpAngle(float from, float to, float t) {
+    float difference = to - from;
+
+    while (difference < -180.0f) difference += 360.0f;
+    while (difference >  180.0f) difference -= 360.0f;
+    
+    return from + difference * t;
+}
 
 // Углы Эйлера XYZ
 struct Rotation {
@@ -41,30 +49,11 @@ struct Rotation {
 	}
 
 	Rotation lerp(const Rotation& o, float t) const {
-		float newX, newY, newZ;
-
-		/*if (getHalfOf360Angle(pitch) == getHalfOf360Angle(o.pitch)) {
-			newX = pitch + normalizeAngle(o.pitch - pitch) * t;
-		} else {
-			newX = normalizeAngle(pitch + o.pitch*t);
-		}
-		if (getHalfOf360Angle(yaw) == getHalfOf360Angle(o.yaw)) {
-			newY = yaw + normalizeAngle(o.yaw - yaw) * t;
-		} else {
-			newY = normalizeAngle(yaw + o.yaw*t);
-		}
-		if (getHalfOf360Angle(roll) == getHalfOf360Angle(o.roll)) {
-			newZ = roll + normalizeAngle(o.roll - roll) * t;
-		} else {
-			newZ = normalizeAngle(roll + o.roll*t);
-		}
-
-		return { newX, newY, newZ };*/
 		return {
-        	normalizeAngle(pitch + normalizeAngle(o.pitch - pitch) * t),
-        	normalizeAngle(yaw   + normalizeAngle(o.yaw - yaw) * t),
-        	normalizeAngle(roll  + normalizeAngle(o.roll - roll) * t)
-    	};
+	        lerpAngle(pitch, o.pitch, t),
+    	    lerpAngle(yaw,   o.yaw,   t),
+        	lerpAngle(roll,  o.roll,  t)
+		};
 	}
 
 	static Rotation fromString(const std::string& s) { // Логика не меняется, поэтому оставлю то, что предлагал чат-ассистент
@@ -246,10 +235,10 @@ struct CFrame {
 		glm::mat4 m(1.0f);
     	m = glm::translate(m, glm::vec3(position.x, position.y, position.z));
     	
-    	m = glm::rotate(m, glm::radians(rotation.yaw),   glm::vec3(0, 1, 0));
-		m = glm::rotate(m, glm::radians(rotation.pitch), glm::vec3(1, 0, 0));
-		m = glm::rotate(m, glm::radians(rotation.roll),  glm::vec3(0, 0, 1));
-    	return m;
+    	m = glm::rotate(m, glm::radians(rotation.roll),  glm::vec3(0, 0, 1)); // Z
+        m = glm::rotate(m, glm::radians(rotation.yaw),   glm::vec3(0, 1, 0)); // Y
+        m = glm::rotate(m, glm::radians(rotation.pitch), glm::vec3(1, 0, 0)); // X
+        return m;
 	}
 
 	CFrame operator*(const CFrame& anoth) const {
@@ -261,8 +250,10 @@ struct CFrame {
 		glm::vec3 pos = glm::vec3(r[3]);
 
 		glm::mat3 rotMatrix = glm::mat3(r);
+		
 		float p, y, r_deg;
-    	glm::extractEulerAngleXYZ(r, p, y, r_deg);
+        glm::extractEulerAngleXYZ(r, p, y, r_deg); 
+
 		return {
 			{
 				pos.x,
