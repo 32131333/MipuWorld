@@ -42,16 +42,16 @@ world = {
         "Gravity": "v:0.0,-3.0,0.0"
     },
     "Children": [
-        {
-            "ClassName": "Part",
-            "Properties": {
-                "CFrame": "cf:0.0,-15.0,0.0;0.0,0.0,0.0",
-                "Size": "v:1024.0,-30.0,1024.0",
-                "Color": "#ffffff00",
-                "Name": "Invisible Plate",
-                "Anchored": True
-            }
-        }
+        #{
+        #    "ClassName": "Part",
+        #    "Properties": {
+        #        "CFrame": "cf:0.0,-15.0,0.0;0.0,0.0,0.0",
+        #        "Size": "v:1024.0,-30.0,1024.0",
+        #        "Color": "#ffffff00",
+        #        "Name": "Invisible Plate",
+        #        "Anchored": True
+        #    }
+        #}
     ]
 }
 result["Children"].append(world)

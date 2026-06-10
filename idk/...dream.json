@@ -29,16 +29,6 @@
         {
           "ClassName": "Part",
           "Properties": {
-            "CFrame": "cf:0.0,-15.0,0.0;0.0,0.0,0.0",
-            "Size": "v:1024.0,-30.0,1024.0",
-            "Color": "#ffffff00",
-            "Name": "Invisible Plate",
-            "Anchored": true
-          }
-        },
-        {
-          "ClassName": "Part",
-          "Properties": {
             "Name": "cloud idk :3",
             "Anchored": true,
             "Size": "v:126.941,10.0,92.999",
