@@ -28,16 +28,22 @@ extern bgfx::IndexBufferHandle s_quadIB;
 
 extern int drawableWidth, drawableHeight;
 
-std::vector<PointLight*> lights;
+std::vector<BaseLight*> lights;
 
 static float Brightness;
 static float Ambient;
+static Vec3 SunDirection;
+static Color4 SunColor;
+static bool EnableWorldLight;
 
 void DrawPart(Instance* Part) {
-    CFrame cf = std::get<CFrame>(Part->getCorrectlyProperty("CFrame"));
-    Vec3 scale = std::get<Vec3>(Part->getCorrectlyProperty("Size"));
-    Color4 color = std::get<Color4>(Part->getCorrectlyProperty("Color"));
-    int primitiveType = std::get<int>(Part->getCorrectlyProperty("Shape"));
+    CFrame cf = std::get<CFrame>(Part->getCorrectlyProperty(PropertyID::CFrame));
+    Vec3 scale = std::get<Vec3>(Part->getCorrectlyProperty(PropertyID::Size));
+    Color4 color = std::get<Color4>(Part->getCorrectlyProperty(PropertyID::Color));
+    int primitiveType = std::get<int>(Part->getCorrectlyProperty(PropertyID::Shape));
+    
+    // Материал
+    float Emissive = std::get<float>(Part->getCorrectlyProperty(PropertyID::Emissive));
 
     glm::mat4 m = cf.toMat4();
     m = glm::scale(m, glm::vec3(scale.x/2, scale.y/2, scale.z/2));
@@ -51,6 +57,11 @@ void DrawPart(Instance* Part) {
         color.a/255.0f
     };
     bgfx::setUniform(u_color, rawColor);
+
+    float materialData[4] = {
+        Emissive, 0.0f, 0.0f, 0.0f
+    };
+    bgfx::setUniform(u_Material, materialData);
 
 
 
@@ -83,20 +94,15 @@ void DrawLightning(Instance* Lightning) {
     float fogStart = std::get<float>((*Lightning)[PropertyID::FogStart]);
     float fogEnd = std::get<float>((*Lightning)[PropertyID::FogEnd]);
     bool fogEnabled = std::get<bool>((*Lightning)[PropertyID::FogEnabled]);
-    int time = std::get<int>(Lightning->getCorrectlyProperty(PropertyID::Time));
+    float time = std::get<float>(Lightning->getCorrectlyProperty(PropertyID::Time));
     Brightness = std::get<float>(Lightning->getCorrectlyProperty(PropertyID::Brightness));
     Ambient = std::get<float>(Lightning->getCorrectlyProperty(PropertyID::OutdoorAmbient));
+    EnableWorldLight = std::get<bool>(Lightning->getCorrectlyProperty(PropertyID::EnableWorldLight));
+    SunColor = std::get<Color4>(Lightning->getCorrectlyProperty(PropertyID::WorldLightColor));
+    int WorldLightHeadingDegrees = std::get<int>(Lightning->getCorrectlyProperty(PropertyID::WorldLightHeadingDegrees));
 
-    float normalizedTime = static_cast<float>(time) / 86400.0f;
-
-    Vec3 l = lightDir(normalizedTime, 0);
+    SunDirection = lightDir(time, WorldLightHeadingDegrees);
     
-    /*const bgfx::Memory* memLightDir = bgfx::alloc(sizeof(float) * 3);
-    float* lightDirection = reinterpret_cast<float*>(memLightDir->data);
-    lightDirection[0] = l.x;
-    lightDirection[1] = l.y;
-    lightDirection[2] = l.z;
-    bgfx::setUniform(u_lightDir, memLightDir->data);*/
     float brightnessData[4] = { Brightness, 0.0f, 0.0f, 0.0f };
     float ambientData[4]    = { Ambient, 0.0f, 0.0f, 0.0f };
     float skyColorData[4] = { 
@@ -137,8 +143,8 @@ void DrawWorld(Instance* World, Instance* ch = nullptr) {
             DrawPart(child);
             _ch = child;
         };
-        if (child->isA("PointLight")) {
-            auto* l = static_cast<PointLight*>(child);
+        if (child->isA("BaseLight")) {
+            auto* l = static_cast<BaseLight*>(child);
             if (ch != nullptr) {
                 l->absolutePosition = 
                     (
@@ -182,33 +188,59 @@ void drawRoot(Instance* Root) {
     bgfx::setViewClear(1, BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH, 0x000000ff, 1.0f, 0); 
     bgfx::setViewRect(1, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
 
-    bgfx::setTexture(0, s_gBufferAlbedo, gBufferTextures[0]);
-    bgfx::setTexture(1, s_gBufferNormal, gBufferTextures[1]);
-    bgfx::setTexture(2, s_gBufferDepth,  gBufferTextures[2]);
+    bgfx::setTexture(0, s_gBufferAlbedo,   gBufferTextures[0]);
+    bgfx::setTexture(1, s_gBufferNormal,   gBufferTextures[1]);
+    bgfx::setTexture(2, s_gBufferMaterial, gBufferTextures[2]);
+    bgfx::setTexture(3, s_gBufferDepth,    gBufferTextures[3]);
 
-
-    // Только для PointLight
-    if (lights.empty()) {
-        float lightPos[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+    // Солнечный цвет
+    {
+        float lightPos[4] = { 
+            SunDirection.x,
+            SunDirection.y,
+            SunDirection.z,
+            1.0f
+        };
         bgfx::setUniform(u_lightPos, lightPos);
     
-        float lightColor[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+        float lightColor[4] = { 
+            SunColor.r/255.0f, 
+            SunColor.g/255.0f, 
+            SunColor.b/255.0f, 
+            SunColor.a/255.0f
+        };
+        
         bgfx::setUniform(u_lightColor, lightColor);
         
         float lightRadius[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
         bgfx::setUniform(u_lightRadius, lightRadius);
 
+        float lightParams[4] = { EnableWorldLight ? 1.0f : 0.0f, 0.0f, 0.0f, 1.0f };
+        bgfx::setUniform(u_lightParams, lightParams);
+    
         bgfx::setState(BGFX_STATE_WRITE_RGB | BGFX_STATE_BLEND_ADD);
         bgfx::setVertexBuffer(0, s_quadVB);
         bgfx::setIndexBuffer(s_quadIB);
-    
         bgfx::submit(1, lightProgram);
     }
 
+    // Свет
     for (auto* light : lights) {
-        bgfx::setTexture(0, s_gBufferAlbedo, gBufferTextures[0]);
-        bgfx::setTexture(1, s_gBufferNormal, gBufferTextures[1]);
-        bgfx::setTexture(2, s_gBufferDepth,  gBufferTextures[2]);
+        float t = 0.0f;
+        Vec3 r{0.0f, 0.0f, 0.0f}; // Направление
+        /*if (light->isA("DirectionLight")) {
+            t = 1.0;
+            r = std::get<Rotation>(
+                light->getCorrectlyProperty()
+            );
+        }
+        Похоже, оно требует изменение некоторого кода
+        */
+
+        bgfx::setTexture(0, s_gBufferAlbedo,   gBufferTextures[0]);
+        bgfx::setTexture(1, s_gBufferNormal,   gBufferTextures[1]);
+        bgfx::setTexture(2, s_gBufferMaterial, gBufferTextures[2]);
+        bgfx::setTexture(3, s_gBufferDepth,    gBufferTextures[3]);
 
         Vec3 pos = light->absolutePosition;
         Color4 color = std::get<Color4>(light->getCorrectlyProperty(PropertyID::Color));
@@ -217,16 +249,18 @@ void drawRoot(Instance* Root) {
         float lightPos[4] = { pos.x, pos.y, pos.z, 1.0f };
         bgfx::setUniform(u_lightPos, lightPos);
     
-        float lightColor[4] = { color.r/255.0f, color.g/255.0f, color.b/255.0f, 1.0f };
+        float lightColor[4] = { color.r/255.0f, color.g/255.0f, color.b/255.0f, color.a/255.0f };
         bgfx::setUniform(u_lightColor, lightColor);
         
         float lightRadius[4] = { radius, 0.0f, 0.0f, 0.0f };
         bgfx::setUniform(u_lightRadius, lightRadius);
 
+        float lightParams[4] = { r.x, r.y, r.z, t };
+        bgfx::setUniform(u_lightParams, lightParams);
+    
         bgfx::setState(BGFX_STATE_WRITE_RGB | BGFX_STATE_BLEND_ADD);
         bgfx::setVertexBuffer(0, s_quadVB);
         bgfx::setIndexBuffer(s_quadIB);
-    
         bgfx::submit(1, lightProgram);
     }
 }

@@ -15,8 +15,9 @@
         "Name": "Lightning",
         "SkyColor": "#ffa3eb",
         "HorizonColor": "#ffa3eb00",
-        "Time": 20000,
-        "OutdoorAmbient": 0.95
+        "OutdoorAmbient": 0.90,
+        "Time": 0.30,
+        "WorldLightHeadingDegrees": 45
       }
     },
     {

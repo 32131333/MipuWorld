@@ -4,7 +4,6 @@ $output v_color0, v_normal
 #include <bgfx_shader.sh>
 
 uniform vec4 u_color;
-uniform float u_Brightness;
 
 void main()
 {

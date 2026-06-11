@@ -7,7 +7,7 @@
     {
       "ClassName": "Lightning",
       "Properties": {
-        "Brightness": 1.0,
+        "Brightness": 0.25,
         "FogColor": "#0A0A1F",
         "FogEnabled": true,
         "FogEnd": 800.0,
@@ -15,8 +15,7 @@
         "Name": "Atmosphere",
         "SkyColor": "#0A0A1F",
         "HorizonColor": "#00000043",
-        "Time": 20000,
-        "OutdoorAmbient": 0.5
+        "OutdoorAmbient": 0.1
       }
     },
     {
@@ -146,7 +145,16 @@
             "Emissive": 1.0,
             "Shape": 1,
             "Size": "v:4.5, 4.5, 4.5"
-          }
+          },
+          "Children": [
+            {
+              "ClassName": "PointLight",
+              "Properties": {
+                "Radius": 30.0,
+                "Color": "#ffff2b"
+              }
+            }
+          ]
         },
         {
           "ClassName": "MeshPart",

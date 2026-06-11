@@ -8,7 +8,6 @@
         "Brightness": 1.0,
         "FogEnabled": false,
         "Name": "Atmosphere",
-        "Time": 12000,
         "OutdoorAmbient": 0.45
       }
     },

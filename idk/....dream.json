@@ -5,22 +5,17 @@
     {
       "ClassName": "Lightning",
       "Properties": {
-        "SkyColor": "#1A05FF",
-        "HorizonColor": "#1102BA43"
+        "SkyColor": "#120236",
+        "HorizonColor": "#733801A5",
+        "OutdoorAmbient": 0.05,
+        "Time": 0.1,
+        "Brightness": 0.1
       }
     },
     {
       "ClassName": "World",
       "Properties": { "Name": "Instance" },
       "Children": [
-        {
-          "ClassName": "PointLight",
-          "Properties": {
-            "Position": "v:0.0, 1000.0, 0.0",
-            "Radius": 2000.0,
-            "Intensity": 20.0
-          }
-        },
         {
           "ClassName": "Part",
           "Properties": {
@@ -92,6 +87,75 @@
                   "Position": "v:0.0, 0.0, 0.0",
                   "Radius": 10.0,
                   "Intensity": 5.0
+                }
+              }
+          ]
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Anchored": false,
+            "CFrame": "cf:30.0, 5.0, 0.0; 0.0, 0.0, 0.0",
+            "Color": "#FF0000FF",
+            "Name": "Red",
+            "Size": "v:1.0, 1.0, 1.0",
+            "Shape": 1,
+            "Emissive": 1.0
+          },
+          "Children": [
+              {
+                "ClassName": "PointLight",
+                "Properties": {
+                  "Position": "v:0.0, 0.0, 0.0",
+                  "Radius": 10.0,
+                  "Intensity": 5.0,
+                  "Color": "#FF0000FF"
+                }
+              }
+          ]
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Anchored": false,
+            "CFrame": "cf:33.0, 5.0, 0.0; 0.0, 0.0, 0.0",
+            "Color": "#00FF00FF",
+            "Name": "Green",
+            "Size": "v:1.0, 1.0, 1.0",
+            "Shape": 1,
+            "Emissive": 1.0
+          },
+          "Children": [
+              {
+                "ClassName": "PointLight",
+                "Properties": {
+                  "Position": "v:0.0, 0.0, 0.0",
+                  "Radius": 10.0,
+                  "Intensity": 5.0,
+                  "Color": "#00FF00FF"
+                }
+              }
+          ]
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Anchored": false,
+            "CFrame": "cf:36.0, 5.0, 0.0; 0.0, 0.0, 0.0",
+            "Color": "#0000FFFF",
+            "Name": "Blue",
+            "Size": "v:1.0, 1.0, 1.0",
+            "Shape": 1,
+            "Emissive": 1.0
+          },
+          "Children": [
+              {
+                "ClassName": "PointLight",
+                "Properties": {
+                  "Position": "v:0.0, 0.0, 0.0",
+                  "Radius": 10.0,
+                  "Intensity": 5.0,
+                  "Color": "#0000FFFF"
                 }
               }
           ]

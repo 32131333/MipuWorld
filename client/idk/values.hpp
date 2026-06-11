@@ -13,10 +13,12 @@ bgfx::UniformHandle u_Brightness = BGFX_INVALID_HANDLE;
 bgfx::UniformHandle u_lightPos = BGFX_INVALID_HANDLE;
 bgfx::UniformHandle u_lightColor = BGFX_INVALID_HANDLE;
 bgfx::UniformHandle u_lightRadius = BGFX_INVALID_HANDLE;
+bgfx::UniformHandle u_lightParams = BGFX_INVALID_HANDLE;
 
 bgfx::UniformHandle s_gBufferAlbedo = BGFX_INVALID_HANDLE;
 bgfx::UniformHandle s_gBufferNormal = BGFX_INVALID_HANDLE;
 bgfx::UniformHandle s_gBufferDepth = BGFX_INVALID_HANDLE;
+bgfx::UniformHandle s_gBufferMaterial = BGFX_INVALID_HANDLE;
 
 bgfx::UniformHandle u_SkyColor = BGFX_INVALID_HANDLE;
 bgfx::UniformHandle u_SkyHorizonColor = BGFX_INVALID_HANDLE;
@@ -24,12 +26,11 @@ bgfx::UniformHandle u_SkyHorizonColor = BGFX_INVALID_HANDLE;
 bgfx::UniformHandle u_FogData = BGFX_INVALID_HANDLE;
 bgfx::UniformHandle u_FogColor = BGFX_INVALID_HANDLE;
 
-bgfx::TextureHandle gBufferTextures[3] = {
-    /*bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA8),  // Цвет
-    bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA16F), // Нормали
-    bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::D24)     // Глубина*/
+bgfx::UniformHandle u_Material = BGFX_INVALID_HANDLE;
+
+bgfx::TextureHandle gBufferTextures[4] = {
     // Размер и высота достается в основном цикле
-    BGFX_INVALID_HANDLE, BGFX_INVALID_HANDLE, BGFX_INVALID_HANDLE
+    BGFX_INVALID_HANDLE, BGFX_INVALID_HANDLE, BGFX_INVALID_HANDLE, BGFX_INVALID_HANDLE
 };
 bgfx::FrameBufferHandle gBuffer = BGFX_INVALID_HANDLE;
 
@@ -37,9 +38,7 @@ void updateGBuffer(int width, int height) {
     // Если буферы уже были созданы, сначала уничтожаем их, чтобы не было крашей при изменении окна
     if (gBuffer.idx != bgfx::kInvalidHandle) {
         bgfx::destroy(gBuffer);
-        bgfx::destroy(gBufferTextures[0]);
-        bgfx::destroy(gBufferTextures[1]);
-        bgfx::destroy(gBufferTextures[2]);
+        for(int i = 0; i < 4; ++i) bgfx::destroy(gBufferTextures[i]);
     }
 
     // Текстурные флаги: для MRT буферов важен корректный сэмпл
@@ -47,9 +46,10 @@ void updateGBuffer(int width, int height) {
 
     gBufferTextures[0] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA8,  textureFlags); // Альбедо
     gBufferTextures[1] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA16F, textureFlags); // Нормали
-    gBufferTextures[2] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::D24,    textureFlags); // Глубина
+    gBufferTextures[2] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA8,   textureFlags); // Описание материала
+    gBufferTextures[3] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::D24,    textureFlags); // Глубина
 
-    gBuffer = bgfx::createFrameBuffer(3, gBufferTextures, true);
+    gBuffer = bgfx::createFrameBuffer(4, gBufferTextures, true);
 }
 
 void initializeUniformHandle() {
@@ -63,14 +63,18 @@ void initializeUniformHandle() {
     u_lightPos   = bgfx::createUniform("u_lightPos", bgfx::UniformType::Vec4);
     u_lightColor = bgfx::createUniform("u_lightColor", bgfx::UniformType::Vec4);
     u_lightRadius= bgfx::createUniform("u_lightRadius", bgfx::UniformType::Vec4);
+    u_lightParams = bgfx::createUniform("u_LightParams", bgfx::UniformType::Vec4);
 
     s_gBufferAlbedo = bgfx::createUniform("s_gBufferAlbedo", bgfx::UniformType::Sampler);
     s_gBufferNormal = bgfx::createUniform("s_gBufferNormal", bgfx::UniformType::Sampler);
     s_gBufferDepth  = bgfx::createUniform("s_gBufferDepth",  bgfx::UniformType::Sampler);
+    s_gBufferMaterial = bgfx::createUniform("s_gBufferMaterial",  bgfx::UniformType::Sampler);
 
     u_SkyColor = bgfx::createUniform("u_skyColor", bgfx::UniformType::Vec4);
     u_SkyHorizonColor = bgfx::createUniform("u_skyHorizonColor", bgfx::UniformType::Vec4);
 
     u_FogData = bgfx::createUniform("u_FogData", bgfx::UniformType::Vec4);
     u_FogColor = bgfx::createUniform("u_FogColor", bgfx::UniformType::Vec4);
+
+    u_Material = bgfx::createUniform("u_Material", bgfx::UniformType::Vec4);
 }

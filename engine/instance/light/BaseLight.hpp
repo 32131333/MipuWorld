@@ -25,3 +25,13 @@ class PointLight : public BaseLight {
             registerProperty(PropertyID::Radius, 10.0f);
         }
 };
+
+class SpotLight : public BaseLight {
+    public:
+        SpotLight() : BaseLight() {
+            classNames.push_back("SpotLight");
+
+            registerProperty(PropertyID::Radius, 10.0f);
+            registerProperty(PropertyID::Direction, Rotation{0,0,0});
+        }
+};

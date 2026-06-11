@@ -26,7 +26,7 @@ enum ClientPacketType : uint8_t {
 // Все значения свойств
 enum class PropertyID : uint8_t {
     Name,
-    CFrame, Position,
+    CFrame, Position, Direction,
     Size, Anchored, Color, Velocity, RotVelocity, AngularFactor, Mass, Shape, Emissive,
     Asset, ForcePhysicsBodyToPrimitive,
     PrimaryPart,
@@ -36,7 +36,7 @@ enum class PropertyID : uint8_t {
     Part0, Part1,
     Health, MaxHealth, RegenerationSpeed, WalkSpeed, RunSpeedMultipler, JumpPower,
     HorizonColor, Camera,
-    Intensity, Radius
+    Intensity, Radius, EnableWorldLight, WorldLightColor, WorldLightHeadingDegrees
 };
 
 enum class StrictPropertyType : uint8_t {

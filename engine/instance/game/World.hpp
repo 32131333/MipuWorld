@@ -23,7 +23,7 @@ class Lightning : public Instance {
 			//className = "Lightning";
 			classNames.push_back("Lightning");
 
-			registerProperty("Time", 21600); // 86400 секунд
+			registerProperty("Time", 0.1f);
 			registerProperty("Brightness", 1.0f); // Я не знаю, какая должна быть яркость, поэтому пускай будет 1
 			
 			// Свойства нативного неба
@@ -37,7 +37,11 @@ class Lightning : public Instance {
 
 			registerProperty("OutdoorAmbient", 0.45f);
 
-			registerProperty("HorizonColor", Color4{17, 2, 186, 70});
+			registerProperty("HorizonColor", Color4{17, 2, 186, 165});
+
+			registerProperty("EnableWorldLight", true);
+			registerProperty("WorldLightColor", Color4{255, 255, 255, 255});
+			registerProperty("WorldLightHeadingDegrees", 0);
 
 			/*registerProperty("SkyTopColor", Color4{135, 206, 235, 255});
 			registerProperty("SkyHorizonColor", Color4{255, 137, 33, 255});

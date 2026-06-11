@@ -2,9 +2,10 @@ $input v_texcoord0
 
 #include <bgfx_shader.sh>
 
-SAMPLER2D(s_gBufferAlbedo, 0);
-SAMPLER2D(s_gBufferNormal, 1);
-SAMPLER2D(s_gBufferDepth,  2);
+SAMPLER2D(s_gBufferAlbedo,   0);
+SAMPLER2D(s_gBufferNormal,   1);
+SAMPLER2D(s_gBufferMaterial, 2);
+SAMPLER2D(s_gBufferDepth,    3);
 
 uniform vec4 u_lightPos;
 uniform vec4 u_lightColor;
@@ -18,6 +19,8 @@ uniform vec4 u_FogColor;
 
 uniform vec4 u_Ambient;
 uniform vec4 u_Brightness;
+
+uniform vec4 u_LightParams; 
 
 vec3 getPositionFromDepth(vec2 uv, float depth)
 {
@@ -36,16 +39,21 @@ vec3 getSkyColor(vec2 v, vec3 cameraPos) {
     if (horizontFactor == 0.0) return u_skyColor.rgb;
 
     vec3 worldPos = getPositionFromDepth(v, 1.0);
-
     vec3 pixelDir = normalize(worldPos - cameraPos);
 
-    float verticalLook = pixelDir.y;
+    float verticalLook = max(pixelDir.y, 0.0001);
 
-    float skyFactor = clamp(verticalLook, 0.0, 1.0);
-    vec3 finalSkyColor = mix(u_skyColor.xyz, u_skyHorizonColor.xyz, 1-(pow(skyFactor, horizontFactor)));
+    float atmosphericDepth = 0.1 / verticalLook;
+
+    float horizonBlend = exp(-atmosphericDepth * (1.0 / horizontFactor));
+    
+    horizonBlend = clamp(horizonBlend, 0.0, 1.0);
+
+    vec3 finalSkyColor = mix(u_skyHorizonColor.xyz, u_skyColor.xyz, horizonBlend);
 
     return finalSkyColor;  
 }
+
 
 void main()
 {
@@ -53,19 +61,31 @@ void main()
     // 1. Получаем глубину. Если глубина равна 1.0 (или близка к ней) — это пустой фон!
     float depth = texture2D(s_gBufferDepth, v_texcoord0).x;
     vec3 cameraPos = u_invView[3].xyz;
+
+    float lightType = u_LightParams.w;
     
     if (depth >= 1) {
         if (u_skyColor.w == 0.0) {
             return;
         }
         
-        gl_FragColor = vec4(getSkyColor(v_texcoord0, cameraPos), 1.0);
+        if (lightType == 1.0) {
+            gl_FragColor = vec4(getSkyColor(v_texcoord0, cameraPos), 1.0);
+        } else {
+            gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+        }
+        // Наверное, создавать небо в шейдере света такая сама по себе идея, как я заметил
         return;
     }
 
     // 2. Считываем данные объектов
     vec4 albedo = texture2D(s_gBufferAlbedo, v_texcoord0);
     vec3 rawNormal = texture2D(s_gBufferNormal, v_texcoord0).xyz;
+
+    // Материал
+    vec4 material = texture2D(s_gBufferMaterial, v_texcoord0);
+    // Достаем описания материалов
+    float Emissive = material.x;
     
     // Восстанавливаем нормаль
     vec3 normal = normalize(rawNormal * 2.0 - 1.0);
@@ -73,22 +93,76 @@ void main()
     // 3. Восстанавливаем позицию пикселя в 3D мире
     vec3 worldPos = getPositionFromDepth(v_texcoord0, depth);
 
-    // 4. Расчет освещения (берем значения из .xyz и .x компонентов vec4 юниформ)
-    vec3 lightPosition = u_lightPos.xyz;
-    vec3 lightColor    = u_lightColor.rgb;
-    float lightRadius  = u_lightRadius.x; 
 
-    vec3 lightDir = lightPosition - worldPos;
-    float distance = length(lightDir);
-    lightDir = normalize(lightDir);
+    // Достаём различные переменные
+    vec3 lightPosition = u_lightPos.xyz;
+    vec3 lightColor    = u_lightColor.rgb * u_lightColor.a;
+    //float lightRadius  = u_lightRadius.x; 
+
+
+    vec3 lightDir = vec3(0.0, 0.0, 0.0);
+    float attenuation = 0.0;
+
+    if (lightType == 0.0) {
+        // Точечный свет
+        vec3 positionToLight = lightPosition - worldPos;
+        float distance = length(positionToLight);
+        
+        lightDir = normalize(positionToLight);
+        attenuation = max(0.0, 1.0 - (distance / u_lightRadius.x));
+    }
+    else if (lightType == 1.0) {
+        // Солнечный / направленный
+        lightDir = lightPosition;
+        attenuation = u_LightParams.x * u_Brightness.x;
+        // У солнце нету затухания
+        // u_LightParams.x отвечает за то, работает ли солнце
+        // В первый раз шейдер гарантированно срабатывает, чтобы хотябы что-то
+        // u_lightPos здесь работает как направление к солнцу
+    }
+    else if (lightType == 2.0) {
+        // Прожектор
+        vec3 positionToLight = lightPosition - worldPos;
+        float distance = length(positionToLight);
+        
+        lightDir = normalize(positionToLight);
+
+        // Стандартное радиальное затухание (как у точечного)
+        attenuation = max(0.0, 1.0 - (distance / u_lightRadius.x));
+
+        // Ограничение конуса прожектора (направление берем из xyz компонентов параметров света)
+        vec3 spotDirection = normalize(u_LightParams.xyz); 
+        
+        // Косинус угла между вектором от источника к пикселю (-lightDir) и направлением прожектора
+        float currentCutoff = dot(-lightDir, spotDirection); 
+        
+        float innerCutoff = u_lightRadius.y;
+        float outerCutoff = u_lightRadius.z;
+
+        float spotIntensity = clamp((currentCutoff - outerCutoff) / (innerCutoff - outerCutoff), 0.0, 1.0);
+        attenuation *= spotIntensity;
+    }
 
     float diffuseFactor = max(dot(normal, lightDir), 0.0);
-    
-    // Мягкое затухание света
-    float attenuation = max(0.0, 1.0 - (distance / lightRadius));
 
-    // Финальный расчет цвета
-    vec3 finalColor = albedo.rgb * u_Brightness.x * max(lightColor * diffuseFactor * attenuation, u_Ambient.x);
+
+    //float distance = length(lightDir);
+    //lightDir = normalize(lightDir);
+
+    float finalLightPower = diffuseFactor * attenuation;
+    if (lightType == 1.0) {
+        finalLightPower = max(clamp(finalLightPower, u_Ambient.x, 1.0), Emissive);
+    } else {
+        finalLightPower = max(
+            finalLightPower
+                - Emissive
+            , 0.0
+        );
+    };
+    vec3 finalColor = albedo.rgb * (finalLightPower * lightColor);
+    // Здесь был u_Ambient и u_Brightness, но я понял, что из-за них рендер сходил сума
+
+
 
     //if (u_FogData.x == 1.0) {
     //    vec3 fogColor = u_FogColor;

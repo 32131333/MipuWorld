@@ -28,9 +28,10 @@ result = {
         "FogStart": 400.0,
         "Name": "Lightning",
         "SkyColor": themecolor,
-        "HorizonColor": themecolor, # 09.06.2026. Для совместимости я просто оставлю, как есть
-        "Time": 20000,
-        "OutdoorAmbient": 0.95
+        "HorizonColor": themecolor, # Для совместимости я просто оставлю, как есть
+        "OutdoorAmbient": 0.90,
+        "Time": 0.3,
+        "WorldLightHeadingDegrees": 45
       }
     }
   ]
