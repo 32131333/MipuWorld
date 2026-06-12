@@ -9,6 +9,9 @@
         "HorizonColor": "#733801A5",
         "OutdoorAmbient": 0.05,
         "Time": 0.1,
+        "FogColor": "#00000000",
+        "FogEnabled": true,
+        "AmbientOcclusion": true,
         "Brightness": 0.1
       }
     },
@@ -159,6 +162,19 @@
                 }
               }
           ]
+        },
+        {
+          "ClassName": "MeshPart",
+          "Properties": {
+            "Anchored": false,
+            "Asset": "asset://test.glb",
+            "CFrame": "cf:90.0, 0.5, 40.0; 0.0, 63.0, 0.0",
+            "Color": "#FFFFFF",
+            "Name": "Art_Statue",
+            "Shape": 0,
+            "Size": "v:1.0, 1.0, 1.0",
+            "Mass": 50000.0
+          }
         }
       ]
     }

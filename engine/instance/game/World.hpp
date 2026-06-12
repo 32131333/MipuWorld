@@ -30,12 +30,13 @@ class Lightning : public Instance {
 			registerProperty("SkyColor", Color4{26, 5, 255, 255}); // Вроде бы цвет неба
 			// Вроде бы пока все :<
 
-			registerProperty("FogEnabled", true);
-			registerProperty("FogColor", Color4{135, 206, 235, 255}); // Обычно совпадает с небом
+			registerProperty("FogEnabled", false);
+			registerProperty("FogColor", Color4{135, 206, 235, 0}); // При нулевом альфа шейдер просто использует цвет неба
 			registerProperty("FogStart", 10.0f);
 			registerProperty("FogEnd", 500.0f);
 
 			registerProperty("OutdoorAmbient", 0.45f);
+			registerProperty("AmbientOcclusion", false);
 
 			registerProperty("HorizonColor", Color4{17, 2, 186, 165});
 

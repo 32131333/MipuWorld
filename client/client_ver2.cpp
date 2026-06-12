@@ -107,7 +107,32 @@ int main(int argc, char* argv[]) {
     if (argc > 1) {
         addr = std::string(argv[1]);
     }
+
     GameClient client(addr);
+    // Поддержка ассетов
+    AssetManager* am = static_cast<AssetManager*>(client.asstsMngr);
+    am->onAssetUse.connect([&](const std::string& assetName, bool u) {
+        std::cout << "[Client] Working with " << assetName << "(" << (u ? "" : "not ") << "using)" << std::endl;
+        if (u) {
+            RawAsset* asset = am->getAsset(assetName);
+            if (asset && asset->type==AssetType::Mesh) {
+                std::cout << "[Client] Okay. Is a Mesh :b" << std::endl;
+                try {
+                    std::vector<Mesh> m = ImportGLTF(asset->data);
+                    Meshes[assetName] = std::move(m);
+                    std::cout << "[Client] Yay!!! Mesh are imported!! uvu" << std::endl;
+                } catch(...) {
+                    std::cerr << "[Client] Something happened while importing gltf :<" << std::endl;
+                }
+            }
+        } else {
+            for (const auto& [n,v] : Meshes) {
+                if (n.starts_with(assetName)) {
+                    Meshes.erase(n);
+                }
+            }
+        }
+    });
 
     
     updateGBuffer(drawableWidth, drawableHeight);

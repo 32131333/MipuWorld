@@ -8,7 +8,7 @@
       "ClassName": "Lightning",
       "Properties": {
         "Brightness": 0.25,
-        "FogColor": "#0A0A1F",
+        "FogColor": "#0A0A1F00",
         "FogEnabled": true,
         "FogEnd": 800.0,
         "FogStart": 50.0,

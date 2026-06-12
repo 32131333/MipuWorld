@@ -22,6 +22,12 @@ uniform vec4 u_Brightness;
 
 uniform vec4 u_LightParams; 
 
+uniform vec4 u_ScreenSize;
+
+// В этом шейдере много эффектов, не только свет
+// В будущем я постараюсь делать меньше такого мусора
+
+
 vec3 getPositionFromDepth(vec2 uv, float depth)
 {
     vec4 clipPos = vec4(uv.x * 2.0 - 1.0, (1.0 - uv.y) * 2.0 - 1.0, depth, 1.0);
@@ -32,6 +38,7 @@ vec3 getPositionFromDepth(vec2 uv, float depth)
     vec4 worldPos = mul(u_invView, viewPos);
     return worldPos.xyz;
 }
+
 
 
 vec3 getSkyColor(vec2 v, vec3 cameraPos) {
@@ -55,12 +62,89 @@ vec3 getSkyColor(vec2 v, vec3 cameraPos) {
 }
 
 
+// Функция хеша для получения псевдослучайного числа по координатам
+float hash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float calculateAO(vec2 uv, vec3 worldPos, vec3 worldNormal)
+{
+    vec3 viewPos   = mul(u_view, vec4(worldPos, 1.0)).xyz;
+    vec3 viewNorm  = normalize(mul(u_view, vec4(worldNormal, 0.0)).xyz);
+
+    vec2 noiseScale = vec2(800.0, 600.0);
+    vec3 randVec    = normalize(vec3(
+        hash(uv * noiseScale) * 2.0 - 1.0,
+        hash(uv * noiseScale + 0.5) * 2.0 - 1.0,
+        hash(uv * noiseScale + 1.0) * 2.0 - 1.0
+    ));
+    vec3 tangent   = normalize(randVec - viewNorm * dot(randVec, viewNorm));
+    vec3 bitangent = cross(viewNorm, tangent);
+
+    float radius = 0.75;
+    float bias   = 0.001;
+    float occlusion = 0.0;
+    const int numSamples = 8;
+
+    // HLSL-совместимый массив
+    vec3 kernel[8];
+    kernel[0] = vec3( 0.5381,  0.1856,  0.4319);
+    kernel[1] = vec3( 0.1379,  0.5462,  0.3187);
+    kernel[2] = vec3(-0.2451, -0.3746,  0.6220);
+    kernel[3] = vec3( 0.3746, -0.2451,  0.7218);
+    kernel[4] = vec3(-0.5462, -0.1379,  0.5590);
+    kernel[5] = vec3(-0.1856,  0.5381,  0.4763);
+    kernel[6] = vec3( 0.4319, -0.5381,  0.4745);
+    kernel[7] = vec3(-0.4319,  0.2451,  0.6400);
+
+    for (int i = 0; i < numSamples; ++i)
+    {
+        vec3 sampleDir = 
+            tangent   * kernel[i].x + 
+            bitangent * kernel[i].y + 
+            viewNorm  * kernel[i].z;
+
+        vec3 sampleViewPos = viewPos + sampleDir * radius;
+
+        vec4 clipPos = mul(u_proj, vec4(sampleViewPos, 1.0));
+        clipPos.xyz /= clipPos.w;
+        vec2 sampleUV = clipPos.xy * 0.5 + 0.5;
+        sampleUV.y = 1.0 - sampleUV.y;
+
+        if (sampleUV.x >= 0.0 && sampleUV.x <= 1.0 && 
+            sampleUV.y >= 0.0 && sampleUV.y <= 1.0)
+        {
+            float sampleDepth = texture2D(s_gBufferDepth, sampleUV).r;
+
+            vec4 clipSample = vec4(
+                sampleUV.x * 2.0 - 1.0,
+                (1.0 - sampleUV.y) * 2.0 - 1.0,
+                sampleDepth,
+                1.0
+            );
+            vec4 viewSample = mul(u_invProj, clipSample);
+            viewSample.xyz /= viewSample.w;
+
+            float rangeCheck = smoothstep(0.0, 1.0, 
+                radius / length(viewSample.xyz - viewPos));
+            
+            if (sampleViewPos.z > viewSample.z + bias)
+            {
+                occlusion += rangeCheck;
+            }
+        }
+    }
+
+    occlusion /= float(numSamples);
+    return occlusion;
+}
+
 void main()
 {
 
     // 1. Получаем глубину. Если глубина равна 1.0 (или близка к ней) — это пустой фон!
     float depth = texture2D(s_gBufferDepth, v_texcoord0).x;
-    vec3 cameraPos = u_invView[3].xyz;
+    vec3 cameraPos = mul(u_invView, vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 
     float lightType = u_LightParams.w;
     
@@ -113,6 +197,7 @@ void main()
     }
     else if (lightType == 1.0) {
         // Солнечный / направленный
+        // Срабатывает только 1 раз. Даже если дневной свет и выключен, он служит для большинство частей
         lightDir = lightPosition;
         attenuation = u_LightParams.x * u_Brightness.x;
         // У солнце нету затухания
@@ -149,13 +234,47 @@ void main()
     //float distance = length(lightDir);
     //lightDir = normalize(lightDir);
 
+    float fogFactor = 0.0;
+    if (u_FogData.x == 1.0) {
+        float fogStart = u_FogData.y;
+        float fogEnd = u_FogData.z;
+
+        float fogDistance = length(worldPos - cameraPos);
+        fogFactor = clamp((fogEnd - fogDistance) / (fogEnd - fogStart), 0.0, 1.0);
+    }
+
     float finalLightPower = diffuseFactor * attenuation;
     if (lightType == 1.0) {
-        finalLightPower = max(clamp(finalLightPower, u_Ambient.x, 1.0), Emissive);
+        float AOEnabled = u_Ambient.y;
+
+        vec2 texelSize = vec2(1.0 / u_ScreenSize.x, 1.0 / u_ScreenSize.y);
+        float radius = 14;
+        float aof = 20.0;
+
+        float ao = 1.0;
+        float ao1 = 1.0;
+        if (AOEnabled == 1.0) {
+            ao = calculateAO(
+                v_texcoord0,
+                worldPos,
+                normal
+                //vec2(1/u_ScreenSize.x,1/u_ScreenSize.y)
+            );
+
+            // Более слабая версия
+            ao1 = mix(ao, 1.0, 0.75); 
+        }
+
+        //float aoFactor = clamp(1.0 - (ao / 4.0) * aof, 0.0, 1.0);
+
+        finalLightPower = max(clamp(finalLightPower * ao1, u_Ambient.x*ao1, 1.0), Emissive);
+        //finalLightPower = ao;
     } else {
+        if (u_FogData.w != 1.0) fogFactor = 1.0; // Заглушка
         finalLightPower = max(
             finalLightPower
                 - Emissive
+                - (1-fogFactor)
             , 0.0
         );
     };
@@ -164,19 +283,14 @@ void main()
 
 
 
-    //if (u_FogData.x == 1.0) {
-    //    vec3 fogColor = u_FogColor;
-    //    if (u_FogColor.w == 0.0) {
-    //        fogColor = getSkyColor(v_texcoord0, cameraPos);
-    //    }
-        
-    //    float fogStart = u_FogData.y;
-    //    float fogEnd = u_FogData.z;
+    if (u_FogData.x == 1.0 && lightType == 1.0) {
+        vec3 fogColor = u_FogColor.xyz;
+        if (u_FogColor.w == 0.0) {
+            fogColor = getSkyColor(v_texcoord0, cameraPos);
+        }
 
-    //    float fogDistance = length(worldPos - cameraPos);
-    //    float fogFactor = clamp((fogEnd - fogDistance) / (fogEnd - fogStart), 0.0, 1.0);
-    //    finalColor = mix(fogColor, finalColor, fogFactor);
-    //}
+        finalColor = mix(fogColor, finalColor, fogFactor);
+    }
 
     // ТЕСТОВЫЙ ВЫВОД №1: Закомментируй строку ниже, если хочешь увидеть реальный свет.
     // Если оставить эту строку, ты увидишь чистые нормали ТОЛЬКО НА ОБЪЕКТАХ, а фон пропадет.

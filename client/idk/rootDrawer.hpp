@@ -36,6 +36,21 @@ static Vec3 SunDirection;
 static Color4 SunColor;
 static bool EnableWorldLight;
 
+void setPartDrawState(bool a = false) {
+    auto state = BGFX_STATE_WRITE_RGB
+               | BGFX_STATE_WRITE_A
+               | BGFX_STATE_WRITE_Z
+               | BGFX_STATE_DEPTH_TEST_LESS;
+               //| BGFX_STATE_BLEND_ALPHA;
+    if (a) {
+        state = state | BGFX_STATE_CULL_CCW;
+    } else {
+        state = state | BGFX_STATE_CULL_CW;
+    }
+    bgfx::setState(
+        state       
+    );
+}
 void DrawPart(Instance* Part) {
     CFrame cf = std::get<CFrame>(Part->getCorrectlyProperty(PropertyID::CFrame));
     Vec3 scale = std::get<Vec3>(Part->getCorrectlyProperty(PropertyID::Size));
@@ -47,8 +62,6 @@ void DrawPart(Instance* Part) {
 
     glm::mat4 m = cf.toMat4();
     m = glm::scale(m, glm::vec3(scale.x/2, scale.y/2, scale.z/2));
-
-    bgfx::setTransform(glm::value_ptr(m));
 
     float rawColor[4] = {
         color.r/255.0f,
@@ -65,26 +78,27 @@ void DrawPart(Instance* Part) {
 
 
 
-    if (false) {
-        // Здесь логика других наследников парта
+    if (Part->isA("MeshPart") && Meshes.count(std::get<std::string>(Part->getCorrectlyProperty("Asset")))) {
+        std::string assetName = std::get<std::string>(Part->getCorrectlyProperty("Asset"));
+        auto& meshes = Meshes.at(assetName);
+        for(size_t i = 0; i < meshes.size(); ++i) {
+            bgfx::setTransform(glm::value_ptr(m));
+            setPartDrawState();
+
+            meshes[i].draw(0, s_MeshTexture, u_MeshParams);
+            bgfx::submit(0, shaderProgram);
+        }
     } else {
+        bgfx::setTransform(glm::value_ptr(m));
+        setPartDrawState(true);
+
         // А вот здесь совсем примитивные (Part и BasePart)
         auto& primitives = Meshes.at("Primitive");
         int i = primitiveType >= primitives.size() ? 0 : primitiveType;
-        primitives[i].draw(0);
+        primitives[i].draw(0, s_MeshTexture, u_MeshParams);
+        
+        bgfx::submit(0, shaderProgram);
     }
-
-    
-    bgfx::setState(
-      BGFX_STATE_WRITE_RGB
-               | BGFX_STATE_WRITE_A
-               | BGFX_STATE_WRITE_Z
-               | BGFX_STATE_DEPTH_TEST_LESS
-               | BGFX_STATE_CULL_CCW
-               //| BGFX_STATE_BLEND_ALPHA
-    );
-
-    bgfx::submit(0, shaderProgram);
 }
 
 void DrawLightning(Instance* Lightning) {
@@ -100,11 +114,16 @@ void DrawLightning(Instance* Lightning) {
     EnableWorldLight = std::get<bool>(Lightning->getCorrectlyProperty(PropertyID::EnableWorldLight));
     SunColor = std::get<Color4>(Lightning->getCorrectlyProperty(PropertyID::WorldLightColor));
     int WorldLightHeadingDegrees = std::get<int>(Lightning->getCorrectlyProperty(PropertyID::WorldLightHeadingDegrees));
+    bool AmbientOcclusion = std::get<bool>((*Lightning)[PropertyID::AmbientOcclusion]);
 
     SunDirection = lightDir(time, WorldLightHeadingDegrees);
     
     float brightnessData[4] = { Brightness, 0.0f, 0.0f, 0.0f };
-    float ambientData[4]    = { Ambient, 0.0f, 0.0f, 0.0f };
+    float ambientData[4]    = {
+        Ambient, 
+        AmbientOcclusion ? 1.0f : 0.0f,
+        0.0f, 0.0f
+    };
     float skyColorData[4] = { 
         color.r/255.0f,
         color.g/255.0f,
@@ -163,6 +182,13 @@ void DrawWorld(Instance* World, Instance* ch = nullptr) {
 }
 
 void drawRoot(Instance* Root) {
+    float screenSizeData[4] = {
+        float(drawableWidth),
+        float(drawableHeight),
+        0.0f, 0.0f
+    };
+
+    bgfx::setUniform(u_ScreenSize, screenSizeData);
     lights.clear();
 
     bgfx::setViewFrameBuffer(0, gBuffer);

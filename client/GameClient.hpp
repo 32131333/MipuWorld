@@ -370,6 +370,7 @@ class GameClient {
         Instance* uis = nullptr;
         Instance* asstsMngr = nullptr;
         Instance* LocalPlayer = nullptr;
+
         
         std::unordered_map<Instance*, mpJtWorld*> Worlds;
 
@@ -437,6 +438,7 @@ class GameClient {
             /*dddd->onAssetUse.connect([this](const std::string& n, bool u) {
                 this->handleOnNewAsset(n,u);
             });*/
+            //onAssetUse = &dddd->onAssetUse;
             // asstsMngr по-умолчаниб local
 
             // ВСЕ 3 ЛОКАЛЬНЫХ ЭЛЕМЕНТА ДОБАВЛЯЮТСЯ В handleParsedPacket

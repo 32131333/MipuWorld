@@ -20,6 +20,9 @@ bgfx::UniformHandle s_gBufferNormal = BGFX_INVALID_HANDLE;
 bgfx::UniformHandle s_gBufferDepth = BGFX_INVALID_HANDLE;
 bgfx::UniformHandle s_gBufferMaterial = BGFX_INVALID_HANDLE;
 
+bgfx::UniformHandle s_MeshTexture = BGFX_INVALID_HANDLE;
+bgfx::UniformHandle u_MeshParams = BGFX_INVALID_HANDLE;
+
 bgfx::UniformHandle u_SkyColor = BGFX_INVALID_HANDLE;
 bgfx::UniformHandle u_SkyHorizonColor = BGFX_INVALID_HANDLE;
 
@@ -27,6 +30,8 @@ bgfx::UniformHandle u_FogData = BGFX_INVALID_HANDLE;
 bgfx::UniformHandle u_FogColor = BGFX_INVALID_HANDLE;
 
 bgfx::UniformHandle u_Material = BGFX_INVALID_HANDLE;
+
+bgfx::UniformHandle u_ScreenSize = BGFX_INVALID_HANDLE;
 
 bgfx::TextureHandle gBufferTextures[4] = {
     // Размер и высота достается в основном цикле
@@ -70,6 +75,9 @@ void initializeUniformHandle() {
     s_gBufferDepth  = bgfx::createUniform("s_gBufferDepth",  bgfx::UniformType::Sampler);
     s_gBufferMaterial = bgfx::createUniform("s_gBufferMaterial",  bgfx::UniformType::Sampler);
 
+    s_MeshTexture = bgfx::createUniform("s_MeshTexture",  bgfx::UniformType::Sampler);
+    u_MeshParams = bgfx::createUniform("u_MeshParams", bgfx::UniformType::Vec4);
+
     u_SkyColor = bgfx::createUniform("u_skyColor", bgfx::UniformType::Vec4);
     u_SkyHorizonColor = bgfx::createUniform("u_skyHorizonColor", bgfx::UniformType::Vec4);
 
@@ -77,4 +85,6 @@ void initializeUniformHandle() {
     u_FogColor = bgfx::createUniform("u_FogColor", bgfx::UniformType::Vec4);
 
     u_Material = bgfx::createUniform("u_Material", bgfx::UniformType::Vec4);
+
+    u_ScreenSize = bgfx::createUniform("u_ScreenSize", bgfx::UniformType::Vec4);
 }
