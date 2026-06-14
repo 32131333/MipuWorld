@@ -24,7 +24,7 @@ set_target_properties(bx PROPERTIES IMPORTED_LOCATION "C:/dev/test/bgfx.cmake/cm
 add_library(bimg STATIC IMPORTED)
 set_target_properties(bimg PROPERTIES IMPORTED_LOCATION "C:/dev/test/bgfx.cmake/cmake/bimg/libbimg.a")
 
-set(SHADER_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/client/shaders/src")
+set(SHADER_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/client/shaders")
 set(SHADER_BIN_DIR "${CMAKE_CURRENT_BINARY_DIR}/shaders")
 
 set(SHADERC_EXE "${CMAKE_CURRENT_SOURCE_DIR}/bgfx.cmake/cmake/bgfx/shaderc.exe") 
@@ -92,14 +92,16 @@ target_link_libraries(tinygltf INTERFACE nlohmann_json::nlohmann_json)
 #)
 compile_shader(vs_simple vertex)
 compile_shader(fs_simple fragment)
-compile_shader(vs_light vertex)
+compile_shader(vs_2d_simple vertex)
 compile_shader(fs_light fragment)
+compile_shader(fs_post fragment)
 
 set_source_files_properties("${SHADER_BIN_DIR}/vs_simple.bin" PROPERTIES GENERATED TRUE)
 set_source_files_properties("${SHADER_BIN_DIR}/fs_simple.bin" PROPERTIES GENERATED TRUE)
 
-set_source_files_properties("${SHADER_BIN_DIR}/vs_light.bin" PROPERTIES GENERATED TRUE)
+set_source_files_properties("${SHADER_BIN_DIR}/vs_2d_simple.bin" PROPERTIES GENERATED TRUE)
 set_source_files_properties("${SHADER_BIN_DIR}/fs_light.bin" PROPERTIES GENERATED TRUE)
+set_source_files_properties("${SHADER_BIN_DIR}/fs_post.bin" PROPERTIES GENERATED TRUE)
 
 link_directories("C:/dev/test/bgfx.cmake/cmake")
 
@@ -107,8 +109,9 @@ add_executable(mainclient
     client/client_ver2.cpp
     "${SHADER_BIN_DIR}/vs_simple.bin"
     "${SHADER_BIN_DIR}/fs_simple.bin"
-    "${SHADER_BIN_DIR}/vs_light.bin"
+    "${SHADER_BIN_DIR}/vs_2d_simple.bin"
     "${SHADER_BIN_DIR}/fs_light.bin"
+    "${SHADER_BIN_DIR}/fs_post.bin"
 )
 
 target_compile_definitions(mainclient PRIVATE 

@@ -210,7 +210,7 @@ void drawRoot(Instance* Root) {
     }
 
     
-    bgfx::setViewFrameBuffer(1, BGFX_INVALID_HANDLE);
+    bgfx::setViewFrameBuffer(1, gBufferLight);
     bgfx::setViewClear(1, BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH, 0x000000ff, 1.0f, 0); 
     bgfx::setViewRect(1, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
 
@@ -289,4 +289,24 @@ void drawRoot(Instance* Root) {
         bgfx::setIndexBuffer(s_quadIB);
         bgfx::submit(1, lightProgram);
     }
+
+
+
+    // Теперь, когда весь этап рендеринга в 3D окончен, можем идти к более простому этапу пост-ренлеринга
+    // Это финальный этап, впринципе
+    // Так что там будут все встроенные эффекты
+    bgfx::setViewFrameBuffer(2, BGFX_INVALID_HANDLE);
+    //bgfx::setViewClear(2, BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH, 0x000000ff, 1.0f, 0); 
+    bgfx::setViewRect(2, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
+
+    bgfx::setTexture(0, s_gBufferAlbedo,   gBufferLightTextures[0]);
+    bgfx::setTexture(1, s_gBufferNormal,   gBufferTextures[1]);
+    bgfx::setTexture(2, s_gBufferMaterial, gBufferTextures[2]);
+    bgfx::setTexture(3, s_gBufferDepth,    gBufferTextures[3]);
+
+    bgfx::setState(BGFX_STATE_WRITE_RGB);
+    
+    bgfx::setVertexBuffer(0, s_quadVB);
+    bgfx::setIndexBuffer(s_quadIB);
+    bgfx::submit(2, postProgram);
 }

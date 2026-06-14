@@ -39,22 +39,36 @@ bgfx::TextureHandle gBufferTextures[4] = {
 };
 bgfx::FrameBufferHandle gBuffer = BGFX_INVALID_HANDLE;
 
+bgfx::TextureHandle gBufferLightTextures[1] = {
+    BGFX_INVALID_HANDLE
+};
+bgfx::FrameBufferHandle gBufferLight = BGFX_INVALID_HANDLE;
+
 void updateGBuffer(int width, int height) {
     // Если буферы уже были созданы, сначала уничтожаем их, чтобы не было крашей при изменении окна
     if (gBuffer.idx != bgfx::kInvalidHandle) {
         bgfx::destroy(gBuffer);
         for(int i = 0; i < 4; ++i) bgfx::destroy(gBufferTextures[i]);
     }
+    if (gBufferLight.idx != bgfx::kInvalidHandle) {
+        bgfx::destroy(gBufferLight);
+        for(int i = 0; i < 1; ++i) bgfx::destroy(gBufferLightTextures[i]);
+    }
 
     // Текстурные флаги: для MRT буферов важен корректный сэмпл
     uint64_t textureFlags = BGFX_TEXTURE_RT | BGFX_SAMPLER_MIN_POINT | BGFX_SAMPLER_MAG_POINT;
+    uint64_t depthTextureFlags = BGFX_TEXTURE_RT | BGFX_SAMPLER_MIN_POINT | BGFX_SAMPLER_MAG_POINT; 
+
 
     gBufferTextures[0] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA8,  textureFlags); // Альбедо
     gBufferTextures[1] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA16F, textureFlags); // Нормали
     gBufferTextures[2] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA8,   textureFlags); // Описание материала
-    gBufferTextures[3] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::D24,    textureFlags); // Глубина
+    gBufferTextures[3] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::D24S8, depthTextureFlags); 
 
-    gBuffer = bgfx::createFrameBuffer(4, gBufferTextures, true);
+    gBufferLightTextures[0] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA8,  textureFlags);
+
+    gBuffer = bgfx::createFrameBuffer(4, gBufferTextures, false);
+    gBufferLight = bgfx::createFrameBuffer(1, gBufferLightTextures, false);
 }
 
 void initializeUniformHandle() {

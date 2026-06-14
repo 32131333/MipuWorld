@@ -11,12 +11,6 @@ uniform vec4 u_lightPos;
 uniform vec4 u_lightColor;
 uniform vec4 u_lightRadius;
 
-uniform vec4 u_skyColor;
-uniform vec4 u_skyHorizonColor;
-
-uniform vec4 u_FogData;
-uniform vec4 u_FogColor;
-
 uniform vec4 u_Ambient;
 uniform vec4 u_Brightness;
 
@@ -37,28 +31,6 @@ vec3 getPositionFromDepth(vec2 uv, float depth)
     
     vec4 worldPos = mul(u_invView, viewPos);
     return worldPos.xyz;
-}
-
-
-
-vec3 getSkyColor(vec2 v, vec3 cameraPos) {
-    float horizontFactor = u_skyHorizonColor.w;
-    if (horizontFactor == 0.0) return u_skyColor.rgb;
-
-    vec3 worldPos = getPositionFromDepth(v, 1.0);
-    vec3 pixelDir = normalize(worldPos - cameraPos);
-
-    float verticalLook = max(pixelDir.y, 0.0001);
-
-    float atmosphericDepth = 0.1 / verticalLook;
-
-    float horizonBlend = exp(-atmosphericDepth * (1.0 / horizontFactor));
-    
-    horizonBlend = clamp(horizonBlend, 0.0, 1.0);
-
-    vec3 finalSkyColor = mix(u_skyHorizonColor.xyz, u_skyColor.xyz, horizonBlend);
-
-    return finalSkyColor;  
 }
 
 
@@ -149,16 +121,6 @@ void main()
     float lightType = u_LightParams.w;
     
     if (depth >= 1) {
-        if (u_skyColor.w == 0.0) {
-            return;
-        }
-        
-        if (lightType == 1.0) {
-            gl_FragColor = vec4(getSkyColor(v_texcoord0, cameraPos), 1.0);
-        } else {
-            gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
-        }
-        // Наверное, создавать небо в шейдере света такая сама по себе идея, как я заметил
         return;
     }
 
@@ -231,18 +193,6 @@ void main()
     float diffuseFactor = max(dot(normal, lightDir), 0.0);
 
 
-    //float distance = length(lightDir);
-    //lightDir = normalize(lightDir);
-
-    float fogFactor = 0.0;
-    if (u_FogData.x == 1.0) {
-        float fogStart = u_FogData.y;
-        float fogEnd = u_FogData.z;
-
-        float fogDistance = length(worldPos - cameraPos);
-        fogFactor = clamp((fogEnd - fogDistance) / (fogEnd - fogStart), 0.0, 1.0);
-    }
-
     float finalLightPower = diffuseFactor * attenuation;
     if (lightType == 1.0) {
         float AOEnabled = u_Ambient.y;
@@ -268,36 +218,15 @@ void main()
         //float aoFactor = clamp(1.0 - (ao / 4.0) * aof, 0.0, 1.0);
 
         finalLightPower = max(clamp(finalLightPower * ao1, u_Ambient.x*ao1, 1.0), Emissive);
-        //finalLightPower = ao;
     } else {
-        if (u_FogData.w != 1.0) fogFactor = 1.0; // Заглушка
         finalLightPower = max(
             finalLightPower
                 - Emissive
-                - (1-fogFactor)
             , 0.0
         );
     };
     vec3 finalColor = albedo.rgb * (finalLightPower * lightColor);
     // Здесь был u_Ambient и u_Brightness, но я понял, что из-за них рендер сходил сума
 
-
-
-    if (u_FogData.x == 1.0 && lightType == 1.0) {
-        vec3 fogColor = u_FogColor.xyz;
-        if (u_FogColor.w == 0.0) {
-            fogColor = getSkyColor(v_texcoord0, cameraPos);
-        }
-
-        finalColor = mix(fogColor, finalColor, fogFactor);
-    }
-
-    // ТЕСТОВЫЙ ВЫВОД №1: Закомментируй строку ниже, если хочешь увидеть реальный свет.
-    // Если оставить эту строку, ты увидишь чистые нормали ТОЛЬКО НА ОБЪЕКТАХ, а фон пропадет.
-    // gl_FragColor = vec4(normal * 0.5 + 0.5, 1.0); return;
-
-    // ТЕСТОВЫЙ ВЫВОД №2: Вывод чистого Альбедо объектов (без света), чтобы проверить G-буфер.
-    // gl_FragColor = vec4(albedo.rgb, 1.0); return;
-
-    gl_FragColor = vec4(finalColor, 1.0);
+    gl_FragData[0] = vec4(finalColor, 1.0);
 }

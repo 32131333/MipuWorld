@@ -33,6 +33,7 @@ MeshMap Meshes;
 
 bgfx::ProgramHandle shaderProgram = BGFX_INVALID_HANDLE;
 bgfx::ProgramHandle lightProgram = BGFX_INVALID_HANDLE;
+bgfx::ProgramHandle postProgram = BGFX_INVALID_HANDLE;
 
 #include "idk/rootDrawer.hpp"
 #include "idk/handleEvent.hpp"
@@ -92,7 +93,8 @@ int main(int argc, char* argv[]) {
     Meshes["Primitive"] = initiliazePrimitives();
     initQuad();
     shaderProgram = loadShaderProgram("shaders/vs_simple.bin", "shaders/fs_simple.bin");
-    lightProgram = loadShaderProgram("shaders/vs_light.bin", "shaders/fs_light.bin");
+    lightProgram = loadShaderProgram("shaders/vs_2d_simple.bin", "shaders/fs_light.bin");
+    postProgram = loadShaderProgram("shaders/vs_2d_simple.bin", "shaders/fs_post.bin");
     initializeUniformHandle();
 
     bgfx::setState(BGFX_STATE_DEFAULT);
@@ -191,10 +193,12 @@ int main(int argc, char* argv[]) {
 
         bgfx::setViewTransform(0, glm::value_ptr(CameraViewMatrix), glm::value_ptr(CameraProjMatrix));
         bgfx::setViewTransform(1, glm::value_ptr(CameraViewMatrix), glm::value_ptr(CameraProjMatrix));
+        bgfx::setViewTransform(2, glm::value_ptr(CameraViewMatrix), glm::value_ptr(CameraProjMatrix));
         //bgfx::setViewTransform(1, nullptr, nullptr);
 
         bgfx::touch(0);
         bgfx::touch(1);
+        bgfx::touch(2);
 
         // А здесь будет типо рендер всего дерева
         if (client.Root) {
