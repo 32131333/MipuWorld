@@ -60,9 +60,9 @@ void updateGBuffer(int width, int height) {
     uint64_t depthTextureFlags = BGFX_TEXTURE_RT | BGFX_SAMPLER_MIN_POINT | BGFX_SAMPLER_MAG_POINT; 
 
 
-    gBufferTextures[0] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA8,  textureFlags); // Альбедо
-    gBufferTextures[1] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA16F, textureFlags); // Нормали
-    gBufferTextures[2] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA8,   textureFlags); // Описание материала
+    gBufferTextures[0] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA8, textureFlags); // Альбедо
+    gBufferTextures[1] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA8, textureFlags); // Нормали
+    gBufferTextures[2] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA8, textureFlags); // Описание материала
     gBufferTextures[3] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::D24S8, depthTextureFlags); 
 
     gBufferLightTextures[0] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA8,  textureFlags);

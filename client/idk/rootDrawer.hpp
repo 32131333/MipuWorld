@@ -85,7 +85,7 @@ void DrawPart(Instance* Part) {
             bgfx::setTransform(glm::value_ptr(m));
             setPartDrawState();
 
-            meshes[i].draw(0, s_MeshTexture, u_MeshParams);
+            meshes[i].draw(s_MeshTexture, u_MeshParams);
             bgfx::submit(0, shaderProgram);
         }
     } else {
@@ -95,7 +95,7 @@ void DrawPart(Instance* Part) {
         // А вот здесь совсем примитивные (Part и BasePart)
         auto& primitives = Meshes.at("Primitive");
         int i = primitiveType >= primitives.size() ? 0 : primitiveType;
-        primitives[i].draw(0, s_MeshTexture, u_MeshParams);
+        primitives[i].draw(s_MeshTexture, u_MeshParams);
         
         bgfx::submit(0, shaderProgram);
     }
@@ -165,15 +165,13 @@ void DrawWorld(Instance* World, Instance* ch = nullptr) {
         if (child->isA("BaseLight")) {
             auto* l = static_cast<BaseLight*>(child);
             if (ch != nullptr) {
-                l->absolutePosition = 
-                    (
-                        std::get<CFrame>(ch->getCorrectlyProperty(PropertyID::CFrame))
-                        *
-                        std::get<Vec3>(child->getCorrectlyProperty(PropertyID::Position))
-                    ).position
+                l->absoluteTransform = 
+                    std::get<CFrame>(ch->getCorrectlyProperty(PropertyID::CFrame))
+                    *
+                    std::get<CFrame>(child->getCorrectlyProperty(PropertyID::CFrame))
                     ;
             } else {
-                l->absolutePosition = std::move(std::get<Vec3>(child->getCorrectlyProperty(PropertyID::Position)));
+                l->absoluteTransform = std::move(std::get<CFrame>(child->getCorrectlyProperty(PropertyID::CFrame)));
             }
             lights.push_back(l);
         }
@@ -225,7 +223,7 @@ void drawRoot(Instance* Root) {
             SunDirection.x,
             SunDirection.y,
             SunDirection.z,
-            1.0f
+            EnableWorldLight ? 1.0f : 0.0f
         };
         bgfx::setUniform(u_lightPos, lightPos);
     
@@ -237,56 +235,93 @@ void drawRoot(Instance* Root) {
         };
         
         bgfx::setUniform(u_lightColor, lightColor);
-        
-        float lightRadius[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
-        bgfx::setUniform(u_lightRadius, lightRadius);
-
-        float lightParams[4] = { EnableWorldLight ? 1.0f : 0.0f, 0.0f, 0.0f, 1.0f };
-        bgfx::setUniform(u_lightParams, lightParams);
     
         bgfx::setState(BGFX_STATE_WRITE_RGB | BGFX_STATE_BLEND_ADD);
         bgfx::setVertexBuffer(0, s_quadVB);
         bgfx::setIndexBuffer(s_quadIB);
-        bgfx::submit(1, lightProgram);
+        bgfx::submit(1, sunLightProgram);
     }
 
     // Свет
+    
+    auto& primitives = Meshes.at("Primitive");
     for (auto* light : lights) {
+        Color4 color = std::get<Color4>(light->getCorrectlyProperty(PropertyID::Color));
+        float radius = std::get<float>(light->getCorrectlyProperty(PropertyID::Radius));
+
+        // Передаем внутренний и внешний углы для прожектора (если это Spot)
+        float innerCutoff = 0.0f;
+        float outerCutoff = 0.0f;
+        
+        // Преобразую в матрицу
+        // Тут зависит от радиуса
+        // В моем рендере весь размер делился на двое
+        CFrame cf = light->absoluteTransform;
+        glm::mat4 m = cf.toMat4();
+        m = glm::scale(m, glm::vec3(radius, radius, radius));
+
         float t = 0.0f;
-        Vec3 r{0.0f, 0.0f, 0.0f}; // Направление
-        /*if (light->isA("DirectionLight")) {
-            t = 1.0;
-            r = std::get<Rotation>(
-                light->getCorrectlyProperty()
-            );
+        glm::vec3 r(0.0f, -1.0f, 0.0f); // Направление
+        if (light->isA("SpotLight")) {
+            t = 1.0f;
+            innerCutoff = std::get<float>(light->getCorrectlyProperty(PropertyID::InnerCutoff));
+            outerCutoff = std::get<float>(light->getCorrectlyProperty(PropertyID::OuterCutoff));
+            //r = cf.rotation;
+    
+            r.x = m[2][0];
+            r.y = m[2][1];
+            r.z = m[2][2];
+            r = glm::normalize(r);
+
+            glm::mat4 localOffset = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, -0.5f, 0.0f));
+
+            glm::mat4 localRotation = glm::rotate(glm::mat4(1.0f), glm::radians(-90.0f), glm::vec3(1.0f, 0.0f, 0.0f));
+
+            m = m * localOffset * localRotation;
         }
-        Похоже, оно требует изменение некоторого кода
-        */
 
         bgfx::setTexture(0, s_gBufferAlbedo,   gBufferTextures[0]);
         bgfx::setTexture(1, s_gBufferNormal,   gBufferTextures[1]);
         bgfx::setTexture(2, s_gBufferMaterial, gBufferTextures[2]);
         bgfx::setTexture(3, s_gBufferDepth,    gBufferTextures[3]);
 
-        Vec3 pos = light->absolutePosition;
-        Color4 color = std::get<Color4>(light->getCorrectlyProperty(PropertyID::Color));
-        float radius = std::get<float>(light->getCorrectlyProperty(PropertyID::Radius));
 
-        float lightPos[4] = { pos.x, pos.y, pos.z, 1.0f };
+        bgfx::setTransform(glm::value_ptr(m));
+
+        float lightPos[4] = { cf.position.x, cf.position.y, cf.position.z, 1.0f };
         bgfx::setUniform(u_lightPos, lightPos);
     
         float lightColor[4] = { color.r/255.0f, color.g/255.0f, color.b/255.0f, color.a/255.0f };
         bgfx::setUniform(u_lightColor, lightColor);
-        
-        float lightRadius[4] = { radius, 0.0f, 0.0f, 0.0f };
+    
+
+        float lightRadius[4] = { radius, innerCutoff, outerCutoff, 0.0f };
         bgfx::setUniform(u_lightRadius, lightRadius);
 
         float lightParams[4] = { r.x, r.y, r.z, t };
         bgfx::setUniform(u_lightParams, lightParams);
     
-        bgfx::setState(BGFX_STATE_WRITE_RGB | BGFX_STATE_BLEND_ADD);
-        bgfx::setVertexBuffer(0, s_quadVB);
-        bgfx::setIndexBuffer(s_quadIB);
+        bgfx::setState(
+            BGFX_STATE_WRITE_RGB
+            | BGFX_STATE_BLEND_ADD
+            | BGFX_STATE_DEPTH_TEST_LESS
+            | BGFX_STATE_CULL_CW
+        );
+        // Глубина особо не нужна
+        //bgfx::setVertexBuffer(0, s_quadVB);
+        //bgfx::setIndexBuffer(s_quadIB);
+
+        if (t == 0.0f) {
+            primitives[1].set(); // Сфера
+        }
+        else if (t == 1.0) {
+            // Конус не особо исправен, тут нужно нормализовать и всякое
+            // Но пока что SpotLight сам по себе не доступен, поэтому пускай так и будет
+            // Да, тут нужны ещё правила, но пусть так
+            //primitives[4].set(); // Конус
+            primitives[0].set(); // Куб
+        }
+
         bgfx::submit(1, lightProgram);
     }
 

@@ -32,6 +32,7 @@ int drawableWidth, drawableHeight;
 MeshMap Meshes;
 
 bgfx::ProgramHandle shaderProgram = BGFX_INVALID_HANDLE;
+bgfx::ProgramHandle sunLightProgram = BGFX_INVALID_HANDLE;
 bgfx::ProgramHandle lightProgram = BGFX_INVALID_HANDLE;
 bgfx::ProgramHandle postProgram = BGFX_INVALID_HANDLE;
 
@@ -93,14 +94,15 @@ int main(int argc, char* argv[]) {
     Meshes["Primitive"] = initiliazePrimitives();
     initQuad();
     shaderProgram = loadShaderProgram("shaders/vs_simple.bin", "shaders/fs_simple.bin");
-    lightProgram = loadShaderProgram("shaders/vs_2d_simple.bin", "shaders/fs_light.bin");
+    sunLightProgram = loadShaderProgram("shaders/vs_2d_simple.bin", "shaders/fs_sun_light.bin");
+    lightProgram = loadShaderProgram("shaders/vs_3d_simple.bin", "shaders/fs_3d_light.bin");
     postProgram = loadShaderProgram("shaders/vs_2d_simple.bin", "shaders/fs_post.bin");
     initializeUniformHandle();
 
-    bgfx::setState(BGFX_STATE_DEFAULT);
+    //bgfx::setState(BGFX_STATE_DEFAULT);
 
-    bgfx::setViewRect(0, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
-    bgfx::setViewClear(0, BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH, 0x000000FF /*0x1A233AFF*/, 1.0f, 0);
+    //bgfx::setViewRect(0, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
+    //bgfx::setViewClear(0, BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH, 0x000000FF /*0x1A233AFF*/, 1.0f, 0);
 
     bool quit = false;
     SDL_Event e;

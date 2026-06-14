@@ -37,7 +37,7 @@ enum class PropertyID : uint8_t {
     Health, MaxHealth, RegenerationSpeed, WalkSpeed, RunSpeedMultipler, JumpPower,
     HorizonColor, Camera,
     Intensity, Radius, EnableWorldLight, WorldLightColor, WorldLightHeadingDegrees,
-    AmbientOcclusion
+    AmbientOcclusion, InnerCutoff, OuterCutoff
 };
 
 enum class StrictPropertyType : uint8_t {

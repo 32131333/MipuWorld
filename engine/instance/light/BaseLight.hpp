@@ -6,13 +6,14 @@
 
 class BaseLight : public Instance {
     public:
-        Vec3 absolutePosition;
+        CFrame absoluteTransform;
         BaseLight() : Instance() {
             classNames.push_back("BaseLight");
             
-            registerProperty(PropertyID::Position, Vec3::zero());
+            registerProperty(PropertyID::CFrame, CFrame::zero());
             registerProperty(PropertyID::Color, Color4{255, 255, 255, 255});
             registerProperty(PropertyID::Intensity, 1.0f);
+            registerProperty(PropertyID::Radius, 10.0f);
         }
 };
 
@@ -21,8 +22,6 @@ class PointLight : public BaseLight {
     public:
         PointLight() : BaseLight() {
             classNames.push_back("PointLight");
-
-            registerProperty(PropertyID::Radius, 10.0f);
         }
 };
 
@@ -31,7 +30,7 @@ class SpotLight : public BaseLight {
         SpotLight() : BaseLight() {
             classNames.push_back("SpotLight");
 
-            registerProperty(PropertyID::Radius, 10.0f);
-            registerProperty(PropertyID::Direction, Rotation{0,0,0});
+            registerProperty(PropertyID::InnerCutoff, 0.9f);
+            registerProperty(PropertyID::OuterCutoff, 0.8f);
         }
 };

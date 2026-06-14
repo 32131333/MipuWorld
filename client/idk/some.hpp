@@ -71,7 +71,7 @@ struct Mesh {
         return m;
     }
 
-    void draw(bgfx::ViewId viewId, bgfx::UniformHandle s_texture, bgfx::UniformHandle u_meshData) const {
+    void draw(bgfx::UniformHandle s_texture, bgfx::UniformHandle u_meshData) const {
         bgfx::setVertexBuffer(0, vert);
         bgfx::setIndexBuffer(indx);
 
@@ -84,6 +84,10 @@ struct Mesh {
         if (bgfx::isValid(texture)) {
             bgfx::setTexture(0, s_texture, texture);
         }
+    }
+    void set() {
+        bgfx::setVertexBuffer(0, vert);
+        bgfx::setIndexBuffer(indx);
     }
 };
 

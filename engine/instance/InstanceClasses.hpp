@@ -49,6 +49,7 @@ void loadInstanceClasses() {
 	REGISTER_CLASS(Character);
 	REGISTER_CLASS(CharacterManagerService);
 	REGISTER_CLASS(PointLight);
+	REGISTER_CLASS(SpotLight);
     // factory.registerClass("Part", []() { return new Part(); });
 
 	std::cout << "[System] MipuWorld core instances is now initiliazed OvO" << std::endl;
