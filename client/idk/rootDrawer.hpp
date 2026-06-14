@@ -29,6 +29,7 @@ extern bgfx::IndexBufferHandle s_quadIB;
 extern int drawableWidth, drawableHeight;
 
 std::vector<BaseLight*> lights;
+std::vector<Instance*> transparency;
 
 static float Brightness;
 static float Ambient;
@@ -36,26 +37,37 @@ static Vec3 SunDirection;
 static Color4 SunColor;
 static bool EnableWorldLight;
 
-void setPartDrawState(bool a = false) {
+void setPartDrawState(bool a = false, bool t = false) {
     auto state = BGFX_STATE_WRITE_RGB
-               | BGFX_STATE_WRITE_A
-               | BGFX_STATE_WRITE_Z
-               | BGFX_STATE_DEPTH_TEST_LESS;
-               //| BGFX_STATE_BLEND_ALPHA;
+                | BGFX_STATE_DEPTH_TEST_LESS;
+                //| BGFX_STATE_BLEND_ALPHA;
     if (a) {
         state = state | BGFX_STATE_CULL_CCW;
     } else {
         state = state | BGFX_STATE_CULL_CW;
     }
+    if (!t) {
+        state |= BGFX_STATE_WRITE_Z;
+    } else {
+        state |= BGFX_STATE_BLEND_FUNC(BGFX_STATE_BLEND_SRC_ALPHA, BGFX_STATE_BLEND_INV_SRC_ALPHA);
+        
+        state |= BGFX_STATE_BLEND_ALPHA_TO_COVERAGE; 
+        state |= BGFX_STATE_WRITE_A;
+    }
     bgfx::setState(
         state       
     );
 }
-void DrawPart(Instance* Part) {
+void DrawPart(Instance* Part, bool t = false, int vid = 0) {
     CFrame cf = std::get<CFrame>(Part->getCorrectlyProperty(PropertyID::CFrame));
     Vec3 scale = std::get<Vec3>(Part->getCorrectlyProperty(PropertyID::Size));
     Color4 color = std::get<Color4>(Part->getCorrectlyProperty(PropertyID::Color));
     int primitiveType = std::get<int>(Part->getCorrectlyProperty(PropertyID::Shape));
+
+    if (color.a < 255 && !t) {
+        transparency.push_back(Part);
+        return;
+    }
     
     // Материал
     float Emissive = std::get<float>(Part->getCorrectlyProperty(PropertyID::Emissive));
@@ -76,6 +88,12 @@ void DrawPart(Instance* Part) {
     };
     bgfx::setUniform(u_Material, materialData);
 
+    bgfx::ProgramHandle* shdr;
+    if (!t) {
+        shdr = &shaderProgram;
+    } else {
+        shdr = &transparencyProgram;
+    }
 
 
     if (Part->isA("MeshPart") && Meshes.count(std::get<std::string>(Part->getCorrectlyProperty("Asset")))) {
@@ -83,21 +101,21 @@ void DrawPart(Instance* Part) {
         auto& meshes = Meshes.at(assetName);
         for(size_t i = 0; i < meshes.size(); ++i) {
             bgfx::setTransform(glm::value_ptr(m));
-            setPartDrawState();
+            setPartDrawState(false, t);
 
             meshes[i].draw(s_MeshTexture, u_MeshParams);
-            bgfx::submit(0, shaderProgram);
+            bgfx::submit(vid, *shdr);
         }
     } else {
         bgfx::setTransform(glm::value_ptr(m));
-        setPartDrawState(true);
+        setPartDrawState(true, t);
 
         // А вот здесь совсем примитивные (Part и BasePart)
         auto& primitives = Meshes.at("Primitive");
         int i = primitiveType >= primitives.size() ? 0 : primitiveType;
         primitives[i].draw(s_MeshTexture, u_MeshParams);
         
-        bgfx::submit(0, shaderProgram);
+        bgfx::submit(vid, *shdr);
     }
 }
 
@@ -188,6 +206,7 @@ void drawRoot(Instance* Root) {
 
     bgfx::setUniform(u_ScreenSize, screenSizeData);
     lights.clear();
+    transparency.clear();
 
     bgfx::setViewFrameBuffer(0, gBuffer);
     bgfx::setViewClear(0, BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH, 0x000000ff, 1.0f, 0);
@@ -209,13 +228,11 @@ void drawRoot(Instance* Root) {
 
     
     bgfx::setViewFrameBuffer(1, gBufferLight);
-    bgfx::setViewClear(1, BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH, 0x000000ff, 1.0f, 0); 
+    bgfx::setViewClear(1, BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH, 0x00000000, 1.0f, 0); 
     bgfx::setViewRect(1, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
 
-    bgfx::setTexture(0, s_gBufferAlbedo,   gBufferTextures[0]);
-    bgfx::setTexture(1, s_gBufferNormal,   gBufferTextures[1]);
-    bgfx::setTexture(2, s_gBufferMaterial, gBufferTextures[2]);
-    bgfx::setTexture(3, s_gBufferDepth,    gBufferTextures[3]);
+    bgfx::setTexture(0, s_gBufferNormal,   gBufferTextures[1]);
+    bgfx::setTexture(1, s_gBufferDepth,    gBufferTextures[3]);
 
     // Солнечный цвет
     {
@@ -280,10 +297,8 @@ void drawRoot(Instance* Root) {
             m = m * localOffset * localRotation;
         }
 
-        bgfx::setTexture(0, s_gBufferAlbedo,   gBufferTextures[0]);
-        bgfx::setTexture(1, s_gBufferNormal,   gBufferTextures[1]);
-        bgfx::setTexture(2, s_gBufferMaterial, gBufferTextures[2]);
-        bgfx::setTexture(3, s_gBufferDepth,    gBufferTextures[3]);
+        bgfx::setTexture(0, s_gBufferNormal,   gBufferTextures[1]);
+        bgfx::setTexture(1, s_gBufferDepth,    gBufferTextures[3]);
 
 
         bgfx::setTransform(glm::value_ptr(m));
@@ -325,6 +340,17 @@ void drawRoot(Instance* Root) {
         bgfx::submit(1, lightProgram);
     }
 
+    float lightPos[4] = { 
+        SunDirection.x,
+        SunDirection.y,
+        SunDirection.z,
+        EnableWorldLight ? 1.0f : 0.0f
+    };
+    bgfx::setUniform(u_lightPos, lightPos);
+
+    for (auto* t : transparency) {
+        DrawPart(t, true, 1);
+    }
 
 
     // Теперь, когда весь этап рендеринга в 3D окончен, можем идти к более простому этапу пост-ренлеринга
@@ -334,10 +360,11 @@ void drawRoot(Instance* Root) {
     //bgfx::setViewClear(2, BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH, 0x000000ff, 1.0f, 0); 
     bgfx::setViewRect(2, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
 
-    bgfx::setTexture(0, s_gBufferAlbedo,   gBufferLightTextures[0]);
+    bgfx::setTexture(0, s_gBufferAlbedo,   gBufferTextures[0]);
     bgfx::setTexture(1, s_gBufferNormal,   gBufferTextures[1]);
     bgfx::setTexture(2, s_gBufferMaterial, gBufferTextures[2]);
     bgfx::setTexture(3, s_gBufferDepth,    gBufferTextures[3]);
+    bgfx::setTexture(4, s_gBufferLight,    gBufferLightTextures[0]);
 
     bgfx::setState(BGFX_STATE_WRITE_RGB);
     

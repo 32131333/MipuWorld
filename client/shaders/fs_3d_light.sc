@@ -1,9 +1,7 @@
 #include <bgfx_shader.sh>
 
-SAMPLER2D(s_gBufferAlbedo,   0);
-SAMPLER2D(s_gBufferNormal,   1);
-SAMPLER2D(s_gBufferMaterial, 2);
-SAMPLER2D(s_gBufferDepth,    3);
+SAMPLER2D(s_gBufferNormal,   0);
+SAMPLER2D(s_gBufferDepth,    1);
 
 uniform vec4 u_lightPos;
 uniform vec4 u_lightColor;
@@ -31,12 +29,7 @@ void main() {
         discard;
     }
 
-    vec4 albedo = texture2D(s_gBufferAlbedo, uv);
     vec3 rawNormal = texture2D(s_gBufferNormal, uv).xyz;
-
-    // Материал
-    vec4 material = texture2D(s_gBufferMaterial, uv);
-    float Emissive = material.x;
     
     vec3 normal = normalize(rawNormal * 2.0 - 1.0);
     vec3 worldPos = getPositionFromDepth(uv, depth);
@@ -73,11 +66,6 @@ void main() {
 
 
     float finalLightPower = diffuseFactor * attenuation;
-    finalLightPower = max(
-        finalLightPower
-            - Emissive
-        , 0.0
-    );
 
-    gl_FragData[0] = vec4(albedo.rgb * (finalLightPower * lightColor), 1.0);
+    gl_FragData[0] = vec4(finalLightPower * lightColor, 1.0);
 }

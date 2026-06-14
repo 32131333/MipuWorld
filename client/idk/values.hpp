@@ -20,6 +20,8 @@ bgfx::UniformHandle s_gBufferNormal = BGFX_INVALID_HANDLE;
 bgfx::UniformHandle s_gBufferDepth = BGFX_INVALID_HANDLE;
 bgfx::UniformHandle s_gBufferMaterial = BGFX_INVALID_HANDLE;
 
+bgfx::UniformHandle s_gBufferLight = BGFX_INVALID_HANDLE;
+
 bgfx::UniformHandle s_MeshTexture = BGFX_INVALID_HANDLE;
 bgfx::UniformHandle u_MeshParams = BGFX_INVALID_HANDLE;
 
@@ -88,6 +90,8 @@ void initializeUniformHandle() {
     s_gBufferNormal = bgfx::createUniform("s_gBufferNormal", bgfx::UniformType::Sampler);
     s_gBufferDepth  = bgfx::createUniform("s_gBufferDepth",  bgfx::UniformType::Sampler);
     s_gBufferMaterial = bgfx::createUniform("s_gBufferMaterial",  bgfx::UniformType::Sampler);
+
+    s_gBufferLight = bgfx::createUniform("s_gBufferMaterial",  bgfx::UniformType::Sampler);
 
     s_MeshTexture = bgfx::createUniform("s_MeshTexture",  bgfx::UniformType::Sampler);
     u_MeshParams = bgfx::createUniform("u_MeshParams", bgfx::UniformType::Vec4);

@@ -2,10 +2,8 @@ $input v_texcoord0
 
 #include <bgfx_shader.sh>
 
-SAMPLER2D(s_gBufferAlbedo,   0);
-SAMPLER2D(s_gBufferNormal,   1);
-SAMPLER2D(s_gBufferMaterial, 2);
-SAMPLER2D(s_gBufferDepth,    3);
+SAMPLER2D(s_gBufferNormal,   0);
+SAMPLER2D(s_gBufferDepth,    1);
 
 uniform vec4 u_lightPos;
 uniform vec4 u_lightColor;
@@ -117,12 +115,7 @@ void main()
 
 
     // 2. Считываем данные объектов
-    vec4 albedo = texture2D(s_gBufferAlbedo, v_texcoord0);
     vec3 rawNormal = texture2D(s_gBufferNormal, v_texcoord0).xyz;
-
-    // Материал
-    vec4 material = texture2D(s_gBufferMaterial, v_texcoord0);
-    float Emissive = material.x;
     
     vec3 normal = normalize(rawNormal * 2.0 - 1.0);
     vec3 worldPos = getPositionFromDepth(v_texcoord0, depth);
@@ -161,9 +154,9 @@ void main()
         ao1 = mix(ao, 1.0, 0.75); 
     }
 
-    finalLightPower = max(clamp(finalLightPower * ao1, u_Ambient.x*ao1, 1.0), Emissive);
+    finalLightPower = max(clamp(finalLightPower * ao1, u_Ambient.x*ao1, 1.0), 0.0);
 
-    vec3 finalColor = albedo.rgb * (finalLightPower * lightColor);
+    vec3 finalColor = finalLightPower * lightColor;
 
     gl_FragData[0] = vec4(finalColor, 1.0);
 }

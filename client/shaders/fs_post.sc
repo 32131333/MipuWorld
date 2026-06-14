@@ -6,6 +6,7 @@ SAMPLER2D(s_gBufferAlbedo,   0);
 SAMPLER2D(s_gBufferNormal,   1);
 SAMPLER2D(s_gBufferMaterial, 2);
 SAMPLER2D(s_gBufferDepth,    3);
+SAMPLER2D(s_gBufferLight,    4);
 
 uniform vec4 u_FogData;
 uniform vec4 u_FogColor;
@@ -48,10 +49,19 @@ void main() {
     // v_texcoord0;
     // vec3 cameraPos = mul(u_invView, vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 
-    vec4 finalColor = texture2D(s_gBufferAlbedo, v_texcoord0);
+    vec4 albedo = texture2D(s_gBufferAlbedo, v_texcoord0);
+    vec4 light = texture2D(s_gBufferLight, v_texcoord0);
+    //gl_FragColor = light;
+    //return;
+
     float depth = texture2D(s_gBufferDepth, v_texcoord0).x;
     vec3 cameraPos = mul(u_invView, vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 
+    // Материал
+    vec4 material = texture2D(s_gBufferMaterial, v_texcoord0);
+    float Emissive = material.x;
+    
+    vec4 finalColor = vec4(0.0, 0.0, 0.0, 1.0);
 
     // Если нулевая глубина
     if (depth >= 1) {
@@ -60,7 +70,19 @@ void main() {
         } else {
             finalColor = vec4(getSkyColor(v_texcoord0, cameraPos), 1.0);
         }
+        finalColor = mix(finalColor, light, light.a);
     } else {
+        vec3 solidColor = albedo.rgb * light.rgb;
+        
+        if (Emissive > 0.0) {
+            solidColor = mix(solidColor, albedo.rgb, Emissive);
+        }
+
+        float transparentAlpha = light.a; 
+        finalColor.rgb = mix(solidColor, light.rgb, transparentAlpha);
+
+
+
         vec3 worldPos = getPositionFromDepth(v_texcoord0, depth);
 
         // Первый эффект: туман

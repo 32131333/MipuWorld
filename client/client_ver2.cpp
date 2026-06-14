@@ -35,6 +35,7 @@ bgfx::ProgramHandle shaderProgram = BGFX_INVALID_HANDLE;
 bgfx::ProgramHandle sunLightProgram = BGFX_INVALID_HANDLE;
 bgfx::ProgramHandle lightProgram = BGFX_INVALID_HANDLE;
 bgfx::ProgramHandle postProgram = BGFX_INVALID_HANDLE;
+bgfx::ProgramHandle transparencyProgram = BGFX_INVALID_HANDLE;
 
 #include "idk/rootDrawer.hpp"
 #include "idk/handleEvent.hpp"
@@ -97,6 +98,7 @@ int main(int argc, char* argv[]) {
     sunLightProgram = loadShaderProgram("shaders/vs_2d_simple.bin", "shaders/fs_sun_light.bin");
     lightProgram = loadShaderProgram("shaders/vs_3d_simple.bin", "shaders/fs_3d_light.bin");
     postProgram = loadShaderProgram("shaders/vs_2d_simple.bin", "shaders/fs_post.bin");
+    transparencyProgram = loadShaderProgram("shaders/vs_simple.bin", "shaders/fs_transparency.bin");
     initializeUniformHandle();
 
     //bgfx::setState(BGFX_STATE_DEFAULT);
@@ -196,8 +198,7 @@ int main(int argc, char* argv[]) {
         bgfx::setViewTransform(0, glm::value_ptr(CameraViewMatrix), glm::value_ptr(CameraProjMatrix));
         bgfx::setViewTransform(1, glm::value_ptr(CameraViewMatrix), glm::value_ptr(CameraProjMatrix));
         bgfx::setViewTransform(2, glm::value_ptr(CameraViewMatrix), glm::value_ptr(CameraProjMatrix));
-        //bgfx::setViewTransform(1, nullptr, nullptr);
-
+        
         bgfx::touch(0);
         bgfx::touch(1);
         bgfx::touch(2);
