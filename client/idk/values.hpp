@@ -46,15 +46,30 @@ bgfx::TextureHandle gBufferLightTextures[1] = {
 };
 bgfx::FrameBufferHandle gBufferLight = BGFX_INVALID_HANDLE;
 
+bgfx::TextureHandle gBufferTransparencyTextures[2] = {
+    BGFX_INVALID_HANDLE, BGFX_INVALID_HANDLE
+};
+bgfx::FrameBufferHandle gBufferTransparency = BGFX_INVALID_HANDLE;
+
 void updateGBuffer(int width, int height) {
-    // Если буферы уже были созданы, сначала уничтожаем их, чтобы не было крашей при изменении окна
     if (gBuffer.idx != bgfx::kInvalidHandle) {
         bgfx::destroy(gBuffer);
-        for(int i = 0; i < 4; ++i) bgfx::destroy(gBufferTextures[i]);
     }
     if (gBufferLight.idx != bgfx::kInvalidHandle) {
         bgfx::destroy(gBufferLight);
-        for(int i = 0; i < 1; ++i) bgfx::destroy(gBufferLightTextures[i]);
+    }
+    if (gBufferTransparency.idx != bgfx::kInvalidHandle) {
+        bgfx::destroy(gBufferTransparency);
+    }
+    for(int i = 0; i < 4; ++i) {
+        if (gBufferTextures[i].idx != bgfx::kInvalidHandle) {
+            bgfx::destroy(gBufferTextures[i]);
+            gBufferTextures[i].idx = bgfx::kInvalidHandle;
+        }
+    }
+    if (gBufferLightTextures[0].idx != bgfx::kInvalidHandle) {
+        bgfx::destroy(gBufferLightTextures[0]);
+        gBufferLightTextures[0].idx = bgfx::kInvalidHandle;
     }
 
     // Текстурные флаги: для MRT буферов важен корректный сэмпл
@@ -68,9 +83,14 @@ void updateGBuffer(int width, int height) {
     gBufferTextures[3] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::D24S8, depthTextureFlags); 
 
     gBufferLightTextures[0] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA8,  textureFlags);
+    //gBufferLightTextures[1] = gBufferTextures[3];
+
+    gBufferTransparencyTextures[0] = gBufferLightTextures[0];
+    gBufferTransparencyTextures[1] = gBufferTextures[3];
 
     gBuffer = bgfx::createFrameBuffer(4, gBufferTextures, false);
     gBufferLight = bgfx::createFrameBuffer(1, gBufferLightTextures, false);
+    gBufferTransparency = bgfx::createFrameBuffer(2, gBufferTransparencyTextures, false);
 }
 
 void initializeUniformHandle() {

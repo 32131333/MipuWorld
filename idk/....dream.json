@@ -87,7 +87,6 @@
               {
                 "ClassName": "PointLight",
                 "Properties": {
-                  "Position": "v:0.0, 0.0, 0.0",
                   "Radius": 10.0,
                   "Intensity": 5.0
                 }
@@ -109,7 +108,6 @@
               {
                 "ClassName": "PointLight",
                 "Properties": {
-                  "Position": "v:0.0, 0.0, 0.0",
                   "Radius": 10.0,
                   "Intensity": 5.0,
                   "Color": "#FF0000FF"
@@ -132,7 +130,6 @@
               {
                 "ClassName": "PointLight",
                 "Properties": {
-                  "Position": "v:0.0, 0.0, 0.0",
                   "Radius": 10.0,
                   "Intensity": 5.0,
                   "Color": "#00FF00FF"
@@ -155,7 +152,6 @@
               {
                 "ClassName": "PointLight",
                 "Properties": {
-                  "Position": "v:0.0, 0.0, 0.0",
                   "Radius": 10.0,
                   "Intensity": 5.0,
                   "Color": "#0000FFFF"
@@ -166,15 +162,32 @@
         {
           "ClassName": "MeshPart",
           "Properties": {
-            "Anchored": false,
             "Asset": "asset://test.glb",
             "CFrame": "cf:90.0, 0.5, 40.0; 0.0, 63.0, 0.0",
-            "Color": "#FFFFFF",
-            "Name": "Art_Statue",
-            "Shape": 0,
-            "Size": "v:1.0, 1.0, 1.0",
-            "Mass": 50000.0
+            "Mass": 50000.0,
+            "Color": "#FFFFFF"
           }
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Anchored": false,
+            "CFrame": "cf:-75.0, 15.0, 0.0; 0.0, 0.0, 0.0",
+            "Color": "#FFFFFFFF",
+            "Name": "Blue",
+            "Size": "v:1.0, 1.0, 1.0",
+            "Shape": 0,
+            "Emissive": 1.0
+          },
+          "Children": [
+              {
+                "ClassName": "SpotLight",
+                "Properties": {
+                  "Radius": 10.0,
+                  "Color": "#FFFFFFFF"
+                }
+              }
+          ]
         }
       ]
     }

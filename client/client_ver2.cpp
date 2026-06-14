@@ -198,10 +198,12 @@ int main(int argc, char* argv[]) {
         bgfx::setViewTransform(0, glm::value_ptr(CameraViewMatrix), glm::value_ptr(CameraProjMatrix));
         bgfx::setViewTransform(1, glm::value_ptr(CameraViewMatrix), glm::value_ptr(CameraProjMatrix));
         bgfx::setViewTransform(2, glm::value_ptr(CameraViewMatrix), glm::value_ptr(CameraProjMatrix));
+        bgfx::setViewTransform(3, glm::value_ptr(CameraViewMatrix), glm::value_ptr(CameraProjMatrix));
         
         bgfx::touch(0);
         bgfx::touch(1);
         bgfx::touch(2);
+        bgfx::touch(3);
 
         // А здесь будет типо рендер всего дерева
         if (client.Root) {

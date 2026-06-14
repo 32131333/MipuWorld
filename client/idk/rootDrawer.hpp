@@ -50,8 +50,6 @@ void setPartDrawState(bool a = false, bool t = false) {
         state |= BGFX_STATE_WRITE_Z;
     } else {
         state |= BGFX_STATE_BLEND_FUNC(BGFX_STATE_BLEND_SRC_ALPHA, BGFX_STATE_BLEND_INV_SRC_ALPHA);
-        
-        state |= BGFX_STATE_BLEND_ALPHA_TO_COVERAGE; 
         state |= BGFX_STATE_WRITE_A;
     }
     bgfx::setState(
@@ -228,7 +226,7 @@ void drawRoot(Instance* Root) {
 
     
     bgfx::setViewFrameBuffer(1, gBufferLight);
-    bgfx::setViewClear(1, BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH, 0x00000000, 1.0f, 0); 
+    bgfx::setViewClear(1, BGFX_CLEAR_COLOR, 0x00000000, 1.0f, 0); 
     bgfx::setViewRect(1, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
 
     bgfx::setTexture(0, s_gBufferNormal,   gBufferTextures[1]);
@@ -348,17 +346,20 @@ void drawRoot(Instance* Root) {
     };
     bgfx::setUniform(u_lightPos, lightPos);
 
+    bgfx::setViewFrameBuffer(2, gBufferTransparency);
+    bgfx::setViewRect(2, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
+
     for (auto* t : transparency) {
-        DrawPart(t, true, 1);
+        DrawPart(t, true, 2);
     }
 
 
     // Теперь, когда весь этап рендеринга в 3D окончен, можем идти к более простому этапу пост-ренлеринга
     // Это финальный этап, впринципе
     // Так что там будут все встроенные эффекты
-    bgfx::setViewFrameBuffer(2, BGFX_INVALID_HANDLE);
+    bgfx::setViewFrameBuffer(3, BGFX_INVALID_HANDLE);
     //bgfx::setViewClear(2, BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH, 0x000000ff, 1.0f, 0); 
-    bgfx::setViewRect(2, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
+    bgfx::setViewRect(3, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
 
     bgfx::setTexture(0, s_gBufferAlbedo,   gBufferTextures[0]);
     bgfx::setTexture(1, s_gBufferNormal,   gBufferTextures[1]);
@@ -370,5 +371,5 @@ void drawRoot(Instance* Root) {
     
     bgfx::setVertexBuffer(0, s_quadVB);
     bgfx::setIndexBuffer(s_quadIB);
-    bgfx::submit(2, postProgram);
+    bgfx::submit(3, postProgram);
 }

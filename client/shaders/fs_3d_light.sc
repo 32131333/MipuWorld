@@ -22,6 +22,9 @@ vec3 getPositionFromDepth(vec2 uv, float depth)
 }
 
 void main() {
+    //gl_FragData[0] = vec4(1.0, 1.0, 1.0, 1.0);
+    //return;
+
     vec2 uv = gl_FragCoord.xy / u_ScreenSize.xy;
     float depth = texture2D(s_gBufferDepth, uv).x;
     
@@ -33,6 +36,9 @@ void main() {
     
     vec3 normal = normalize(rawNormal * 2.0 - 1.0);
     vec3 worldPos = getPositionFromDepth(uv, depth);
+    
+    //gl_FragData[0] = vec4(depth, depth, depth, 1.0);
+    //return;
 
     vec3 lightPosition = u_lightPos.xyz;
     vec3 lightColor    = u_lightColor.rgb * u_lightColor.a;
