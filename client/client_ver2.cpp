@@ -32,7 +32,6 @@ int drawableWidth, drawableHeight;
 MeshMap Meshes;
 
 bgfx::ProgramHandle shaderProgram = BGFX_INVALID_HANDLE;
-bgfx::ProgramHandle sunLightProgram = BGFX_INVALID_HANDLE;
 bgfx::ProgramHandle lightProgram = BGFX_INVALID_HANDLE;
 bgfx::ProgramHandle postProgram = BGFX_INVALID_HANDLE;
 bgfx::ProgramHandle transparencyProgram = BGFX_INVALID_HANDLE;
@@ -95,7 +94,6 @@ int main(int argc, char* argv[]) {
     Meshes["Primitive"] = initiliazePrimitives();
     initQuad();
     shaderProgram = loadShaderProgram("shaders/vs_simple.bin", "shaders/fs_simple.bin");
-    sunLightProgram = loadShaderProgram("shaders/vs_2d_simple.bin", "shaders/fs_sun_light.bin");
     lightProgram = loadShaderProgram("shaders/vs_3d_simple.bin", "shaders/fs_3d_light.bin");
     postProgram = loadShaderProgram("shaders/vs_2d_simple.bin", "shaders/fs_post.bin");
     transparencyProgram = loadShaderProgram("shaders/vs_simple.bin", "shaders/fs_transparency.bin");

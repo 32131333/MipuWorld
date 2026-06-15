@@ -94,7 +94,6 @@ compile_shader(vs_simple vertex)
 compile_shader(vs_2d_simple vertex)
 compile_shader(vs_3d_simple vertex)
 compile_shader(fs_simple fragment)
-compile_shader(fs_sun_light fragment)
 compile_shader(fs_3d_light fragment)
 compile_shader(fs_post fragment)
 compile_shader(fs_transparency fragment)
@@ -104,7 +103,6 @@ set_source_files_properties("${SHADER_BIN_DIR}/fs_simple.bin" PROPERTIES GENERAT
 
 set_source_files_properties("${SHADER_BIN_DIR}/vs_2d_simple.bin" PROPERTIES GENERATED TRUE)
 set_source_files_properties("${SHADER_BIN_DIR}/vs_3d_simple.bin" PROPERTIES GENERATED TRUE)
-set_source_files_properties("${SHADER_BIN_DIR}/fs_sun_light.bin" PROPERTIES GENERATED TRUE)
 set_source_files_properties("${SHADER_BIN_DIR}/fs_3d_light.bin" PROPERTIES GENERATED TRUE)
 set_source_files_properties("${SHADER_BIN_DIR}/fs_post.bin" PROPERTIES GENERATED TRUE)
 set_source_files_properties("${SHADER_BIN_DIR}/fs_transparency.bin" PROPERTIES GENERATED TRUE)
@@ -117,7 +115,6 @@ add_executable(mainclient
     "${SHADER_BIN_DIR}/fs_simple.bin"
     "${SHADER_BIN_DIR}/vs_2d_simple.bin"
     "${SHADER_BIN_DIR}/vs_3d_simple.bin"
-    "${SHADER_BIN_DIR}/fs_sun_light.bin"
     "${SHADER_BIN_DIR}/fs_3d_light.bin"
     "${SHADER_BIN_DIR}/fs_post.bin"
     "${SHADER_BIN_DIR}/fs_transparency.bin"

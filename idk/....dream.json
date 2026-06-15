@@ -169,6 +169,15 @@
           }
         },
         {
+          "ClassName": "MeshPart",
+          "Properties": {
+            "Asset": "asset://cake.glb",
+            "CFrame": "cf:90.0, 0.5, 90.0; 0.0, 63.0, 0.0",
+            "Mass": 50000.0,
+            "Color": "#FFFFFF"
+          }
+        },
+        {
           "ClassName": "Part",
           "Properties": {
             "Anchored": false,

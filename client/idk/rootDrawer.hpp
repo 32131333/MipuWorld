@@ -232,31 +232,6 @@ void drawRoot(Instance* Root) {
     bgfx::setTexture(0, s_gBufferNormal,   gBufferTextures[1]);
     bgfx::setTexture(1, s_gBufferDepth,    gBufferTextures[3]);
 
-    // Солнечный цвет
-    {
-        float lightPos[4] = { 
-            SunDirection.x,
-            SunDirection.y,
-            SunDirection.z,
-            EnableWorldLight ? 1.0f : 0.0f
-        };
-        bgfx::setUniform(u_lightPos, lightPos);
-    
-        float lightColor[4] = { 
-            SunColor.r/255.0f, 
-            SunColor.g/255.0f, 
-            SunColor.b/255.0f, 
-            SunColor.a/255.0f
-        };
-        
-        bgfx::setUniform(u_lightColor, lightColor);
-    
-        bgfx::setState(BGFX_STATE_WRITE_RGB | BGFX_STATE_BLEND_ADD);
-        bgfx::setVertexBuffer(0, s_quadVB);
-        bgfx::setIndexBuffer(s_quadIB);
-        bgfx::submit(1, sunLightProgram);
-    }
-
     // Свет
     
     auto& primitives = Meshes.at("Primitive");
@@ -338,18 +313,36 @@ void drawRoot(Instance* Root) {
         bgfx::submit(1, lightProgram);
     }
 
-    float lightPos[4] = { 
-        SunDirection.x,
-        SunDirection.y,
-        SunDirection.z,
-        EnableWorldLight ? 1.0f : 0.0f
-    };
-    bgfx::setUniform(u_lightPos, lightPos);
+
+    // Солнечный свет. Оно определяется в финальном шейдере
+    {
+        float lightPos[4] = { 
+            SunDirection.x,
+            SunDirection.y,
+            SunDirection.z,
+            EnableWorldLight ? 1.0f : 0.0f
+        };
+        bgfx::setUniform(u_lightPos, lightPos);
+    
+        float lightColor[4] = { 
+            SunColor.r/255.0f, 
+            SunColor.g/255.0f, 
+            SunColor.b/255.0f, 
+            SunColor.a/255.0f
+        };
+        
+        bgfx::setUniform(u_lightColor, lightColor);
+        //bgfx::setState(BGFX_STATE_WRITE_RGB | BGFX_STATE_BLEND_ADD);
+        //bgfx::setVertexBuffer(0, s_quadVB);
+        //bgfx::setIndexBuffer(s_quadIB);
+        //bgfx::submit(1, sunLightProgram);
+    }
 
     bgfx::setViewFrameBuffer(2, gBufferTransparency);
     bgfx::setViewRect(2, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
 
     for (auto* t : transparency) {
+        // Старый forward
         DrawPart(t, true, 2);
     }
 
