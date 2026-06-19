@@ -43,7 +43,7 @@ void loadInstanceClasses() {
 	REGISTER_CLASS(Player);
 	REGISTER_CLASS(Players);
 	REGISTER_CLASS(PlayerCamera);
-	REGISTER_CLASS(Lightning);
+	REGISTER_CLASS(Lighting);
 	REGISTER_CLASS(TheAnotherInstance);
 	REGISTER_CLASS(AssetManager);
 	REGISTER_CLASS(Character);

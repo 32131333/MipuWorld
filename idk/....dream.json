@@ -3,7 +3,7 @@
   "Properties": { "Name": "game" },
   "Children": [
     {
-      "ClassName": "Lightning",
+      "ClassName": "Lighting",
       "Properties": {
         "SkyColor": "#120236",
         "HorizonColor": "#733801A5",

@@ -17,11 +17,11 @@ class World : public Instance {
 		
 };
 
-class Lightning : public Instance {
+class Lighting : public Instance {
 	public:
-		Lightning() : Instance() {
-			//className = "Lightning";
-			classNames.push_back("Lightning");
+		Lighting() : Instance() {
+			//className = "Lighting";
+			classNames.push_back("Lighting");
 
 			registerProperty("Time", 0.1f);
 			registerProperty("Brightness", 1.0f); // Я не знаю, какая должна быть яркость, поэтому пускай будет 1

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <vector>
+#include <algorithm>
 
 #define GLM_ENABLE_EXPERIMENTAL
 #include <glm/glm.hpp>
@@ -27,6 +28,7 @@ extern bgfx::VertexBufferHandle s_quadVB;
 extern bgfx::IndexBufferHandle s_quadIB;
 
 extern int drawableWidth, drawableHeight;
+extern bool isInstancingSupported;
 
 std::vector<BaseLight*> lights;
 std::vector<Instance*> transparency;
@@ -36,6 +38,14 @@ static float Ambient;
 static Vec3 SunDirection;
 static Color4 SunColor;
 static bool EnableWorldLight;
+
+
+struct InstanceInfo {
+    float transform[16];
+    float color[4];
+};
+std::unordered_map<Mesh*, std::vector<Instance*>> Instancing;
+std::unordered_map<Mesh*, std::vector<Instance*>> TInstancing;
 
 void setPartDrawState(bool a = false, bool t = false) {
     auto state = BGFX_STATE_WRITE_RGB
@@ -117,20 +127,129 @@ void DrawPart(Instance* Part, bool t = false, int vid = 0) {
     }
 }
 
-void DrawLightning(Instance* Lightning) {
-    Color4 color = std::get<Color4>((*Lightning)[PropertyID::SkyColor]);
-    Color4 horizonColor = std::get<Color4>((*Lightning)[PropertyID::HorizonColor]);
-    Color4 fogGolor = std::get<Color4>((*Lightning)[PropertyID::FogColor]);
-    float fogStart = std::get<float>((*Lightning)[PropertyID::FogStart]);
-    float fogEnd = std::get<float>((*Lightning)[PropertyID::FogEnd]);
-    bool fogEnabled = std::get<bool>((*Lightning)[PropertyID::FogEnabled]);
-    float time = std::get<float>(Lightning->getCorrectlyProperty(PropertyID::Time));
-    Brightness = std::get<float>(Lightning->getCorrectlyProperty(PropertyID::Brightness));
-    Ambient = std::get<float>(Lightning->getCorrectlyProperty(PropertyID::OutdoorAmbient));
-    EnableWorldLight = std::get<bool>(Lightning->getCorrectlyProperty(PropertyID::EnableWorldLight));
-    SunColor = std::get<Color4>(Lightning->getCorrectlyProperty(PropertyID::WorldLightColor));
-    int WorldLightHeadingDegrees = std::get<int>(Lightning->getCorrectlyProperty(PropertyID::WorldLightHeadingDegrees));
-    bool AmbientOcclusion = std::get<bool>((*Lightning)[PropertyID::AmbientOcclusion]);
+void InstancePart(Instance* Part) {
+    std::vector<Mesh*> usingMeshes;
+    Color4 color = std::get<Color4>(Part->getCorrectlyProperty(PropertyID::Color));
+
+    bool t = color.a < 255;
+    
+    if (Part->isA("MeshPart") && Meshes.count(std::get<std::string>(Part->getCorrectlyProperty("Asset")))) {
+        std::string assetName = std::get<std::string>(Part->getCorrectlyProperty("Asset"));
+        auto& meshes = Meshes.at(assetName);
+        for(size_t i = 0; i < meshes.size(); ++i) {
+            usingMeshes.push_back(&meshes[i]);
+        }
+    } else {
+        int primitiveType = std::get<int>(Part->getCorrectlyProperty(PropertyID::Shape));
+        
+        auto& primitives = Meshes.at("Primitive");
+        int i = primitiveType >= primitives.size() ? 0 : primitiveType;
+
+        usingMeshes.push_back(&primitives[i]);
+    }
+
+    for (auto* mesh : usingMeshes) {
+        //Instancing
+        //Instancing[mesh].push_back(Part); // Объект в мапе либо найдется, либо автоматически создатся
+        if (!t) { Instancing[mesh].push_back(Part); }
+        else TInstancing[mesh].push_back(Part);
+    }
+}
+void DrawInstancing(Mesh* m, bool t, int vid = 0) {
+    auto& CurrentInstancing = t ? TInstancing : Instancing;
+    if (!CurrentInstancing.count(m)) return;
+    const uint32_t MAX_BATCH_SIZE = 16384;
+
+    const auto& instances = CurrentInstancing.at(m);
+
+    // Вот тут проблема: кастомные меши и примитивы имеют разные направления (CW, CCW)
+    //bool p = Meshes.at("Primitive").count(m) != 0; // std::vector поддерживает? Судя по всему, нет
+    const auto& primitives = Meshes.at("Primitive");
+    // Ищем, принадлежит ли текущий меш к примитивам (сравниваем адреса)
+    bool isPrimitive = std::any_of(primitives.begin(), primitives.end(), [m](const Mesh& prim) {
+        return &prim == m;
+    });
+
+    setPartDrawState(isPrimitive, t);
+
+    bgfx::ProgramHandle* shdr;
+    if (!t) {
+        shdr = &shaderProgram;
+    } else {
+        shdr = &transparencyProgram;
+    } // Я не знаю, копирует ли создание новой переменной, поэтому укажу адрес
+
+    uint32_t size = static_cast<uint32_t>(instances.size());
+
+    uint32_t processed = 0;
+
+    while (processed < size) {
+        uint32_t currentBatchSize = std::min(MAX_BATCH_SIZE, size - processed);
+
+        bgfx::InstanceDataBuffer idb;
+        bgfx::allocInstanceDataBuffer(&idb, currentBatchSize, sizeof(InstanceInfo));
+        InstanceInfo* inst = (InstanceInfo*)idb.data;
+
+        for (uint32_t i = 0; i < currentBatchSize; ++i) {
+            Instance* Part = instances[processed + i];
+
+            CFrame cf = std::get<CFrame>(Part->getCorrectlyProperty(PropertyID::CFrame));
+            Vec3 scale = std::get<Vec3>(Part->getCorrectlyProperty(PropertyID::Size));
+            Color4 color = std::get<Color4>(Part->getCorrectlyProperty(PropertyID::Color));
+            float Emissive = std::get<float>(Part->getCorrectlyProperty(PropertyID::Emissive));
+            
+            glm::mat4 matrix = cf.toMat4(); 
+            matrix = glm::scale(matrix, glm::vec3(scale.x / 2.0f, scale.y / 2.0f, scale.z / 2.0f));
+            
+            std::memcpy(inst[i].transform, glm::value_ptr(matrix), sizeof(float) * 16);
+
+            inst[i].color[0] = color.r / 255.0f;
+            inst[i].color[1] = color.g / 255.0f;
+            inst[i].color[2] = color.b / 255.0f;
+            inst[i].color[3] = color.a / 255.0f;
+
+            /*inst[i].material[0] = Emissive;
+            inst[i].material[1] = 0.0f; 
+            inst[i].material[2] = 0.0f;
+            inst[i].material[3] = 0.0f;*/
+            // i_data5 в шейдере издевательски не поддерживается, хотя, понятно, почему
+
+            float Roughness = 0.5f; // Заглушка для будущих свойств
+            float Metalness = 0.0f; // Заглушка для будущих свойств
+        
+            uint32_t packed = (static_cast<uint32_t>(Emissive * 255.0f) << 0) |
+                      (static_cast<uint32_t>(Roughness * 255.0f) << 8) |
+                      (static_cast<uint32_t>(Metalness * 255.0f) << 16);
+
+            // Интерпретируем биты как float и сохраняем в i_data3.w
+            inst[i].transform[15] = *reinterpret_cast<float*>(&packed);
+        }
+
+        m->draw(s_MeshTexture, u_MeshParams);
+
+        bgfx::setInstanceDataBuffer(&idb);
+
+        bgfx::submit(vid, *shdr);
+        
+        processed += currentBatchSize;
+    }
+}
+
+
+void DrawLighting(Instance* Lighting) {
+    Color4 color = std::get<Color4>((*Lighting)[PropertyID::SkyColor]);
+    Color4 horizonColor = std::get<Color4>((*Lighting)[PropertyID::HorizonColor]);
+    Color4 fogGolor = std::get<Color4>((*Lighting)[PropertyID::FogColor]);
+    float fogStart = std::get<float>((*Lighting)[PropertyID::FogStart]);
+    float fogEnd = std::get<float>((*Lighting)[PropertyID::FogEnd]);
+    bool fogEnabled = std::get<bool>((*Lighting)[PropertyID::FogEnabled]);
+    float time = std::get<float>(Lighting->getCorrectlyProperty(PropertyID::Time));
+    Brightness = std::get<float>(Lighting->getCorrectlyProperty(PropertyID::Brightness));
+    Ambient = std::get<float>(Lighting->getCorrectlyProperty(PropertyID::OutdoorAmbient));
+    EnableWorldLight = std::get<bool>(Lighting->getCorrectlyProperty(PropertyID::EnableWorldLight));
+    SunColor = std::get<Color4>(Lighting->getCorrectlyProperty(PropertyID::WorldLightColor));
+    int WorldLightHeadingDegrees = std::get<int>(Lighting->getCorrectlyProperty(PropertyID::WorldLightHeadingDegrees));
+    bool AmbientOcclusion = std::get<bool>((*Lighting)[PropertyID::AmbientOcclusion]);
 
     SunDirection = lightDir(time, WorldLightHeadingDegrees);
     
@@ -175,7 +294,11 @@ void DrawWorld(Instance* World, Instance* ch = nullptr) {
     for (auto* child : World->children) {
         Instance* _ch = nullptr;
         if (child->isA("BasePart")) {
-            DrawPart(child);
+            if (!isInstancingSupported) {
+                DrawPart(child);
+            } else {
+                InstancePart(child);
+            }
             _ch = child;
         };
         if (child->isA("BaseLight")) {
@@ -206,22 +329,39 @@ void drawRoot(Instance* Root) {
     lights.clear();
     transparency.clear();
 
+    for (auto& [mesh, instanceVector] : Instancing) {
+        instanceVector.clear(); 
+    }
+    for (auto& [mesh, instanceVector] : TInstancing) {
+        instanceVector.clear();
+    }
+
     bgfx::setViewFrameBuffer(0, gBuffer);
     bgfx::setViewClear(0, BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH, 0x000000ff, 1.0f, 0);
     bgfx::setViewRect(0, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
 
+    // Всё, что нужно достать из Root
+    Instance* Lighting;
+    Instance* World;
 
+    // Ищем
     for (auto* child : Root->children) {
-        if (child->isA("Lightning")) {
-            DrawLightning(child);
-            break;
+        if (child->isA("Lighting")) {
+            Lighting = child;
         }
-    }
-    for (auto* child : Root->children) {
         if (child->isA("World")) {
-            DrawWorld(child);
-            break;
+            World = child;
         };
+    }
+
+    // Создаем параметры, рисуем
+    DrawLighting(Lighting);
+    DrawWorld(World);
+    
+    if (isInstancingSupported) {
+        for (auto& [mesh, instanceVector] : Instancing) {
+            DrawInstancing(mesh, false, 0);
+        }
     }
 
     
@@ -341,9 +481,16 @@ void drawRoot(Instance* Root) {
     bgfx::setViewFrameBuffer(2, gBufferTransparency);
     bgfx::setViewRect(2, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
 
-    for (auto* t : transparency) {
-        // Старый forward
-        DrawPart(t, true, 2);
+    if (isInstancingSupported) {
+        for (auto& [mesh, instanceVector] : TInstancing) {
+            DrawInstancing(mesh, true, 2);
+        }
+    }
+    else {
+        for (auto* t : transparency) {
+            // Старый forward
+            DrawPart(t, true, 2);
+        }
     }
 
 

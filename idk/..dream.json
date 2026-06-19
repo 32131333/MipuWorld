@@ -3,7 +3,7 @@
   "Properties": { "Name": "навайбкоденный обби(да, я великий хакир)" },
   "Children": [
     {
-      "ClassName": "Lightning",
+      "ClassName": "Lighting",
       "Properties": {
         "Brightness": 1.0,
         "FogEnabled": false,

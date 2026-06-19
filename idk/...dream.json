@@ -5,14 +5,14 @@
   },
   "Children": [
     {
-      "ClassName": "Lightning",
+      "ClassName": "Lighting",
       "Properties": {
         "Brightness": 1.0,
         "FogColor": "#ffa3eb",
         "FogEnabled": true,
         "FogEnd": 1000.0,
         "FogStart": 400.0,
-        "Name": "Lightning",
+        "Name": "Lighting",
         "SkyColor": "#ffa3eb",
         "HorizonColor": "#ffa3eb00",
         "OutdoorAmbient": 0.90,

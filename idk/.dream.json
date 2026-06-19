@@ -5,7 +5,7 @@
   },
   "Children": [
     {
-      "ClassName": "Lightning",
+      "ClassName": "Lighting",
       "Properties": {
         "Brightness": 0.25,
         "FogColor": "#0A0A1F00",

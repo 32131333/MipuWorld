@@ -19,14 +19,14 @@ result = {
   },
   "Children": [
     {
-      "ClassName": "Lightning",
+      "ClassName": "Lighting",
       "Properties": {
         "Brightness": 1.0,
         "FogColor": themecolor,
         "FogEnabled": True,
         "FogEnd": 1000.0,
         "FogStart": 400.0,
-        "Name": "Lightning",
+        "Name": "Lighting",
         "SkyColor": themecolor,
         "HorizonColor": themecolor, # Для совместимости я просто оставлю, как есть
         "OutdoorAmbient": 0.90,

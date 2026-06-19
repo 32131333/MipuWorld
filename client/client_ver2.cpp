@@ -27,6 +27,8 @@ typedef std::unordered_map<std::string, std::vector<Mesh>> MeshMap;
 const int WIDTH = 800;
 const int HEIGHT = 600;
 
+bool isInstancingSupported;
+
 int drawableWidth, drawableHeight;
 
 MeshMap Meshes;
@@ -89,6 +91,11 @@ int main(int argc, char* argv[]) {
         std::cerr << "[Client] Could not initialize bgfx!" << std::endl;
         return 1;
     }
+
+    
+    const bgfx::Caps* caps = bgfx::getCaps();
+    isInstancingSupported = (caps->supported & BGFX_CAPS_INSTANCING) != 0;
+    std::cout << "[Client] isInstancingSupported is " << (isInstancingSupported ? "true" : "false") << std::endl;
 
     PosColorVertex::init();
     Meshes["Primitive"] = initiliazePrimitives();

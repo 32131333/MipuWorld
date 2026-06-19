@@ -66,8 +66,8 @@ class GameServer {
             //std::cout << "Creating Game" << std::endl;
             DreamModel = InstanceFactory::getInstance().create("Game");
 
-            //std::cout << "Creating Lightning" << std::endl;
-            DreamModel->appendChild(*(InstanceFactory::getInstance().create("Lightning")));
+            //std::cout << "Creating Lighting" << std::endl;
+            DreamModel->appendChild(*(InstanceFactory::getInstance().create("Lighting")));
 
             
             //std::cout << "Creating World" << std::endl;
@@ -76,7 +76,7 @@ class GameServer {
             Instance* BasePlate = InstanceFactory::getInstance().create("Part");
             BasePlate->setProperty("CFrame", CFrame{{0, -30, 0}, {0,0,0}});
             BasePlate->setProperty("Size", Vec3{1024, 60, 1024});
-            BasePlate->setProperty("Color", Color4{237, 237, 237, 255});
+            BasePlate->setProperty("Color", Color4{255, 255, 255, 255});
             BasePlate->setProperty("Anchored", true);
             World->appendChild(*BasePlate);
             DreamModel->appendChild(*World);
