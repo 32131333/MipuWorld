@@ -4,16 +4,17 @@
 #include <iomanip>
 #include <sstream>
 #include <cmath>
+#include <cstdint>
 
 struct Color4 {
-	int r = 0, g = 0, b = 0, a = 255; // 0-255
+	uint8_t r = 0, g = 0, b = 0, a = 255; // 0-255
 	
 	Color4 fromFloat(float r, float g, float b, float a = 1) const {
 		return { 
-			static_cast<int>(std::round(r * 255.0f)), 
-			static_cast<int>(std::round(g * 255.0f)), 
-			static_cast<int>(std::round(b * 255.0f)), 
-			static_cast<int>(std::round(a * 255.0f)) 
+			static_cast<uint8_t>(std::round(r * 255.0f)), 
+			static_cast<uint8_t>(std::round(g * 255.0f)), 
+			static_cast<uint8_t>(std::round(b * 255.0f)), 
+			static_cast<uint8_t>(std::round(a * 255.0f)) 
 		};
 	};
 	std::string toHEXString() const {
@@ -34,7 +35,7 @@ struct Color4 {
 	static Color4 fromHEXString(const std::string& str) {
 		if (str.empty() || str[0] != '#') return {0, 0, 0, 255};
 
-		int r = 0, g = 0, b = 0, a = 255;
+		uint8_t r = 0, g = 0, b = 0, a = 255;
 		try {
 			if (str.length() >= 7) { // Формат #RRGGBB
 				r = std::stoi(str.substr(1, 2), nullptr, 16);

@@ -20,6 +20,7 @@
 #include <stdexcept>
 #include <functional>
 #include <chrono>
+#include <cstdint>
 
 #include <random>
 #include <sstream>

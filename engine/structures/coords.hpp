@@ -2,6 +2,7 @@
 #include <string>
 #include <numbers>
 #include <cmath>
+#include <cstdint>
 
 #define GLM_ENABLE_EXPERIMENTAL
 #include <glm/glm.hpp>

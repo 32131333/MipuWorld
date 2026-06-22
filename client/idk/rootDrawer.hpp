@@ -104,8 +104,8 @@ void DrawPart(Instance* Part, bool t = false, int vid = 0) {
     }
 
 
-    if (Part->isA("MeshPart") && Meshes.count(std::get<std::string>(Part->getCorrectlyProperty("Asset")))) {
-        std::string assetName = std::get<std::string>(Part->getCorrectlyProperty("Asset"));
+    if (Part->isA("MeshPart") && Meshes.count(std::get<std::string>(Part->getCorrectlyProperty(PropertyID::Asset)))) {
+        std::string assetName = std::get<std::string>(Part->getCorrectlyProperty(PropertyID::Asset));
         auto& meshes = Meshes.at(assetName);
         for(size_t i = 0; i < meshes.size(); ++i) {
             bgfx::setTransform(glm::value_ptr(m));
@@ -133,8 +133,8 @@ void InstancePart(Instance* Part) {
 
     bool t = color.a < 255;
     
-    if (Part->isA("MeshPart") && Meshes.count(std::get<std::string>(Part->getCorrectlyProperty("Asset")))) {
-        std::string assetName = std::get<std::string>(Part->getCorrectlyProperty("Asset"));
+    if (Part->isA("MeshPart") && Meshes.count(std::get<std::string>(Part->getCorrectlyProperty(PropertyID::Asset)))) {
+        std::string assetName = std::get<std::string>(Part->getCorrectlyProperty(PropertyID::Asset));
         auto& meshes = Meshes.at(assetName);
         for(size_t i = 0; i < meshes.size(); ++i) {
             usingMeshes.push_back(&meshes[i]);

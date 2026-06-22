@@ -1,4 +1,7 @@
 #pragma once
+
+#include <cstdint>
+
 #include "Instance.hpp"
 #include "InstanceFactory.hpp"
 #include <nlohmann/json.hpp>
@@ -47,10 +50,10 @@ PropertyValue readPropertyValue(BinaryReader& reader, StrictPropertyType type) {
         }
 
         case StrictPropertyType::Color: {
-            int r = reader.read<int>();
-            int g = reader.read<int>();
-            int b = reader.read<int>();
-            int a = reader.read<int>();
+            uint8_t r = reader.read<uint8_t>();
+            uint8_t g = reader.read<uint8_t>();
+            uint8_t b = reader.read<uint8_t>();
+            uint8_t a = reader.read<uint8_t>();
             return Color4{r, g, b, a};
         }
 
@@ -76,7 +79,6 @@ void writePropertyValue(BinaryPacket& b, const PropertyValue& prop, StrictProper
             b.write(cf.rotation.pitch); b.write(cf.rotation.yaw); b.write(cf.rotation.roll);
             break;
         }
-        // Добавь Color4 и Rotation по аналогии
 		
         case StrictPropertyType::Rotation: {
             auto d = std::get<Rotation>(prop);
