@@ -63,8 +63,8 @@ class Character : public Instance {
 
             
             if (owner) {
-                std::string PlayerControlling = std::get<std::string>(owner->getCorrectlyProperty("Character"));
-                if (RawModel->InstanceID != PlayerControlling) {
+                InstancePointer& PlayerControlling = std::get<InstancePointer>(owner->getCorrectlyProperty(PropertyID::Character));
+                if (RawModel->InstanceID != PlayerControlling.InstanceID) {
                     return;
                 }
             }

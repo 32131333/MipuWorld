@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../Instance.hpp"
+#include "../InstancePointer.hpp"
 #include "../part/BasePart.hpp"
 #include "../../packets.hpp"
 
@@ -24,18 +25,11 @@ class Model : public Instance {
 		BasePart* getPrimaryPart() {
 			if (PrimaryPart) return PrimaryPart;
 
-			Instance* game = this->getParentUntilIsA("Game");
-			try {
-				Instance& RawBasePart = game->getInstanceByID(std::get<std::string>(this->getCorrectlyProperty("PrimaryPart")));
-				if (RawBasePart.isA("BasePart")) {
-					PrimaryPart = &(dynamic_cast<BasePart&>(RawBasePart));
-					return PrimaryPart;
-				} else {
-					return nullptr;
-				};
-			} catch(...) {
-				return nullptr;
-			};
+			InstancePointer pointer = std::get<InstancePointer>(this->getCorrectlyProperty(PropertyID::PrimaryPart));
+			BasePart* result = dynamic_cast<BasePart*>(pointer.resolve<Instance>(this));
+
+			PrimaryPart = result;
+			return result;
 		}
 
 		Model() : Instance() {
@@ -43,7 +37,7 @@ class Model : public Instance {
 			classNames.push_back("Model");
 			setProperty("Name", "Model");
 
-			registerProperty("PrimaryPart", "");
+			registerProperty(PropertyID::PrimaryPart, InstancePointer::zero());
 			this->onOwnerChanged.connect([this](std::optional<Instance*> owner = std::nullopt) {
 				forceChangeOwner(this, owner);
 			});

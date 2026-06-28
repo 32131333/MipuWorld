@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../Instance.hpp"
+#include "../InstancePointer.hpp"
 
 #include <vector>
 #include <unordered_set>
@@ -17,7 +18,7 @@ class UserInputService : public Instance {
         UserInputService() : Instance() {
             classNames.push_back("UserInputService");
 
-            registerProperty(PropertyID::Camera, ""); // InstanceID от камеры, которым мы будем манипулировать
+            registerProperty(PropertyID::Camera, InstancePointer::zero()); // InstanceID от камеры, которым мы будем манипулировать
             // Это не реализация от ИИ, ни от никого, я просто не знаю, как иначе связать
 
             destroyable = false;
@@ -54,8 +55,11 @@ class UserInputService : public Instance {
             onMouseMove.fire(newX, newY, nX, nY);
 
             if (isMouseButtonPressed((uint8_t)3)) {
-                std::string CameraID = std::get<std::string>(getCorrectlyProperty(PropertyID::Camera));
-                Instance* Camera = getRoot()->findInstanceByID(CameraID);
+                InstancePointer& CameraID = std::get<InstancePointer>((*this)[PropertyID::Camera]);
+                Instance* Camera = CameraID.resolve<Instance>(this);
+
+                //std::cout << "[System] " << std::to_string(CameraID.InstanceID) << " " << Camera << std::endl;
+
                 if (!Camera || !Camera->isA("PlayerCamera")) {
                     Camera = nullptr; // Ничего не делаем
                 }

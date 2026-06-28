@@ -5,6 +5,8 @@
 #include <functional>
 #include <iostream>
 
+#include "../utils/IDGenerator.hpp"
+
 class InstanceFactory {
 public:
     // Тип функции, которая создает экземпляр
@@ -15,17 +17,30 @@ public:
         return instance;
     }
 
+    // Генератор id в зависимости от того, кто мы: клиент или сервер
+    IDGenerator idgen{
+#ifdef SERVER
+        false
+#else
+        true
+#endif
+    }; 
+
     // Регистрация класса
     void registerClass(const std::string& className, CreatorFunc func) {
         creators[className] = func;
     }
 
     // Создание объекта по имени
-    Instance* create(const std::string& className) {
+    Instance* create(const std::string& className, bool generateId = true) {
         if (creators.find(className) != creators.end()) {
-            return creators[className]();
+            Instance* r = creators[className]();
+            if (generateId) {
+                r->InstanceID = idgen.generate_id();
+            }
+            return r;
         }
-        std::cout << "[System] There no Instance named as " << className << "!" << std::endl;
+        std::cout << "[System] There no Instance named as " << className << "! :<" << std::endl;
         return nullptr;
     }
 

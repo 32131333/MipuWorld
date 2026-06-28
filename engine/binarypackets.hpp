@@ -6,6 +6,10 @@
 #include <cstdint>
 #include <cstring>
 
+// с++23
+#include <bit>
+#include <concepts>
+
 #pragma pack(push, 1)
 
 /*
@@ -87,9 +91,32 @@ struct CFrameBinary {
     RotationBinary rotation;
 };
 
+struct InstancePointerBinary {
+    uint64_t InstanceID;
+};
+
 #pragma pack(pop)
 
-
+template<typename B>
+static constexpr B _BinaryToNetwork(B value) noexcept {
+    if constexpr (std::endian::native == std::endian::little) {
+        if constexpr (std::integral<B>) {
+            return std::byteswap(value);
+        }
+        else if constexpr (sizeof(B) == 4) {
+            auto integral = std::bit_cast<uint32_t>(value);
+            return std::bit_cast<B>(std::byteswap(integral));
+        }
+        else if constexpr (sizeof(B) == 8) {
+            auto integral = std::bit_cast<uint64_t>(value);
+            return std::bit_cast<B>(std::byteswap(integral));
+        }
+        else {
+            return value;
+        }
+    }
+    return value;
+}
 
 class BinaryPacket {
 public:
@@ -97,13 +124,17 @@ public:
 
     template<typename T>
     void write(const T& value) {
-        const uint8_t* ptr = reinterpret_cast<const uint8_t*>(&value);
+        T networkValue = _BinaryToNetwork(value);
+        const uint8_t* ptr = reinterpret_cast<const uint8_t*>(&networkValue);
         buffer.insert(buffer.end(), ptr, ptr + sizeof(T));
     }
 
     void writeString(const std::string& str) {
+        if (str.size() > 0xFFFF) {
+            throw std::runtime_error("BinaryPacket: String too large for uint16_t length prefix!");
+        }
         uint16_t len = static_cast<uint16_t>(str.size());
-        write(len); // Убедись, что тут пишется 2 байта!
+        write(len);
         buffer.insert(buffer.end(), str.begin(), str.end());
     }
 };
@@ -113,25 +144,30 @@ private:
     const uint8_t* buffer;
     size_t size;
     size_t offset;
-
+    bool brokenOrEnded;
 public:
     BinaryReader(const uint8_t* data, size_t dataSize) 
-        : buffer(data), size(dataSize), offset(0) {}
+        : buffer(data), size(dataSize), brokenOrEnded(dataSize == 0), offset(0) {}
+
     template<typename T>
     T read() {
         if (offset + sizeof(T) > size) {
+            brokenOrEnded = true;
             throw std::runtime_error("BinaryReader: Out of bounds read!");
         }
         T value;
         std::memcpy(&value, buffer + offset, sizeof(T));
         offset += sizeof(T);
-        return value;
+        if (offset >= size) brokenOrEnded = true;
+        //return value;
+        return _BinaryToNetwork(value);
     }
 
     std::string readString() {
         uint16_t length = read<uint16_t>(); // Должно быть строго uint16_t
         if (length == 0) return "";
         if (offset + length > size) {
+            brokenOrEnded = true;
             throw std::runtime_error("BinaryReader: Out of bounds string read!");
         }
         std::string str(reinterpret_cast<const char*>(buffer + offset), length);
@@ -141,4 +177,5 @@ public:
 
     size_t getOffset() const { return offset; }
     size_t getSize() const { return size; }
+    bool isEndedOrBroken() const { return brokenOrEnded; }
 };

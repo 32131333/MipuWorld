@@ -8,8 +8,9 @@
 #include <glm/gtx/euler_angles.hpp>
 
 #include "../Instance.hpp"
-
+#include "../InstancePointer.hpp"
 #include "../../structures/coords.hpp"
+
 #include "UserInputService.hpp"
 #include "../model/Model.hpp"
 #include "../part/BasePart.hpp"
@@ -44,7 +45,7 @@ class PlayerCamera : public Instance {
             т.к. PropertyValue появляется значительно раньше, чем сам Instance
 
             */
-            registerProperty("PinnedTo", "");
+            registerProperty("PinnedTo", InstancePointer::zero());
 
             /*this->onPropertyChanged.connect([this](const std::string& key, const std::string& whoami) {
                 if (key == "PinnedTo") {
@@ -74,7 +75,7 @@ class PlayerCamera : public Instance {
             });*/
         }
         void update(float dt) override {
-            std::string Mode = std::get<std::string>(this->getCorrectlyProperty("Mode"));
+            std::string Mode = std::get<std::string>(this->getCorrectlyProperty(PropertyID::Mode));
             if (Mode == "none") return;
 
             Instance::update(dt); // У сырого Instance есть своя логика
@@ -84,10 +85,12 @@ class PlayerCamera : public Instance {
 
             if (!RawUserInputService) return;
             UserInputService* uis = static_cast<UserInputService*>(RawUserInputService);
-            if (std::get<std::string>((*uis)["Camera"]) != this->InstanceID) return;
+            const InstancePointer& uisUsingCamera = std::get<InstancePointer>((*uis)[PropertyID::Camera]);
+
+            if (uisUsingCamera.InstanceID != this->InstanceID) return;
 
             if (Mode == "freecam") {
-                float freecamSpeed = std::get<float>(this->getCorrectlyProperty("FreecamSpeed"));
+                float freecamSpeed = std::get<float>(this->getCorrectlyProperty(PropertyID::FreecamSpeed));
                 Vec3 m = Vec3::zero();
 
                 if (uis->isKeyPressed("Left Shift")) freecamSpeed *= 15.0f;
@@ -101,25 +104,25 @@ class PlayerCamera : public Instance {
                 if (uis->isKeyPressed("Q")) m.y -= freecamSpeed * dt;
 
                 if (m.x != 0 || m.y != 0 || m.z != 0) {
-                    CFrame camCF = std::get<CFrame>(this->getCorrectlyProperty("CFrame"));
-                    this->setProperty("CFrame", camCF * m, false, true, "event");
+                    CFrame camCF = std::get<CFrame>(this->getCorrectlyProperty(PropertyID::CFrame));
+                    this->setProperty(PropertyID::CFrame, camCF * m, false, true, "event");
                 }
             }
         }
         void handleInput(float dx, float dy) {
-            float sensitivity = std::get<float>((*this)["Sensitivity"]);
+            float sensitivity = std::get<float>((*this)[PropertyID::Sensitivity]);
             float dyaw = -dx * sensitivity;
             float dpitch = -dy * sensitivity;
     
-            std::string mode = std::get<std::string>(getCorrectlyProperty("Mode"));
-            std::string pinnedToID = std::get<std::string>(getCorrectlyProperty("PinnedTo"));
-            float distance = std::get<float>((*this)["Distance"]);
-            CFrame camCf = std::get<CFrame>(getCorrectlyProperty("CFrame"));
+            std::string mode = std::get<std::string>(getCorrectlyProperty(PropertyID::Mode));
+            
+            float distance = std::get<float>((*this)[PropertyID::Distance]);
+            CFrame camCf = std::get<CFrame>(getCorrectlyProperty(PropertyID::CFrame));
 
             if (mode == "orbital") {
                 Instance* target = getPinnedTo();
 
-                CFrame targetCf = std::get<CFrame>(target->getCorrectlyProperty("CFrame"));
+                CFrame targetCf = std::get<CFrame>(target->getCorrectlyProperty(PropertyID::CFrame));
         
                 float newYaw = camCf.rotation.yaw - dyaw;
                 float newPitch = camCf.rotation.pitch - dpitch;
@@ -127,26 +130,17 @@ class PlayerCamera : public Instance {
                 // Ограничиваем наклон, чтобы не перевернуться (Clamping)
                 if(newPitch > 89.0f) newPitch = 89.0f;
                 if(newPitch < -89.0f) newPitch = -89.0f;
-
-                /*auto mat = Magnum::Matrix4::translation({targetCf.position.x, targetCf.position.y, targetCf.position.z})
-                        * Magnum::Matrix4::rotationY(Magnum::Deg(newYaw))
-                        * Magnum::Matrix4::rotationX(Magnum::Deg(newPitch))
-                        * Magnum::Matrix4::translation({0.0f, 0.0f, distance});*/
                 
                 auto m = glm::mat4(1.0f);
                 
-    	        //m = glm::translate(m, glm::vec3(targetCf.position.x, targetCf.position.y, targetCf.position.z));
-    
-                m = glm::rotate(m, glm::radians(newYaw),   glm::vec3(0, 1, 0));
+    	        m = glm::rotate(m, glm::radians(newYaw),   glm::vec3(0, 1, 0));
                 m = glm::rotate(m, glm::radians(newPitch), glm::vec3(1, 0, 0));
     
                 m = glm::translate(m, glm::vec3(0.0f, 0.0f, distance));
 
                 auto newPos = glm::vec3(m[3]);
 
-                //auto newPos = mat.translation();
-
-                setProperty("CFrame",
+                setProperty(PropertyID::CFrame,
                     CFrame{
                         newPos.x,
                         newPos.y,
@@ -157,7 +151,7 @@ class PlayerCamera : public Instance {
                 );
 
             } else {
-                setProperty("CFrame",
+                setProperty(PropertyID::CFrame,
                     CFrame{
                         camCf.position.x, camCf.position.y, camCf.position.z,
                         camCf.rotation.pitch - dpitch,
@@ -170,16 +164,15 @@ class PlayerCamera : public Instance {
         }
 
         Instance* getPinnedTo() {
-            std::string Mode = std::get<std::string>(this->getCorrectlyProperty("Mode"));
+            std::string Mode = std::get<std::string>(this->getCorrectlyProperty(PropertyID::Mode));
             if (Mode == "freecam") return nullptr;
 
             if (pinnedToCached) return pinnedToCached;
 
-            std::string pinnedTo = std::get<std::string>(this->getCorrectlyProperty("PinnedTo"));
-            Instance* target = nullptr;
-            try {
-                target = &this->getRoot()->getInstanceByID(pinnedTo);
-            } catch(...) {return nullptr;}
+            InstancePointer pinnedTo = std::get<InstancePointer>(this->getCorrectlyProperty(PropertyID::PinnedTo));
+            Instance* target = pinnedTo.resolve<Instance>(this);
+            if (target == nullptr) return nullptr;
+            
 
             if (target->isA("Model")) {
                 Model* a = dynamic_cast<Model*>(target);

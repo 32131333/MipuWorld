@@ -28,16 +28,16 @@ class CharacterManagerService : public Instance {
             b->appendChild(*c);
 
             Instance* p = InstanceFactory::getInstance().create("Part");
-            p->setProperty("Name", "Root");
-            p->setProperty("Size", Vec3{1.5f, 2.0f, 1.5f});
-            p->setProperty("Shape", 3);
-            p->setProperty("Emissive", 0.0f);
-            p->setProperty("Color", Color4{255,255,255});
-            p->setProperty("AngularFactor", Vec3{0.0f, 1.0f, 0.0f});
-            p->setProperty("CFrame", CFrame{0.0f, 100.0f, 0.0f});
+            p->setProperty(PropertyID::Name, "Root");
+            p->setProperty(PropertyID::Size, Vec3{1.5f, 2.0f, 1.5f});
+            p->setProperty(PropertyID::Shape, 3);
+            p->setProperty(PropertyID::Emissive, 0.0f);
+            p->setProperty(PropertyID::Color, Color4{255,255,255});
+            p->setProperty(PropertyID::AngularFactor, Vec3{0.0f, 1.0f, 0.0f});
+            p->setProperty(PropertyID::CFrame, CFrame{0.0f, 100.0f, 0.0f});
             b->appendChild(*p);
 
-            b->setProperty("PrimaryPart", p->InstanceID);
+            b->setProperty(PropertyID::PrimaryPart, InstancePointer{p->InstanceID});
 
             return b;
         }

@@ -17,19 +17,15 @@ struct Color4 {
 			static_cast<uint8_t>(std::round(a * 255.0f)) 
 		};
 	};
+
 	std::string toHEXString() const {
-		std::stringstream ss;
-		ss << "#" 
-			<< std::hex << std::setfill('0') << std::uppercase
-			<< std::setw(2) << r 
-			<< std::setw(2) << g 
-			<< std::setw(2) << b;
-        
-		if (a < 255) {
-			ss << std::setw(2) << a;
-		}
-        
-		return ss.str();
+    	char buf[10];
+    	if (a < 255) {
+        	std::snprintf(buf, sizeof(buf), "#%02X%02X%02X%02X", r, g, b, a);
+    	} else {
+        	std::snprintf(buf, sizeof(buf), "#%02X%02X%02X", r, g, b);
+    	}
+    	return std::string(buf);
 	}
 	
 	static Color4 fromHEXString(const std::string& str) {

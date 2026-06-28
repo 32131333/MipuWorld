@@ -42,7 +42,7 @@ enum class PropertyID : uint8_t {
 
 enum class StrictPropertyType : uint8_t {
     String, CFrame, Vector3, Rotation, Null, Color,
-    Float, Bool, Integer
+    Float, Bool, Integer, InstancePointer
 };
 
 // Что тебе точно нужно знать?

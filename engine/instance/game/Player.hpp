@@ -4,6 +4,7 @@
 #include <iostream>
 
 #include "../Instance.hpp"
+#include "../InstancePointer.hpp"
 #include "../Character/CharacterManagerService.hpp"
 #include "../../packets.hpp"
 
@@ -14,20 +15,7 @@ class Player : public Instance {
         Player() : Instance() {
             //className = "Player";
 			classNames.push_back("Player");
-            registerProperty(PropertyID::Character, "");
-
-            /*this->onDestroy.connect([this]() {
-                Instance* Root = this->getRoot();
-                SideInfo* si = this->whoami();
-                if (si->Side!=1) return; // si.Side == 1 - сервер
-                std::string lastCharacter = std::get<std::string>(getCorrectlyProperty("Character"));
-                if (!lastCharacter.empty()) {
-                    try {
-                        Instance& i = Root->getInstanceByID(lastCharacter);
-                        i.destroy(true);
-                    } catch (...) {}
-                }                
-            });*/
+            registerProperty(PropertyID::Character, InstancePointer::zero());
         }
         void CreateCharacter() {
             Instance* Root = this->getRoot();
@@ -39,11 +27,11 @@ class Player : public Instance {
             SideInfo* si = this->whoami();
             if (si->Side!=1) return;
 
-            std::string lastCharacter = std::get<std::string>(getCorrectlyProperty("Character"));
-            if (!lastCharacter.empty()) {
+            auto& lastCharacter = std::get<InstancePointer>(getCorrectlyProperty(PropertyID::Character));
+            if (lastCharacter.InstanceID > 0) {
                 try {
-                    Instance& i = Root->getInstanceByID(lastCharacter);
-                    i.destroy(true);
+                    Instance* i = lastCharacter.resolve<Instance>(this);
+                    if (i) i->destroy(true);
                 } catch (...) {}
             }
 
@@ -52,7 +40,7 @@ class Player : public Instance {
             Instance* Char = RealCMS->createRaw();
             Char->setNewOwner(this, true);
             World->appendChild(*Char);
-            this->setProperty(PropertyID::Character, Char->InstanceID);
+            this->setProperty(PropertyID::Character, InstancePointer{ Char->InstanceID });
         }
         void update(float dt) override {
             Instance::update(dt);
@@ -76,7 +64,7 @@ class Players : public Instance {
         Players() : Instance() {
             //className = "Players";
 			classNames.push_back("Players");
-            setProperty("Name", "Players");
+            setProperty(PropertyID::Name, "Players");
 
             destroyable = false; // Невозможно удалить этот экземпляр
 		    saveable = false; // Невозможно сохранить ни при каких обстоятельствах

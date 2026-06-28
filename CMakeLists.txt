@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.10)
 project(MipuWorld)
 
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -msse4.2")
-set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD 23)
 
 
 set(CMAKE_PREFIX_PATH "C:/msys64/ucrt64")
@@ -123,6 +123,7 @@ add_executable(mainclient
 target_compile_definitions(mainclient PRIVATE 
     $<$<CONFIG:Debug>:BX_CONFIG_DEBUG=1>
     $<$<NOT:$<CONFIG:Debug>>:BX_CONFIG_DEBUG=0>
+    CLIENT
 )
 
 target_include_directories(mainclient PRIVATE client engine
@@ -158,3 +159,4 @@ target_link_libraries(mainserver PRIVATE
     magic_enum
     Jolt::Jolt
 )
+target_compile_definitions(mainserver PRIVATE SERVER)

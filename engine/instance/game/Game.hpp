@@ -38,7 +38,7 @@ class Game : public Instance {
         Game() : Instance() {
             //className = "Game";
 			classNames.push_back("Game");
-            InstanceID = "game"; // У него больше нету клонов
+            InstanceID = 1; // У него больше нету клонов
 
             destroyable = false;
 

@@ -15,6 +15,7 @@
 #include <glm/gtc/type_ptr.hpp>
 
 #include "GameClient.hpp"
+#include "dump.hpp"
 
 
 
@@ -25,7 +26,7 @@ typedef std::unordered_map<std::string, std::vector<Mesh>> MeshMap;
 //typedef std::unordered_map<std::string, std::vector<Magnum::GL::Texture2D>> TextureMap;
 
 const int WIDTH = 800;
-const int HEIGHT = 600;
+const int HEIGHT = 450;
 
 bool isInstancingSupported;
 
@@ -162,6 +163,12 @@ int main(int argc, char* argv[]) {
                 bgfx::setViewRect(0, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
                 
                 updateGBuffer(drawableWidth, drawableHeight);
+            }
+            else if (e.type == SDL_KEYDOWN && !e.key.repeat) {
+                if (e.key.keysym.scancode == SDL_SCANCODE_TAB) {
+                    std::string d = makeDump(client);
+                    createDumpFile(d);
+                }
             }
             handleEvent(e, &client);
         }

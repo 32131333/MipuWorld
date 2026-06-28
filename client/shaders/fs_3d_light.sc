@@ -43,6 +43,8 @@ void main() {
     vec3 lightPosition = u_lightPos.xyz;
     vec3 lightColor    = u_lightColor.rgb * u_lightColor.a;
 
+    float Intensity = u_lightPos.w; // Использовано неиспользуемое поле
+
     vec3 lightDir = vec3(0.0, 0.0, 0.0);
     float attenuation = 0.0;
 
@@ -71,7 +73,7 @@ void main() {
     float diffuseFactor = max(dot(normal, lightDir), 0.0);
 
 
-    float finalLightPower = diffuseFactor * attenuation;
+    float finalLightPower = diffuseFactor * attenuation * Intensity;
 
     gl_FragData[0] = vec4(finalLightPower * lightColor, 1.0);
 }

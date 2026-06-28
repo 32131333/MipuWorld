@@ -109,7 +109,6 @@
                 "ClassName": "PointLight",
                 "Properties": {
                   "Radius": 10.0,
-                  "Intensity": 5.0,
                   "Color": "#FF0000FF"
                 }
               }
@@ -131,7 +130,6 @@
                 "ClassName": "PointLight",
                 "Properties": {
                   "Radius": 10.0,
-                  "Intensity": 5.0,
                   "Color": "#00FF00FF"
                 }
               }
@@ -153,7 +151,6 @@
                 "ClassName": "PointLight",
                 "Properties": {
                   "Radius": 10.0,
-                  "Intensity": 5.0,
                   "Color": "#0000FFFF"
                 }
               }

@@ -378,6 +378,7 @@ void drawRoot(Instance* Root) {
     for (auto* light : lights) {
         Color4 color = std::get<Color4>(light->getCorrectlyProperty(PropertyID::Color));
         float radius = std::get<float>(light->getCorrectlyProperty(PropertyID::Radius));
+        float Intensity = std::get<float>(light->getCorrectlyProperty(PropertyID::Intensity));
 
         // Передаем внутренний и внешний углы для прожектора (если это Spot)
         float innerCutoff = 0.0f;
@@ -416,7 +417,7 @@ void drawRoot(Instance* Root) {
 
         bgfx::setTransform(glm::value_ptr(m));
 
-        float lightPos[4] = { cf.position.x, cf.position.y, cf.position.z, 1.0f };
+        float lightPos[4] = { cf.position.x, cf.position.y, cf.position.z, Intensity };
         bgfx::setUniform(u_lightPos, lightPos);
     
         float lightColor[4] = { color.r/255.0f, color.g/255.0f, color.b/255.0f, color.a/255.0f };

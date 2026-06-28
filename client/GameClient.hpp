@@ -36,7 +36,7 @@
 #include "../engine/physics/jsetup.hpp"
 
 SideInfo inf{
-    0, ""
+    0, 0
 };
 
 class GameClient {
@@ -122,7 +122,7 @@ class GameClient {
                 }
 
                 // Записываем данные в буфер пакета
-                b.writeString(i->InstanceID);
+                b.write(i->InstanceID);
                 b.write((uint8_t)key);
                 writePropertyValue(b, i->getCorrectlyProperty(key), i->PropertiesData[key].type);
 
@@ -223,11 +223,10 @@ class GameClient {
             }
             if (packetID == ServerPacketType::HEWWO_MY_CUTE_PLAYER) {
                 // На конце сервера возвращается только строка
-                inf.PlayerID = b.readString();
+                inf.PlayerID = b.read<uint64_t>();
 
                 try {
-                    Instance& i = Root->getInstanceByID(inf.PlayerID);
-                    LocalPlayer = dynamic_cast<Instance*>(&i);
+                    LocalPlayer = Root->findInstanceByID(inf.PlayerID);
 
                     initialise_player_instance();
 
@@ -241,7 +240,7 @@ class GameClient {
             }
             if (packetID == ServerPacketType::INSTANCE_MUTATION) {
                 // Мне придется над этим думать т.к. я переделал впринципе пакет
-                std::string instanceID = "";
+                uint64_t instanceID = 0;
                 PropertyID property = PropertyID::Name;
                 PropertyValue newValue = nullptr;
 
@@ -249,8 +248,8 @@ class GameClient {
 
                 while (b.getOffset() < b.getSize()) {
                     try {
-                        instanceID = b.readString();
-                        i = &Root->getInstanceByID(instanceID);
+                        instanceID = b.read<uint64_t>();
+                        i = Root->findInstanceByID(instanceID);
 
                         property = (PropertyID)b.read<uint8_t>();
                                 
@@ -283,12 +282,12 @@ class GameClient {
                 }
             }
             if (packetID == ServerPacketType::INSTANCE_CHILD_MOVE) {
-                Instance& i = Root->getInstanceByID(b.readString());
+                Instance& i = Root->getInstanceByID(b.read<uint64_t>());
                 uint8_t state = b.read<uint8_t>();
                 
                 if (state == 1) {
                     try {
-                        Instance& ni = Root->getInstanceByID(b.readString());
+                        Instance& ni = Root->getInstanceByID(b.read<uint64_t>());
                         ni.appendChild(i, false);
                     } catch (...) {
                         handleInstanceDelete(i);
@@ -298,15 +297,15 @@ class GameClient {
                 }
             }
             if (packetID == ServerPacketType::INSTANCE_CREATE) {
-                Instance& i = Root->getInstanceByID(b.readString());
+                Instance& i = Root->getInstanceByID(b.read<uint64_t>());
                 Instance* ni = deserializeInstanceRecursive(b);
                 i.appendChild(*ni, true);
             }
             if (packetID == ServerPacketType::INSTANCE_OWNER_CHANGE) {
-                Instance& i = Root->getInstanceByID(b.readString());
+                Instance& i = Root->getInstanceByID(b.read<uint64_t>());
 
-                std::string newOwner = b.readString();
-                if (newOwner.empty()) {
+                uint64_t newOwner = b.read<uint64_t>();
+                if (newOwner == 0) {
                     i.setNewOwner(nullptr, true);
                 } else {
                     try {
@@ -357,10 +356,13 @@ class GameClient {
                 if (this->LocalPlayer->InstanceID != Root->si->PlayerID) return;
                 std::cout << "[Client] We're updated!!" << std::endl;
                 if (key == PropertyID::Character) {
+                    InstancePointer& p = std::get<InstancePointer>(LocalPlayer->getCorrectlyProperty(key));
+
                     std::cout << "[Client] Wow. We got Character" << std::endl;
-                    std::cout << "[Client] I am now physical " << std::get<std::string>(LocalPlayer->getCorrectlyProperty(key)) << std::endl;
-                    this->CameraInstance->setProperty("Mode", "orbital");
-                    this->CameraInstance->setProperty("PinnedTo", std::get<std::string>(LocalPlayer->getCorrectlyProperty(key)));
+                    std::cout << "[Client] I am now physical " << std::to_string(p.InstanceID) << std::endl;
+                    this->CameraInstance->setProperty(PropertyID::Mode, "orbital");
+
+                    this->CameraInstance->setProperty(PropertyID::PinnedTo, InstancePointer{p.InstanceID});
                 }
             });
         }
@@ -426,12 +428,12 @@ class GameClient {
             }
 
             this->CameraInstance = dynamic_cast<PlayerCamera*>(InstanceFactory::getInstance().create("PlayerCamera"));
-            this->CameraInstance->setProperty("CFrame", CFrame{0, 2, 0, 0, 90, 0});
+            this->CameraInstance->setProperty(PropertyID::CFrame, CFrame{0, 2, 0, 0, 90, 0});
             this->CameraInstance->local = true;
 
             this->uis = InstanceFactory::getInstance().create("UserInputService");
             this->uis->local = true;
-            this->uis->setProperty("Camera", this->CameraInstance->InstanceID);
+            this->uis->setProperty(PropertyID::Camera, InstancePointer{ this->CameraInstance->InstanceID });
 
             this->asstsMngr = InstanceFactory::getInstance().create("AssetManager");
             AssetManager* dddd = dynamic_cast<AssetManager*>(this->asstsMngr);

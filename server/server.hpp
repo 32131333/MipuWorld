@@ -33,7 +33,7 @@ const int defaultPort = 2104; // Выбрана неспроста !!
 
 
 SideInfo inf{
-    1, ""
+    1, 0
 };
 class GameServer {
     private:
@@ -140,7 +140,7 @@ class GameServer {
             std::cout << "[Server] Player connected :>" << std::endl;
 
             Instance* pl = InstanceFactory::getInstance().create("Player");
-            pl->setProperty("Name", "CutePleyer"); // Я не знаю, как от него ожидать то, что он скинет
+            pl->setProperty(PropertyID::Name, "CutePleyer"); // Я не знаю, как от него ожидать то, что он скинет
 
             Players->appendChild(*pl);
             connectedPlayers[peer] = pl;
@@ -151,7 +151,7 @@ class GameServer {
             sendPacketToPeer(peer, ServerPacketType::WORLD_FULL_DATA, DreamCopy.buffer);
 
             BinaryPacket b;
-            b.writeString(pl->InstanceID);
+            b.write(pl->InstanceID);
             sendPacketToPeer(peer, ServerPacketType::HEWWO_MY_CUTE_PLAYER, b.buffer);
 
             /*std::string DreamCopy = DreamModel->toJSON().dump();
@@ -190,16 +190,16 @@ class GameServer {
             
             // ВЗЯТО С КЛИЕНТА
             if (packetID == ClientPacketType::REPLICATE_INSTANCE_MUTATION && playerObj != nullptr) {
-                std::string instanceID = "";
+                uint64_t instanceID = 0;
                 PropertyID property = PropertyID::Name;
                 PropertyValue newValue = nullptr;
 
                 Instance* i = nullptr;
 
-                while (b.getOffset() < b.getSize()) {
+                while (!b.isEndedOrBroken()) {
                     try {
-                        instanceID = b.readString();
-                        i = &DreamModel->getInstanceByID(instanceID);
+                        instanceID = b.read<uint64_t>();
+                        i = DreamModel->findInstanceByID(instanceID);
 
                         property = (PropertyID)b.read<uint8_t>();
                                 
@@ -227,7 +227,7 @@ class GameServer {
                         //if (std::holds_alternative<std::string>(newValue)) std::cout << "[Client] Got a value" << std::endl;
                         if (canReplicate) i->setProperty(property, newValue, true, false, "sync");
                     } catch(const std::exception& err) {
-                        std::cerr << "[Client] Oh!! I got a error during the instance mutation resolving: " << err.what() << std::endl;
+                        std::cerr << "[Server] Oh!! I got a error during the instance mutation resolving(client): " << err.what() << std::endl;
                     }
                 }
             }
@@ -319,12 +319,12 @@ class GameServer {
             }
 
             BinaryPacket b;
-            b.writeString(i->InstanceID);
+            b.write(i->InstanceID);
 
             if (state == "removed") b.write((uint8_t)1);
             if (state == "moved") b.write((uint8_t)2);
 
-            if (state != "removed") b.writeString(i->ParentID);
+            if (state != "removed") b.write(i->ParentID);
 
             /*nlohmann::json j;
             j["InstanceID"] = i->InstanceID;
@@ -351,7 +351,7 @@ class GameServer {
             /*std::string d = i->toJSON().dump();
             broadcastPacket(ServerPacketType::INSTANCE_CREATE, d);*/
             BinaryPacket b;
-            b.writeString(i->ParentID);
+            b.write(i->ParentID);
 
             serializeInstanceRecursive(i, b);
     
@@ -469,7 +469,7 @@ class GameServer {
 
             for (auto const& pair : targetCollection) {
                 Instance* i = pair.first;
-                PropertyID key = pair.second;
+                PropertyID key = pair.second;  // uint8_t
 
                 if (!clearly) {
                     // Если свойство не транслируется или уже улетело ненадежным пакетом
@@ -480,7 +480,7 @@ class GameServer {
                 }
 
                 // Записываем данные в буфер пакета
-                b.writeString(i->InstanceID);
+                b.write(i->InstanceID);
                 b.write((uint8_t)key);
                 writePropertyValue(b, i->getCorrectlyProperty(key), i->PropertiesData[key].type);
 
@@ -583,8 +583,8 @@ class GameServer {
 
             broadcastPacket(INSTANCE_OWNER_CHANGE, j.dump(), true);*/
             BinaryPacket b;
-            b.writeString(instance->InstanceID);
-            b.writeString(newOwner.has_value() ? newOwner.value()->InstanceID : "");
+            b.write(instance->InstanceID);
+            b.write(newOwner.has_value() ? newOwner.value()->InstanceID : (uint64_t)0);
             broadcastPacket(INSTANCE_OWNER_CHANGE, b.buffer, true);
         }
 

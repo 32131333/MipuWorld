@@ -3,6 +3,7 @@
 #include "Constraint.hpp"
 #include "../part/BasePart.hpp"
 #include "../Instance.hpp"
+#include "../InstancePointer.hpp"
 #include "../../packets.hpp"
 
 #include <string>
@@ -14,36 +15,29 @@ class Weld : public Constraint {
     public:
         void handleOnPropertyChange(PropertyID key, std::string whoami) {
             if (key == PropertyID::Part0) {
-                Instance* game = this->getParentUntilIsA("Game");
-                if (game == nullptr) return;
-
                 if (Part0 != nullptr && Part0->isA("BasePart")) {
                     Part0->removeConstraint(this);
                 }
-                std::string Part0ID = std::get<std::string>(this->getCorrectlyProperty("Part0"));
-                try {
-                    Instance* iPart0 = &(game->getInstanceByID(Part0ID));
-                    if (iPart0->isA("BasePart")) {
-                        Part0 = dynamic_cast<BasePart*>(iPart0);
-                        Part0->addConstraint(this);
-                    }
-                } catch(...) {}
+                InstancePointer& Part0ID = std::get<InstancePointer>(this->getCorrectlyProperty(PropertyID::Part0));
+                
+                Instance* iPart0 = Part0ID.resolve<Instance>(this);
+                if (iPart0!=nullptr && iPart0->isA("BasePart")) {
+                    Part0 = dynamic_cast<BasePart*>(iPart0);
+                    Part0->addConstraint(this);
+                }
             }
             if (key == PropertyID::Part1) {
-                Instance* game = this->getParentUntilIsA("Game");
-                if (game == nullptr) return;
-                
                 if (Part1 != nullptr && Part1->isA("BasePart")) {
                     Part1->removeConstraint(this);
                 }
-                std::string Part1ID = std::get<std::string>(this->getCorrectlyProperty("Part1"));
-                try {
-                    Instance* iPart1 = &(game->getInstanceByID(Part1ID));
-                    if (iPart1->isA("BasePart")) {
-                        Part1 = dynamic_cast<BasePart*>(iPart1);
-                        Part1->addConstraint(this);
-                    }
-                } catch(...) {}
+
+                InstancePointer& Part1ID = std::get<InstancePointer>(this->getCorrectlyProperty(PropertyID::Part1));
+                
+                Instance* iPart1 = Part1ID.resolve<Instance>(this);
+                if (iPart1!=nullptr && iPart1->isA("BasePart")) {
+                    Part1 = dynamic_cast<BasePart*>(iPart1);
+                    Part1->addConstraint(this);
+                }
             }
         }
 

@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "Instance.hpp"
+#include "InstancePointer.hpp"
 #include "InstanceFactory.hpp"
 #include <nlohmann/json.hpp>
 
@@ -25,6 +26,11 @@ PropertyValue readPropertyValue(BinaryReader& reader, StrictPropertyType type) {
         case StrictPropertyType::String:
             return reader.readString();
 
+        case StrictPropertyType::InstancePointer: {
+            uint64_t InstanceID = reader.read<uint64_t>();
+            return InstancePointer{ InstanceID };
+        }
+        
         case StrictPropertyType::Vector3: {
             float x = reader.read<float>();
             float y = reader.read<float>();
@@ -68,26 +74,32 @@ void writePropertyValue(BinaryPacket& b, const PropertyValue& prop, StrictProper
         case StrictPropertyType::Float:   b.write(std::get<float>(prop)); break;
         case StrictPropertyType::Bool:    b.write((uint8_t)std::get<bool>(prop)); break;
         case StrictPropertyType::String:  b.writeString(std::get<std::string>(prop)); break;
+        case StrictPropertyType::InstancePointer: {
+            auto& p = std::get<InstancePointer>(prop);
+            uint64_t id = p.InstanceID;
+            b.write(id);
+            break;
+        }
         case StrictPropertyType::Vector3: {
-            auto v = std::get<Vec3>(prop);
+            auto& v = std::get<Vec3>(prop);
             b.write(v.x); b.write(v.y); b.write(v.z);
             break;
         }
         case StrictPropertyType::CFrame: {
-            auto cf = std::get<CFrame>(prop);
+            auto& cf = std::get<CFrame>(prop);
             b.write(cf.position.x); b.write(cf.position.y); b.write(cf.position.z);
             b.write(cf.rotation.pitch); b.write(cf.rotation.yaw); b.write(cf.rotation.roll);
             break;
         }
 		
         case StrictPropertyType::Rotation: {
-            auto d = std::get<Rotation>(prop);
+            auto& d = std::get<Rotation>(prop);
 			b.write(d.pitch);b.write(d.yaw);b.write(d.roll);
 			break;
 		}
 
         case StrictPropertyType::Color: {
-            auto d = std::get<Color4>(prop);
+            auto& d = std::get<Color4>(prop);
 			b.write(d.r);b.write(d.g);b.write(d.b);b.write(d.a);
 			break;
 		}
@@ -97,11 +109,11 @@ void writePropertyValue(BinaryPacket& b, const PropertyValue& prop, StrictProper
 Instance* deserializeInstanceRecursive(BinaryReader& reader) {
     // 1. Читаем заголовок объекта
     std::string className = reader.readString();
-    std::string instanceID = reader.readString();
-    std::string ownerID = reader.readString();
+    uint64_t instanceID = reader.read<uint64_t>();
+    uint64_t ownerID = reader.read<uint64_t>();
 
     // 2. Создаем пустой объект нужного класса через фабрику
-    Instance* obj = InstanceFactory::getInstance().create(className);
+    Instance* obj = InstanceFactory::getInstance().create(className, false);
     if (!obj) {
         std::cout << "[Deserializer] ERROR: Failed to create instance of class: " << className << std::endl;
         return nullptr;
@@ -136,24 +148,24 @@ Instance* deserializeInstanceRecursive(BinaryReader& reader) {
 }
 
 void serializeInstanceRecursive(Instance* i, BinaryPacket& b) {
-    if (!i || i->local) return; // Защита от пустых указателей
+    if (!i || i->local) return;
 
     // 1. Имя класса
-    // Используем back(), так как это самый актуальный класс в иерархии[cite: 3]
+    // Используем back(), так как это самый актуальный класс в иерархии
     b.writeString(i->classNames.back()); 
     
     // 2. Идентификаторы
-    b.writeString(i->InstanceID);
-    // Важно: если OwnerID пустой, writeString должен записать 0 (uint8_t или uint16_t длины)[cite: 3]
-    b.writeString(i->OwnerID); 
+    b.write(i->InstanceID);
+    // Важно: если OwnerID пустой, writeString должен записать 0 (uint8_t или uint16_t длины)
+    b.write(i->OwnerID); 
 
     // 3. Свойства
     auto& props = i->getPropertiesName();
-    // Пишем количество свойств. uint16_t хватит за глаза[cite: 3]
+    // Пишем количество свойств. uint16_t хватит за глаза
     b.write((uint16_t)props.size()); 
     
     for (auto const& [id, value] : props) {
-        // Записываем ID свойства (это enum)[cite: 3]
+        // Записываем ID свойства (это enum)
         b.write((uint16_t)id); 
         
         // Записываем ТИП свойства перед значением. 
@@ -186,13 +198,13 @@ void serializeInstanceRecursive(Instance* i, BinaryPacket& b) {
 // Переименовал в dInstance для соответствия вызову внутри рекурсии
 Instance* dInstance(const nlohmann::json& j) {
     std::string className = j["ClassName"];
-    Instance* obj = InstanceFactory::getInstance().create(className);
+    Instance* obj = InstanceFactory::getInstance().create(className, j.contains("InstanceID") == false);
     
     if (!obj) return nullptr;
 
-    if (j.contains("InstanceID")) obj->InstanceID = j["InstanceID"];
-    if (j.contains("ParentID")) obj->ParentID = j["ParentID"]; // Это поле обновится при appendChild, но для верности оставляем
-    if (j.contains("OwnerID")) obj->OwnerID = j["OwnerID"]; // В случае присутствия этого поля, Owner лениво прогрузится
+    if (j.contains("InstanceID")) j.at("InstanceID").get_to(obj->InstanceID);
+    if (j.contains("ParentID")) j.at("ParentID").get_to(obj->ParentID); // Это поле обновится при appendChild, но для верности оставляем
+    if (j.contains("OwnerID")) j.at("OwnerID").get_to(obj->OwnerID); // В случае присутствия этого поля, Owner лениво прогрузится
 
     // Загружаем свойства
     if (j.contains("Properties")) {

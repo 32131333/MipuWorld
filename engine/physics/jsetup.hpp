@@ -13,7 +13,7 @@ mpJtWorld* setupMpJtWorld(Instance* i, Instance* asstsMngr, Instance* whoami = n
         std::cout << "[System] Initialized class" << std::endl;
         w->whoami = whoami;
         //Worlds[i] = w;
-        w->mpSetGravity(std::get<Vec3>(i->getCorrectlyProperty("Gravity")));
+        w->mpSetGravity(std::get<Vec3>(i->getCorrectlyProperty(PropertyID::Gravity)));
 
         AssetManager* am = dynamic_cast<AssetManager*>(asstsMngr);
         am->onAssetUse.connect([i, w, am](const std::string& n, bool u) {

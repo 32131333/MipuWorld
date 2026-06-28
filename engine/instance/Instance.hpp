@@ -35,10 +35,11 @@
 #include "../packets.hpp"
 #include "../binarypackets.hpp"
 
+#include "InstancePointer.hpp"
 #include "../structures/coords.hpp"
 #include "../structures/color.hpp"
 
-using PropertyValue = std::variant<int, float, std::string, bool, std::nullptr_t, Vec3, Rotation, CFrame, Color4>;
+using PropertyValue = std::variant<int, float, std::string, bool, std::nullptr_t, Vec3, Rotation, CFrame, Color4, InstancePointer>;
 
 template<typename... Args>
 class Signal {
@@ -65,10 +66,21 @@ class Signal {
 nlohmann::json property_to_json(const PropertyValue& prop) {
 	return std::visit([](auto&& arg) -> nlohmann::json {
 		using T = std::decay_t<decltype(arg)>;
-		if constexpr (std::is_same_v<T, std::string>) return arg;
+		if constexpr (std::is_same_v<T, std::string>) {
+			auto j = nlohmann::json::parse("\"" + arg + "\"", nullptr, false, true);
+    
+    		if (j.is_discarded()) {
+        		return nlohmann::json::binary(std::vector<uint8_t>(arg.begin(), arg.end()));
+    		}
+    
+    		return j;
+		}
 		else if constexpr (std::is_same_v<T, int>) return arg;
 		else if constexpr (std::is_same_v<T, float>) return arg;
 		else if constexpr (std::is_same_v<T, bool>) return arg;
+		else if constexpr (std::is_same_v<T, InstancePointer>) {
+			return arg.toString();
+		}
 		else if constexpr (std::is_same_v<T, Color4>) {
 			return arg.toHEXString();
 		}
@@ -101,7 +113,7 @@ PropertyValue string_to_property(const nlohmann::json& val) {
         if (s.starts_with("r:")) return Rotation::fromString(s);
         if (s.starts_with("cf:")) return CFrame::fromString(s);
         if (s.starts_with("#")) return Color4::fromHEXString(s);
-		if (s.starts_with("i:")) return ""; // Я не знаю, как это прочитывать
+		if (s.starts_with("inst:")) return InstancePointer::fromString(s); // Я не знаю, как это прочитывать
         return s;
     }
     if (val.is_number_integer()) return val.get<int>();
@@ -123,8 +135,8 @@ struct PropertyData {
 };
 
 struct SideInfo {
-	int Side = 0;
-	std::string PlayerID = "";
+	uint8_t Side = 0;
+	uint64_t PlayerID = 0;
 };
 
 class Instance {
@@ -145,6 +157,7 @@ class Instance {
 
 		std::unordered_map<PropertyID, PropertyValue> RegisteredProperties;
 
+		
 		void registerProperty(PropertyID Name, PropertyValue defaultValue, PropertyData data = PropertyData{}) {
 			this->RegisteredProperties[Name] = defaultValue;
 
@@ -156,6 +169,7 @@ class Instance {
 		    else if (std::holds_alternative<Rotation>(defaultValue)) data.type = StrictPropertyType::Rotation;
 		    else if (std::holds_alternative<CFrame>(defaultValue)) data.type = StrictPropertyType::CFrame;
 		    else if (std::holds_alternative<Color4>(defaultValue)) data.type = StrictPropertyType::Color;
+		    else if (std::holds_alternative<InstancePointer>(defaultValue)) data.type = StrictPropertyType::InstancePointer;
 
 		    this->PropertiesData[Name] = data;
 		}
@@ -178,16 +192,16 @@ class Instance {
 		}
 	public:
 		std::unordered_map<PropertyID, PropertyData> PropertiesData;
-        std::unordered_map<std::string, Instance*> InstancesByID;
+        std::unordered_map<uint64_t, Instance*> InstancesByID;
 		std::vector<Instance*> children;
 		std::vector<std::string> classNames;
 
 		SideInfo* si = nullptr;
 
 		// Даем Instance айди, которое важно для репликации
-		std::string InstanceID;
-		std::string ParentID = "";
-		std::string OwnerID = "";
+		uint64_t InstanceID;
+		uint64_t ParentID;
+		uint64_t OwnerID;
 
 		Instance* Owner = nullptr; // Тот, кто может реплицировать свойства
 		
@@ -200,8 +214,8 @@ class Instance {
 		Instance* Parent = nullptr;
 		
 		
-		Instance(std::optional<std::string> id = std::nullopt) {
-			InstanceID = id.value_or(generateID());
+		Instance() {
+			//InstanceID = id.value_or(generateID());
 			classNames.push_back("Instance");
 			
 			registerProperty("Name", std::string("Instance"));
@@ -222,7 +236,7 @@ class Instance {
 			this->Owner = i.value_or(nullptr);
 
 			if (this->Owner != nullptr) { this->OwnerID = this->Owner->InstanceID; }
-			else { this->OwnerID = ""; }
+			else { this->OwnerID = 0; }
 
 			if (e) {
 				this->onOwnerChanged.fire(i);		
@@ -234,9 +248,9 @@ class Instance {
 			}
 		}
 		Instance* getOwner() {
-			if (!this->Owner && this->OwnerID.empty()) return nullptr;
+			if (!this->Owner && this->OwnerID == 0) return nullptr;
 			if (this->Owner) return this->Owner;
-			if (!this->OwnerID.empty()) {
+			if (this->OwnerID > 0) {
 				Instance* root = this;
 				if (root->Parent != nullptr) root = this->getRoot();
 				try {
@@ -259,9 +273,9 @@ class Instance {
 			return i->si;
 		}
 
-		bool isOwnedBy(std::optional<std::string> iid = std::nullopt) {
+		bool isOwnedBy(std::optional<uint64_t> iid = std::nullopt) {
 			if (!iid.has_value()) return this->getOwner() == nullptr;
-			if (this->getOwner() == nullptr) return iid.value().empty();
+			if (this->getOwner() == nullptr) return iid.value() == 0;
 			return this->getOwner()->InstanceID == iid.value();
 		}
 
@@ -353,7 +367,7 @@ class Instance {
 		
 		void removeChild(Instance& i, bool e = true) {
 			if (i.ParentID == this->InstanceID) {
-				i.ParentID = "";
+				i.ParentID = 0;
 				i.Parent = nullptr;
 				children.erase(std::remove(children.begin(), children.end(), &i), children.end());
 
@@ -376,13 +390,13 @@ class Instance {
 			}
 		}
 
-        Instance* findInstanceByID(std::string id) {
+        Instance* findInstanceByID(uint64_t id) {
             if (InstancesByID.count(id)) {
                 return InstancesByID[id];
             }
 			return nullptr;
         }
-        Instance& getInstanceByID(std::string id) {
+        Instance& getInstanceByID(uint64_t id) {
 			// Фаллбэк
 			Instance* i = findInstanceByID(id);
 			if (i) {
@@ -486,7 +500,7 @@ class Instance {
 			this->onDestroy.fire();
 			for (Instance* child : children) {
 				child->Parent = nullptr;
-				child->ParentID = "";
+				child->ParentID = 0;
 				child->destroy(d);
 			}
 			if (Parent) {
@@ -507,10 +521,16 @@ class Instance {
 			for (auto const& [name, value] : RegisteredProperties) {
 				std::string_view NameStr = magic_enum::enum_name(name);
 				//if (!NameStr) continue;
-				if (PropertiesData[name].lerping) {
-					j["Properties"][NameStr] = property_to_json(PropertiesData[name].lerpEnd);
-				} else {
-					j["Properties"][NameStr] = property_to_json(value);
+				try {
+					if (PropertiesData[name].lerping) {
+						j["Properties"][NameStr] = property_to_json(PropertiesData[name].lerpEnd);
+					} else {
+						j["Properties"][NameStr] = property_to_json(value);
+					}
+				} catch(const std::exception& ex) {
+					j["Properties"][NameStr] = std::string("[ Exception: ")
+							 + ex.what() + 
+							 std::string(" !!! ]");
 				}
 			}
 			
