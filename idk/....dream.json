@@ -12,6 +12,7 @@
         "FogColor": "#00000000",
         "FogEnabled": true,
         "AmbientOcclusion": true,
+        "WorldLightColor": "#00000000",
         "Brightness": 0.1
       }
     },

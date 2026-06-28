@@ -8,7 +8,8 @@
         "Brightness": 1.0,
         "FogEnabled": false,
         "Name": "Atmosphere",
-        "OutdoorAmbient": 0.45
+        "OutdoorAmbient": 0.45,
+        "WorldLightColor": "#00000000"
       }
     },
     {
@@ -55,7 +56,7 @@
         { "ClassName": "Part", "Properties": { "Anchored": true, "CFrame": "cf:0.0, 50.0, 340.0; 0.0, 0.0, 0.0", "Color": "#1E90FF", "Name": "Side_Step_2", "Size": "v:5.0, 1.0, 5.0" } },
         { "ClassName": "Part", "Properties": { "Anchored": true, "CFrame": "cf:-15.0, 55.0, 360.0; 0.0, 0.0, 0.0", "Color": "#1E90FF", "Name": "Side_Step_3", "Size": "v:5.0, 1.0, 5.0" } },
 
-        { "ClassName": "Part", "Properties": { "Anchored": true, "CFrame": "cf:0.0, 60.0, 400.0; 0.0, 0.0, 0.0", "Color": "#FFD700", "Emissive": 1.5, "Name": "VICTORY_PLATE", "Size": "v:25.0, 2.0, 25.0" } }
+        { "ClassName": "Part", "Properties": { "Anchored": true, "CFrame": "cf:0.0, 60.0, 400.0; 0.0, 0.0, 0.0", "Color": "#FFD700", "Emissive": 1.0, "Name": "VICTORY_PLATE", "Size": "v:25.0, 2.0, 25.0" } }
       ]
     }
   ]

@@ -139,6 +139,11 @@ vec3 getSunLight(vec3 worldPos, vec3 cameraPos, vec3 normal, vec2 uv) {
     vec3 lightPosition = u_lightPos.xyz;
     vec3 lightColor    = u_lightColor.rgb * u_lightColor.a;
 
+    if (u_lightColor.a == 0.0) {
+        // Что-то в духе тинта
+        lightColor = mix(u_skyColor.rgb, vec3(1.0, 1.0, 1.0), 0.35);
+    }
+
     vec3 lightDir = lightPosition;
     float attenuation = u_lightPos.w * u_Brightness.x;
 

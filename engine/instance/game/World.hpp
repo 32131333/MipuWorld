@@ -27,7 +27,7 @@ class Lighting : public Instance {
 			registerProperty("Brightness", 1.0f); // Я не знаю, какая должна быть яркость, поэтому пускай будет 1
 			
 			// Свойства нативного неба
-			registerProperty("SkyColor", Color4{26, 5, 255, 255}); // Вроде бы цвет неба
+			registerProperty("SkyColor", Color4{135, 206, 235, 255}); // Вроде бы цвет неба
 			// Вроде бы пока все :<
 
 			registerProperty("FogEnabled", false);
@@ -38,7 +38,7 @@ class Lighting : public Instance {
 			registerProperty("OutdoorAmbient", 0.45f);
 			registerProperty("AmbientOcclusion", false);
 
-			registerProperty("HorizonColor", Color4{17, 2, 186, 165});
+			registerProperty("HorizonColor", Color4{200, 235, 255, 165});
 
 			registerProperty("EnableWorldLight", true);
 			registerProperty("WorldLightColor", Color4{255, 255, 255, 255});
