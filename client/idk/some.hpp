@@ -573,6 +573,7 @@ static std::vector<uint32_t> getAccessorIndices(const tinygltf::Model& model, in
 
 // Загрузка текстуры (требуется stb_image или аналогичный декодер)
 // Если stb_image не используется, вернётся невалидный хэндл
+
 static bgfx::TextureHandle loadTexture(const tinygltf::Model& model, int textureIndex) {
     if (textureIndex < 0 || textureIndex >= static_cast<int>(model.textures.size()))
         return BGFX_INVALID_HANDLE;
@@ -582,43 +583,38 @@ static bgfx::TextureHandle loadTexture(const tinygltf::Model& model, int texture
         return BGFX_INVALID_HANDLE;
 
     const auto& image = model.images[tex.source];
-    // image.image содержит декодированные пиксели, если tinygltf сам загрузил изображение
-    // Обычно требуется предварительно установить загрузчик изображений, иначе image.image пуст.
-    // Здесь предполагаем, что данные уже декодированы (например, с помощью stb_image,
-    // интегрированной через TinyGLTF::SetImageLoader).
-    // Если нет — реализуем свою загрузку:
     if (!image.image.empty()) {
-        // Данные уже в image.image — массив байт (RGBA или RGB)
         bgfx::TextureFormat::Enum fmt = (image.component == 4) ? 
             bgfx::TextureFormat::RGBA8 : bgfx::TextureFormat::RGB8;
+
+        // По умолчанию ставим REPEAT (в bgfx это отсутствие флагов CLAMP)
+        uint64_t flags = BGFX_SAMPLER_NONE; 
+
+        // Если в gltf файле указаны конкретные настройки сэмплера
+        if (tex.sampler >= 0 && tex.sampler < static_cast<int>(model.samplers.size())) {
+            const auto& sampler = model.samplers[tex.sampler];
+            
+            // Проверяем режим по оси U (S)
+            if (sampler.wrapS == 33071) { // 33071 — это GL_CLAMP_TO_EDGE
+                flags |= BGFX_SAMPLER_U_CLAMP;
+            } else if (sampler.wrapS == 33648) { // 33648 — это GL_MIRRORED_REPEAT
+                flags |= BGFX_SAMPLER_U_MIRROR;
+            }
+
+            // Проверяем режим по оси V (T)
+            if (sampler.wrapT == 33071) {
+                flags |= BGFX_SAMPLER_V_CLAMP;
+            } else if (sampler.wrapT == 33648) {
+                flags |= BGFX_SAMPLER_V_MIRROR;
+            }
+        }
+
         return bgfx::createTexture2D(
             image.width, image.height, false, 1, fmt,
-            BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP,
+            flags,
             bgfx::copy(image.image.data(), image.image.size())
         );
     }
-    // Альтернативно, можно загрузить из сырых данных image.uri (PNG/JPEG)
-    // с помощью stb_image или другого декодера. Пример:
-    /*
-    #ifdef STB_IMAGE_IMPLEMENTATION
-    if (!image.uri.empty() && model.buffers.size() > image.bufferView) {
-        // Если изображение встроено в буфер
-        const auto& bufView = model.bufferViews[image.bufferView];
-        const auto& buf = model.buffers[bufView.buffer];
-        int w, h, comp;
-        stbi_uc* pixels = stbi_load_from_memory(
-            buf.data.data() + bufView.byteOffset,
-            bufView.byteLength, &w, &h, &comp, 4);
-        if (pixels) {
-            auto handle = bgfx::createTexture2D(w, h, false, 1, bgfx::TextureFormat::RGBA8,
-                BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP,
-                bgfx::copy(pixels, w*h*4));
-            stbi_image_free(pixels);
-            return handle;
-        }
-    }
-    #endif
-    */
     return BGFX_INVALID_HANDLE;
 }
 

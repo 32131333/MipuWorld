@@ -1,0 +1,26 @@
+{
+  "ClassName": "Game",
+  "Properties": {},
+  "Children": [
+    {
+      "ClassName": "Lighting",
+      "Properties": {
+        "Brightness": 1.0,
+        "Name": "Atmosphere",
+        "OutdoorAmbient": 0.45,
+        "WorldLightColor": "#00000000",
+        "FogEnabled": true,
+        "FogStart": 300.0,
+        "FogEnd": 1000.0,
+        "AmbientOcclusion": true
+      }
+    },
+    {
+      "ClassName": "World",
+      "Properties": {},
+      "Children": [
+        { "ClassName": "MeshPart", "Properties": {"Asset": "asset://grassplace.glb", "Anchored": true, "CollisionShapeType": 1} }
+      ]
+    }
+  ]
+}

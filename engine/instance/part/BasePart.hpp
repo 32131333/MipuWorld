@@ -67,6 +67,10 @@ class MeshPart : public BasePart, public UsingAssets {
 			registerProperty(PropertyID::Asset, "");
 			bindPropertyWithAsset(PropertyID::Asset, 1); // type 1 is a GLB Mesh
 
+			registerProperty(PropertyID::CollisionShapeType, 0);
+			// 0 - convex hull
+			// 1 - mesh (static only / or anchored only)
+
 			registerProperty(PropertyID::ForcePhysicsBodyToPrimitive, false);
 
 			setProperty(PropertyID::Size, Vec3{1, 1, 1});
