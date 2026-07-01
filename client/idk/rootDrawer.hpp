@@ -14,6 +14,7 @@
 #include "some.hpp"
 
 #include "../../engine/utils/lightDir.hpp"
+#include "../../engine/utils/packFloats.hpp"
 
 #include "../../engine/instance/Instance.hpp"
 #include "../../engine/instance/light/BaseLight.hpp"
@@ -77,8 +78,11 @@ void DrawPart(Instance* Part, bool t = false, int vid = 0) {
         return;
     }
     
-    // Материал
+    //Материал
     float Emissive = std::get<float>(Part->getCorrectlyProperty(PropertyID::Emissive));
+    float Specular = std::get<float>(Part->getCorrectlyProperty(PropertyID::Specular));
+    float Roughness = std::get<float>(Part->getCorrectlyProperty(PropertyID::Roughness));
+    float Metalness = 1.0f; // Заглушка
 
     glm::mat4 m = cf.toMat4();
     m = glm::scale(m, glm::vec3(scale.x/2, scale.y/2, scale.z/2));
@@ -92,7 +96,7 @@ void DrawPart(Instance* Part, bool t = false, int vid = 0) {
     bgfx::setUniform(u_color, rawColor);
 
     float materialData[4] = {
-        Emissive, 0.0f, 0.0f, 0.0f
+        Emissive, Roughness, Specular, Metalness
     };
     bgfx::setUniform(u_Material, materialData);
 
@@ -196,7 +200,12 @@ void DrawInstancing(Mesh* m, bool t, int vid = 0) {
             CFrame cf = std::get<CFrame>(Part->getCorrectlyProperty(PropertyID::CFrame));
             Vec3 scale = std::get<Vec3>(Part->getCorrectlyProperty(PropertyID::Size));
             Color4 color = std::get<Color4>(Part->getCorrectlyProperty(PropertyID::Color));
+
+            //Материал
             float Emissive = std::get<float>(Part->getCorrectlyProperty(PropertyID::Emissive));
+            float Specular = std::get<float>(Part->getCorrectlyProperty(PropertyID::Specular));
+            float Roughness = std::get<float>(Part->getCorrectlyProperty(PropertyID::Roughness));
+            float Metalness = 1.0f; // Заглушка
             
             glm::mat4 matrix = cf.toMat4(); 
             matrix = glm::scale(matrix, glm::vec3(scale.x / 2.0f, scale.y / 2.0f, scale.z / 2.0f));
@@ -208,21 +217,20 @@ void DrawInstancing(Mesh* m, bool t, int vid = 0) {
             inst[i].color[2] = color.b / 255.0f;
             inst[i].color[3] = color.a / 255.0f;
 
-            /*inst[i].material[0] = Emissive;
-            inst[i].material[1] = 0.0f; 
-            inst[i].material[2] = 0.0f;
-            inst[i].material[3] = 0.0f;*/
-            // i_data5 в шейдере издевательски не поддерживается, хотя, понятно, почему
 
-            float Roughness = 0.5f; // Заглушка для будущих свойств
-            float Metalness = 0.0f; // Заглушка для будущих свойств
-        
-            uint32_t packed = (static_cast<uint32_t>(Emissive * 255.0f) << 0) |
-                      (static_cast<uint32_t>(Roughness * 255.0f) << 8) |
-                      (static_cast<uint32_t>(Metalness * 255.0f) << 16);
+            float packed = packFloats(
+                Emissive,
+                Roughness,
+                Specular,
+                Metalness
+            );
+            // баг: хотябы любое число должно быть выше 0.0, иначе альбедо в шейдере не будет работать
+            // Когда все нули, сам float становится чистым нулем. 
+            // Я не знаю, что делает шейдер, но, похоже, делит какое-то значение на него,
+            // что выдает NaN
 
             // Интерпретируем биты как float и сохраняем в i_data3.w
-            inst[i].transform[15] = *reinterpret_cast<float*>(&packed);
+            inst[i].transform[15] = 0.5f + packed*0.5f;
         }
 
         m->draw(s_MeshTexture, u_MeshParams);

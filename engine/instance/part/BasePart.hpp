@@ -32,6 +32,12 @@ class BasePart : public Instance {
 
 			// Материал
 			registerProperty(PropertyID::Emissive, 0.0f);
+			registerProperty(PropertyID::Roughness, 0.0f);
+			registerProperty(PropertyID::Specular, 0.0f);
+
+			// Физические свойсва материала
+			registerProperty(PropertyID::Friction, 0.2f);
+			registerProperty(PropertyID::Restitution, 0.1f);
 		}
 		void addConstraint(Instance* c) {
 			if (c->isA("Constraint")) {

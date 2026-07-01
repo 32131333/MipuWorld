@@ -182,7 +182,11 @@ class mpJtWorld {
             Vec3 vel = std::get<Vec3>(part->getCorrectlyProperty("Velocity"));
             Vec3 rotvel = std::get<Vec3>(part->getCorrectlyProperty("RotVelocity"));
             int PrimitiveType = std::get<int>(part->getCorrectlyProperty("Shape"));
-            Vec3 af = std::get<Vec3>(part->getCorrectlyProperty("AngularFactor")); 
+            Vec3 af = std::get<Vec3>(part->getCorrectlyProperty("AngularFactor"));
+            
+            // Материал
+            float Restitution = std::get<float>(part->getCorrectlyProperty(PropertyID::Restitution)); 
+            float Friction = std::get<float>(part->getCorrectlyProperty(PropertyID::Friction)); 
 
             bool ForcePhysicsBodyToPrimitive = false;
             std::string meshAsset = "";
@@ -232,8 +236,9 @@ class mpJtWorld {
 
             body->SetLinearVelocity(JPH::Vec3(vel.x, vel.y, vel.z));
             body->SetAngularVelocity(JPH::Vec3(rotvel.x, rotvel.y, rotvel.z));
-            body->SetFriction(0.2f); 
-            body->SetRestitution(0.1f);
+
+            body->SetFriction(Restitution); 
+            body->SetRestitution(Friction);
 
             updateBodyAllowedDOFs(body_interface, body->GetID(), af);
 
@@ -394,6 +399,16 @@ class mpJtWorld {
                     key == PropertyID::CollisionShapeType
             ) {
                 this->mpRefreshCollisionShape(part);
+            }
+
+            if (key == PropertyID::Friction) {
+                float f = std::get<float>(part->getCorrectlyProperty(PropertyID::Friction));
+                body_interface.SetFriction(bodyID, f);
+            }
+
+            if (key == PropertyID::Restitution) {
+                float r = std::get<float>(part->getCorrectlyProperty(PropertyID::Restitution));
+                body_interface.SetRestitution(bodyID, r);
             }
     
             if (key == PropertyID::AngularFactor) {

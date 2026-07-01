@@ -28,6 +28,7 @@ enum class PropertyID : uint8_t {
     Name,
     CFrame, Position, Direction,
     Size, Anchored, Color, Velocity, RotVelocity, AngularFactor, Mass, Shape, Emissive,
+    Roughness, Specular, Friction, Restitution,
     Asset, ForcePhysicsBodyToPrimitive,
     PrimaryPart,
     Gravity, Time, Brightness, SkyColor, FogEnabled, FogColor, FogStart, FogEnd, OutdoorAmbient,

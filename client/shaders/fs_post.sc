@@ -134,7 +134,13 @@ float calculateAO(vec2 uv, vec3 worldPos, vec3 worldNormal)
     return occlusion;
 }
 
-vec3 getSunLight(vec3 worldPos, vec3 cameraPos, vec3 normal, vec2 uv) {
+vec3 getSunLight(
+    vec3 worldPos,
+    vec3 cameraPos,
+    vec3 normal,
+    vec2 uv,
+    float roughness, float specularStrength
+) {
     // Достаём различные переменные
     vec3 lightPosition = u_lightPos.xyz;
     vec3 lightColor    = u_lightColor.rgb * u_lightColor.a;
@@ -175,7 +181,29 @@ vec3 getSunLight(vec3 worldPos, vec3 cameraPos, vec3 normal, vec2 uv) {
 
     finalLightPower = max(clamp(finalLightPower * ao1, u_Ambient.x*ao1, 1.0), 0.0);
 
-    return finalLightPower * lightColor;
+    vec3 diffuseComponent = finalLightPower * lightColor;
+
+    // Тестовый блок: Specular
+    vec3 specularComponent = vec3(0.0, 0.0, 0.0);
+
+    if (diffuseFactor > 0.0 && specularStrength > 0.0) {
+        vec3 viewDir = normalize(cameraPos - worldPos);
+        vec3 halfDir = normalize(lightDir + viewDir);
+        float ndoth = max(dot(normal, halfDir), 0.0);
+
+        // Превращаем Roughness в экспоненту блеска (Shininess). 
+        // При roughness = 0.0 (гладкий) степень будет огромной (острый блик).
+        // При roughness = 1.0 (матовый) степень будет маленькой (размытый блик).
+        float shininess = exp2(10.0 * (1.0 - roughness) + 1.0); 
+
+        // Считаем силу блика по Блинну-Фонгу
+        float specFactor = pow(ndoth, shininess) * specularStrength;
+
+        // Блик затухает так же, как солнце, и гасится окклюзией (ao), чтобы не блестеть в глубоких щелях
+        specularComponent = lightColor * specFactor * attenuation * ao;
+    }
+
+    return diffuseComponent + specularComponent; 
 }
 
 
@@ -187,6 +215,13 @@ void main() {
 
     vec4 albedo = texture2D(s_gBufferAlbedo, v_texcoord0);
     vec4 light = texture2D(s_gBufferLight, v_texcoord0);
+    
+    // Тест: только альбедо
+    //gl_FragColor = albedo;
+    //return;
+    
+
+    // Тест: только свет
     //gl_FragColor = light;
     //return;
 
@@ -196,6 +231,8 @@ void main() {
     // Материал
     vec4 material = texture2D(s_gBufferMaterial, v_texcoord0);
     float Emissive = material.x;
+    float Roughness = material.y;
+    float Specular = material.z;
     
     vec4 finalColor = vec4(0.0, 0.0, 0.0, 1.0);
 
@@ -211,7 +248,8 @@ void main() {
         vec3 worldPos = getPositionFromDepth(v_texcoord0, depth);
         vec3 normal = normalize(texture2D(s_gBufferNormal, v_texcoord0).xyz * 2.0 - 1.0);
         vec3 sunlight = getSunLight(
-            worldPos, cameraPos, normal, v_texcoord0
+            worldPos, cameraPos, normal, v_texcoord0,
+            Roughness, Specular
         );
         
 
