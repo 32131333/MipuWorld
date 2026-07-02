@@ -21,7 +21,7 @@ void main()
     float metalness;
     vec4 finalColor;
 
-    uint packedBits = (uint)(((i_data3.w - 0.5) / 0.5) * 4294967295.0f);
+    uint packedBits = asuint(i_data3.w);
     
     if (packedBits == 0u) {
         emissive   = u_Material.x;
@@ -30,10 +30,10 @@ void main()
         metalness = u_Material.w;
         finalColor = u_color;
     } else {
-        emissive   = float((packedBits >> 0u)  & 0xff) / 255.0;
-        roughness  = float((packedBits >> 8u)  & 0xff) / 255.0;
-        specular   = float((packedBits >> 16u) & 0xff) / 255.0;
-        metalness  = float((packedBits >> 24u) & 0xff) / 255.0;
+        metalness = float((packedBits >> 0u)  & 0xffu) / 255.0;
+        roughness = float((packedBits >> 8u)  & 0xffu) / 255.0;
+        specular  = float((packedBits >> 16u) & 0xffu) / 255.0;
+        emissive  = float((packedBits >> 24u) & 0xffu) / 255.0;
         finalColor = i_data4;
     }
 

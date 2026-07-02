@@ -218,19 +218,20 @@ void DrawInstancing(Mesh* m, bool t, int vid = 0) {
             inst[i].color[3] = color.a / 255.0f;
 
 
-            float packed = packFloats(
+            /*float packed = packFloats(
                 Emissive,
                 Roughness,
                 Specular,
                 Metalness
-            );
+            );*/
             // баг: хотябы любое число должно быть выше 0.0, иначе альбедо в шейдере не будет работать
             // Когда все нули, сам float становится чистым нулем. 
             // Я не знаю, что делает шейдер, но, похоже, делит какое-то значение на него,
             // что выдает NaN
 
             // Интерпретируем биты как float и сохраняем в i_data3.w
-            inst[i].transform[15] = 0.5f + packed*0.5f;
+            //inst[i].transform[15] = 0.5f + packed*0.5f;
+            inst[i].transform[15] = packFloats(Emissive, Roughness, Specular, Metalness);
         }
 
         m->draw(s_MeshTexture, u_MeshParams);

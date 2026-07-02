@@ -5,6 +5,12 @@
 #include <cmath>
 #include <cstdint>
 
+#include <glm/glm.hpp>
+#include <glm/gtc/matrix_transform.hpp>
+#include <glm/gtc/type_ptr.hpp>
+#include <glm/gtx/quaternion.hpp>
+
+#include "../../engine/tinygltf.hpp"
 
 struct PosColorVertex {
     float x, y, z;
@@ -486,90 +492,13 @@ std::vector<Mesh> initiliazePrimitives() {
 
 
 
-// Вспомогательные фнукции, написанные DeepSeek. Я просто надеюсь, что он за раз напишет импорт
-// Вспомогательная функция: конвертирует данные аксессора в вектор float
-static std::vector<float> getAccessorFloats(const tinygltf::Model& model, int accessorIdx) {
-    if (accessorIdx < 0) return {};
-    const auto& acc = model.accessors[accessorIdx];
-    const auto& bufView = model.bufferViews[acc.bufferView];
-    const auto& buf = model.buffers[bufView.buffer];
 
-    size_t count = acc.count;
-    size_t compSize = tinygltf::GetComponentSizeInBytes(acc.componentType);
-    size_t numComponents = tinygltf::GetNumComponentsInType(acc.type);
-    size_t stride = acc.ByteStride(bufView);
-    if (stride == 0) stride = compSize * numComponents;
 
-    std::vector<float> result(count * numComponents, 0.0f);
-    const uint8_t* src = buf.data.data() + bufView.byteOffset + acc.byteOffset;
 
-    for (size_t i = 0; i < count; ++i) {
-        const uint8_t* element = src + i * stride;
-        for (size_t c = 0; c < numComponents; ++c) {
-            size_t idx = i * numComponents + c;
-            const uint8_t* compPtr = element + c * compSize;
-            // Поддерживаемые типы: float, unsigned byte/short/int (normalized or not)
-            switch (acc.componentType) {
-                case TINYGLTF_COMPONENT_TYPE_FLOAT:
-                    result[idx] = *reinterpret_cast<const float*>(compPtr);
-                    break;
-                case TINYGLTF_COMPONENT_TYPE_UNSIGNED_BYTE:
-                    if (acc.normalized)
-                        result[idx] = (*reinterpret_cast<const uint8_t*>(compPtr)) / 255.0f;
-                    else
-                        result[idx] = static_cast<float>(*reinterpret_cast<const uint8_t*>(compPtr));
-                    break;
-                case TINYGLTF_COMPONENT_TYPE_UNSIGNED_SHORT:
-                    if (acc.normalized)
-                        result[idx] = (*reinterpret_cast<const uint16_t*>(compPtr)) / 65535.0f;
-                    else
-                        result[idx] = static_cast<float>(*reinterpret_cast<const uint16_t*>(compPtr));
-                    break;
-                case TINYGLTF_COMPONENT_TYPE_SHORT:
-                    result[idx] = static_cast<float>(*reinterpret_cast<const int16_t*>(compPtr));
-                    if (acc.normalized) result[idx] /= 32767.0f;
-                    break;
-                case TINYGLTF_COMPONENT_TYPE_UNSIGNED_INT:
-                    result[idx] = static_cast<float>(*reinterpret_cast<const uint32_t*>(compPtr));
-                    break;
-                default:
-                    break; // другие типы пока не обрабатываем
-            }
-        }
-    }
-    return result;
-}
 
-// Вспомогательная функция: конвертирует аксессор индексов в вектор uint32_t
-static std::vector<uint32_t> getAccessorIndices(const tinygltf::Model& model, int accessorIdx) {
-    std::vector<uint32_t> indices;
-    if (accessorIdx < 0) return indices;
 
-    const auto& acc = model.accessors[accessorIdx];
-    const auto& bufView = model.bufferViews[acc.bufferView];
-    const auto& buf = model.buffers[bufView.buffer];
+// Всё, что щас внизу - импорт GLB-моделей
 
-    size_t count = acc.count;
-    size_t compSize = tinygltf::GetComponentSizeInBytes(acc.componentType);
-    size_t stride = acc.ByteStride(bufView);
-    if (stride == 0) stride = compSize;
-
-    const uint8_t* src = buf.data.data() + bufView.byteOffset + acc.byteOffset;
-    indices.reserve(count);
-
-    for (size_t i = 0; i < count; ++i) {
-        const uint8_t* ptr = src + i * stride;
-        uint32_t idx = 0;
-        switch (compSize) {
-            case 1: idx = *ptr; break;
-            case 2: idx = *reinterpret_cast<const uint16_t*>(ptr); break;
-            case 4: idx = *reinterpret_cast<const uint32_t*>(ptr); break;
-            default: continue;
-        }
-        indices.push_back(idx);
-    }
-    return indices;
-}
 
 // Загрузка текстуры (требуется stb_image или аналогичный декодер)
 // Если stb_image не используется, вернётся невалидный хэндл
@@ -618,6 +547,126 @@ static bgfx::TextureHandle loadTexture(const tinygltf::Model& model, int texture
     return BGFX_INVALID_HANDLE;
 }
 
+// Рекурсивная функция обхода дерева нод
+static void processNode(
+    const tinygltf::Model& model,
+    int nodeIdx,
+    const glm::mat4& parentTransform,
+    std::vector<Mesh>& loadedMeshes) 
+{
+    if (nodeIdx < 0 || nodeIdx >= static_cast<int>(model.nodes.size())) return;
+
+    const auto& node = model.nodes[nodeIdx];
+    
+    // Вычисляем глобальную матрицу для текущей ноды
+    glm::mat4 globalTransform = parentTransform * getLocalTransform(node);
+
+    // Если к этой ноде привязан меш, обрабатываем его
+    if (node.mesh >= 0 && node.mesh < static_cast<int>(model.meshes.size())) {
+        const auto& mesh = model.meshes[node.mesh];
+
+        // Матрица для трансформации нормалей (обратная транспонированная)
+        // Нужна, чтобы при неравномерном масштабировании (например, по оси X) нормали не ломались
+        glm::mat3 normalMatrix = glm::transpose(glm::inverse(glm::mat3(globalTransform)));
+
+        for (const auto& primitive : mesh.primitives) {
+            auto posIt = primitive.attributes.find("POSITION");
+            if (posIt == primitive.attributes.end()) continue;
+
+            std::vector<float> positions = getAccessorFloats(model, posIt->second);
+            if (positions.empty()) continue;
+
+            size_t vertexCount = positions.size() / 3;
+
+            std::vector<float> normals;
+            auto nrmIt = primitive.attributes.find("NORMAL");
+            if (nrmIt != primitive.attributes.end()) {
+                normals = getAccessorFloats(model, nrmIt->second);
+            }
+            if (normals.size() < vertexCount * 3) {
+                normals.resize(vertexCount * 3, 0.0f);
+            }
+
+            std::vector<float> texcoords;
+            auto tcIt = primitive.attributes.find("TEXCOORD_0");
+            if (tcIt != primitive.attributes.end()) {
+                texcoords = getAccessorFloats(model, tcIt->second);
+            }
+            if (texcoords.size() < vertexCount * 2) {
+                texcoords.resize(vertexCount * 2, 0.0f);
+            }
+
+            // Собираем вершины и ТРАНСФОРМИРУЕМ их прямо здесь
+            std::vector<PosColorVertex> vertices;
+            vertices.reserve(vertexCount);
+            for (size_t i = 0; i < vertexCount; ++i) {
+                PosColorVertex v;
+
+                // Локальная позиция -> Мировая позиция
+                glm::vec4 localPos(positions[3*i + 0], positions[3*i + 1], positions[3*i + 2], 1.0f);
+                glm::vec4 worldPos = globalTransform * localPos;
+
+                v.x = worldPos.x;
+                v.y = worldPos.y;
+                v.z = worldPos.z;
+
+                // Локальная нормаль -> Мировая нормаль
+                glm::vec3 localNormal(normals[3*i + 0], normals[3*i + 1], normals[3*i + 2]);
+                // Если нормаль нулевая (заполнили заглушкой), не трансформируем её
+                if (glm::length(localNormal) > 0.0001f) {
+                    glm::vec3 worldNormal = glm::normalize(normalMatrix * localNormal);
+                    v.nx = worldNormal.x;
+                    v.ny = worldNormal.y;
+                    v.nz = worldNormal.z;
+                } else {
+                    v.nx = 0.0f; v.ny = 0.0f; v.nz = 0.0f;
+                }
+
+                v.u = texcoords[2*i + 0];
+                v.v = texcoords[2*i + 1];
+                
+                vertices.push_back(v);
+            }
+
+            // Индексы (оставляем без изменений)
+            std::vector<uint32_t> indices32 = getAccessorIndices(model, primitive.indices);
+            if (indices32.empty()) continue;
+
+            bool need32bit = false;
+            for (uint32_t idx : indices32) {
+                if (idx > 65535) { need32bit = true; break; }
+            }
+
+            Mesh newMesh;
+            if (need32bit) {
+                newMesh = Mesh::create(vertices, indices32);
+            } else {
+                std::vector<uint16_t> indices16;
+                indices16.reserve(indices32.size());
+                for (uint32_t idx : indices32)
+                    indices16.push_back(static_cast<uint16_t>(idx));
+                newMesh = Mesh::create(vertices, indices16);
+            }
+
+            // Текстура
+            if (primitive.material >= 0 && primitive.material < static_cast<int>(model.materials.size())) {
+                const auto& mat = model.materials[primitive.material];
+                int baseColorTexIdx = mat.pbrMetallicRoughness.baseColorTexture.index;
+                if (baseColorTexIdx >= 0) {
+                    newMesh.texture = loadTexture(model, baseColorTexIdx);
+                }
+            }
+
+            loadedMeshes.push_back(std::move(newMesh));
+        }
+    }
+
+    // Рекурсивно идем в дочерние ноды, передавая текущую матрицу как родительскую
+    for (int childIdx : node.children) {
+        processNode(model, childIdx, globalTransform, loadedMeshes);
+    }
+}
+
 std::vector<Mesh> ImportGLTF(const std::vector<std::byte>& data) {
     tinygltf::Model model;
     tinygltf::TinyGLTF loader;
@@ -635,93 +684,14 @@ std::vector<Mesh> ImportGLTF(const std::vector<std::byte>& data) {
 
     std::vector<Mesh> loadedMeshes;
 
-    // Проходим по всем мешам модели
-    for (const auto& mesh : model.meshes) {
-        // Каждый меш может состоять из нескольких примитивов
-        for (const auto& primitive : mesh.primitives) {
-            // Извлекаем позиции
-            auto posIt = primitive.attributes.find("POSITION");
-            if (posIt == primitive.attributes.end()) continue; // без позиций пропускаем
-
-            std::vector<float> positions = getAccessorFloats(model, posIt->second);
-            if (positions.empty()) continue;
-
-            size_t vertexCount = positions.size() / 3;
-
-            // Нормали (если есть)
-            std::vector<float> normals;
-            auto nrmIt = primitive.attributes.find("NORMAL");
-            if (nrmIt != primitive.attributes.end()) {
-                normals = getAccessorFloats(model, nrmIt->second);
-            }
-            // Если нормалей нет, заполним нулями
-            if (normals.size() < vertexCount * 3) {
-                normals.resize(vertexCount * 3, 0.0f);
-            }
-
-            // Текстурные координаты (если есть)
-            std::vector<float> texcoords;
-            auto tcIt = primitive.attributes.find("TEXCOORD_0");
-            if (tcIt != primitive.attributes.end()) {
-                texcoords = getAccessorFloats(model, tcIt->second);
-            }
-            if (texcoords.size() < vertexCount * 2) {
-                texcoords.resize(vertexCount * 2, 0.0f);
-            }
-
-            // Собираем вершины в структуру PosColorVertex
-            std::vector<PosColorVertex> vertices;
-            vertices.reserve(vertexCount);
-            for (size_t i = 0; i < vertexCount; ++i) {
-                PosColorVertex v;
-                v.x  = positions[3*i + 0];
-                v.y  = positions[3*i + 1];
-                v.z  = positions[3*i + 2];
-                v.nx = normals[3*i + 0];
-                v.ny = normals[3*i + 1];
-                v.nz = normals[3*i + 2];
-                v.u  = texcoords[2*i + 0];
-                v.v  = texcoords[2*i + 1];
-                vertices.push_back(v);
-            }
-
-            // Индексы
-            std::vector<uint32_t> indices32 = getAccessorIndices(model, primitive.indices);
-            if (indices32.empty()) {
-                // Если индексов нет, создаём неиндексированный меш (не предусмотрено)
-                // Можно эмулировать индексы 0,1,2...
-                continue;
-            }
-
-            // Проверяем, помещаются ли индексы в 16 бит
-            bool need32bit = false;
-            for (uint32_t idx : indices32) {
-                if (idx > 65535) { need32bit = true; break; }
-            }
-
-            Mesh newMesh;
-            if (need32bit) {
-                // Используем 32-битный индексный буфер
-                newMesh = Mesh::create(vertices, indices32);
-            } else {
-                // Преобразуем в uint16_t и создаём как обычно
-                std::vector<uint16_t> indices16;
-                indices16.reserve(indices32.size());
-                for (uint32_t idx : indices32)
-                    indices16.push_back(static_cast<uint16_t>(idx));
-                newMesh = Mesh::create(vertices, indices16);
-            }
-
-            // Текстура (если есть материал и текстура baseColor)
-            if (primitive.material >= 0 && primitive.material < static_cast<int>(model.materials.size())) {
-                const auto& mat = model.materials[primitive.material];
-                int baseColorTexIdx = mat.pbrMetallicRoughness.baseColorTexture.index;
-                if (baseColorTexIdx >= 0) {
-                    newMesh.texture = loadTexture(model, baseColorTexIdx);
-                }
-            }
-
-            loadedMeshes.push_back(std::move(newMesh));
+    // В glTF может быть несколько сцен, берем дефолтную или нулевую
+    int sceneIdx = model.defaultScene >= 0 ? model.defaultScene : 0;
+    if (sceneIdx < static_cast<int>(model.scenes.size())) {
+        const auto& scene = model.scenes[sceneIdx];
+        
+        // Запускаем рекурсивный обход от корня сцены с единичной матрицей
+        for (int rootNodeIdx : scene.nodes) {
+            processNode(model, rootNodeIdx, glm::mat4(1.0f), loadedMeshes);
         }
     }
 

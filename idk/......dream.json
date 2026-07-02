@@ -1,0 +1,19 @@
+{
+  "ClassName": "Game",
+  "Properties": {},
+  "Children": [
+    {
+      "ClassName": "Lighting",
+      "Properties": {
+      }
+    },
+    {
+      "ClassName": "World",
+      "Properties": {},
+      "Children": [
+        { "ClassName": "MeshPart", "Properties": {"Roughness": 0.5, "Specular": 0.5, "Color": "#FAFAFA", "Asset": "asset://field1.glb", "Anchored": true, "CollisionShapeType": 1, "Friction": 0.0, "Restitution": 0.0 } },
+        { "ClassName": "Part", "Properties": { "CFrame": "cf:0.0,10.0,0.0;0.0,0.0,0.0", "Color": "#FFFFFF", "Emissive": 1.0, "Size": "v:5.0,5.0,5.0", "Shape": 1, "Restitution": 1.0 }, "Children": [ { "ClassName": "PointLight", "Properties": { "Color": "#FFFFFF" } } ] }
+      ]
+    }
+  ]
+}
