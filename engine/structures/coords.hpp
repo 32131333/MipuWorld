@@ -57,6 +57,14 @@ struct Rotation {
 		};
 	}
 
+	Rotation operator*(float d) const {
+		return {
+			normalizeAngle(pitch * d),
+        	normalizeAngle(yaw * d),
+        	normalizeAngle(roll * d)
+		};
+	}
+
 	static Rotation fromString(const std::string& s) { // Логика не меняется, поэтому оставлю то, что предлагал чат-ассистент
 		if (!s.starts_with("r:")) return {0,0,0};
     
@@ -240,6 +248,13 @@ struct CFrame {
         m = glm::rotate(m, glm::radians(rotation.yaw),   glm::vec3(0, 1, 0)); // Y
         m = glm::rotate(m, glm::radians(rotation.pitch), glm::vec3(1, 0, 0)); // X
         return m;
+	}
+
+	CFrame operator*(float f) const {
+		return {
+			position*f,
+			rotation*f
+		};
 	}
 
 	CFrame operator*(const CFrame& anoth) const {

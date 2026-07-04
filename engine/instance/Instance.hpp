@@ -21,6 +21,7 @@
 #include <functional>
 #include <chrono>
 #include <cstdint>
+#include <memory>
 
 #include <random>
 #include <sstream>
@@ -35,32 +36,13 @@
 #include "../packets.hpp"
 #include "../binarypackets.hpp"
 
-#include "InstancePointer.hpp"
 #include "../structures/coords.hpp"
 #include "../structures/color.hpp"
 
+#include "InstancePointer.hpp"
+#include "Signal.hpp"
+
 using PropertyValue = std::variant<int, float, std::string, bool, std::nullptr_t, Vec3, Rotation, CFrame, Color4, InstancePointer>;
-
-template<typename... Args>
-class Signal {
-	using Callback = std::function<void(Args...)>;
-	protected:
-		std::vector<Callback> callbacks;
-	public:
-		Signal() {
-		}
-		
-		void connect(Callback callback) {
-			this->callbacks.push_back(callback);
-		}
-		void fire(Args... args) {
-			for (const auto& func : this->callbacks) {
-				(func)(args...);
-			}
-		}
-
-		~Signal() {};
-};
 		
 // Функция для конвертации PropertyValue в JSON
 nlohmann::json property_to_json(const PropertyValue& prop) {
