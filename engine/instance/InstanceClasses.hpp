@@ -20,6 +20,7 @@
 #include "character/Character.hpp"
 #include "character/CharacterManagerService.hpp"
 #include "light/BaseLight.hpp"
+#include "script/Script.hpp"
 
 #define REGISTER_CLASS(T) \
     InstanceFactory::getInstance().registerClass(#T, []() { return new T(); })
@@ -50,6 +51,7 @@ void loadInstanceClasses() {
 	REGISTER_CLASS(CharacterManagerService);
 	REGISTER_CLASS(PointLight);
 	REGISTER_CLASS(SpotLight);
+	REGISTER_CLASS(Script);
     // factory.registerClass("Part", []() { return new Part(); });
 
 	std::cout << "[System] MipuWorld core instances is now initiliazed OvO" << std::endl;

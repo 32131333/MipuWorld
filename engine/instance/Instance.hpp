@@ -38,11 +38,16 @@
 
 #include "../structures/coords.hpp"
 #include "../structures/color.hpp"
+#include "../structures/BinaryOrText.hpp"
 
 #include "InstancePointer.hpp"
 #include "Signal.hpp"
 
-using PropertyValue = std::variant<int, float, std::string, bool, std::nullptr_t, Vec3, Rotation, CFrame, Color4, InstancePointer>;
+using PropertyValue = std::variant<
+	int, float, std::string, bool, std::nullptr_t,
+	Vec3, Rotation, CFrame, Color4, InstancePointer,
+	BinaryOrText
+>;
 		
 // Функция для конвертации PropertyValue в JSON
 nlohmann::json property_to_json(const PropertyValue& prop) {
@@ -61,6 +66,14 @@ nlohmann::json property_to_json(const PropertyValue& prop) {
 		else if constexpr (std::is_same_v<T, float>) return arg;
 		else if constexpr (std::is_same_v<T, bool>) return arg;
 		else if constexpr (std::is_same_v<T, InstancePointer>) {
+			return arg.toString();
+		}
+		else if constexpr (std::is_same_v<T, BinaryOrText>) {
+			// Бинарные данные преобразуются в текст
+			// по похожему на base64 алгоритму 
+
+			// А если это текст...
+			// будет текст
 			return arg.toString();
 		}
 		else if constexpr (std::is_same_v<T, Color4>) {
@@ -96,7 +109,8 @@ PropertyValue string_to_property(const nlohmann::json& val) {
         if (s.starts_with("cf:")) return CFrame::fromString(s);
         if (s.starts_with("#")) return Color4::fromHEXString(s);
 		if (s.starts_with("inst:")) return InstancePointer::fromString(s); // Я не знаю, как это прочитывать
-        return s;
+        if (s.starts_with("binaryortext:")) return BinaryOrText::fromString(s);
+		return s;
     }
     if (val.is_number_integer()) return val.get<int>();
     if (val.is_number_float()) return val.get<float>();
@@ -123,23 +137,8 @@ struct SideInfo {
 
 class Instance {
 	protected:
-	    // Генератор ID (сделал статическим внутри класса)
-		static std::string generateID() {
-			static std::mt19937_64 rng(std::random_device{}());
-			static std::uniform_int_distribution<uint32_t> dist(0, 0xFFFFFFFF);
-			std::ostringstream ss;
-			ss << std::hex << std::setfill('0')
-				<< std::setw(8)  << dist(rng) << '-'
-				<< std::setw(4)  << (dist(rng) & 0xFFFF) << '-'
-				<< std::setw(4)  << ((dist(rng) & 0x0FFF) | 0x4000) << '-'
-				<< std::setw(4)  << ((dist(rng) & 0x3FFF) | 0x8000) << '-'
-				<< std::setw(12) << (((uint64_t)dist(rng) << 16) | (dist(rng) & 0xFFFF));
-			return ss.str();
-		}
-
 		std::unordered_map<PropertyID, PropertyValue> RegisteredProperties;
 
-		
 		void registerProperty(PropertyID Name, PropertyValue defaultValue, PropertyData data = PropertyData{}) {
 			this->RegisteredProperties[Name] = defaultValue;
 
@@ -152,6 +151,7 @@ class Instance {
 		    else if (std::holds_alternative<CFrame>(defaultValue)) data.type = StrictPropertyType::CFrame;
 		    else if (std::holds_alternative<Color4>(defaultValue)) data.type = StrictPropertyType::Color;
 		    else if (std::holds_alternative<InstancePointer>(defaultValue)) data.type = StrictPropertyType::InstancePointer;
+			else if (std::holds_alternative<BinaryOrText>(defaultValue)) data.type = StrictPropertyType::BinaryOrText;
 
 		    this->PropertiesData[Name] = data;
 		}
@@ -197,7 +197,6 @@ class Instance {
 		
 		
 		Instance() {
-			//InstanceID = id.value_or(generateID());
 			classNames.push_back("Instance");
 			
 			registerProperty("Name", std::string("Instance"));

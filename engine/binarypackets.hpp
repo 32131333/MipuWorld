@@ -129,6 +129,15 @@ public:
         buffer.insert(buffer.end(), ptr, ptr + sizeof(T));
     }
 
+    void writeRawBinary(const std::vector<uint8_t>& anotherBuffer) {
+        if (anotherBuffer.size() > 0xFFFF) {
+            throw std::runtime_error("BinaryPacket: Raw Binary too large for uint16_t length prefix!");
+        }
+        uint16_t len = static_cast<uint16_t>(anotherBuffer.size());
+        write(len);
+        buffer.insert(buffer.end(), anotherBuffer.begin(), anotherBuffer.end());
+    }
+
     void writeString(const std::string& str) {
         if (str.size() > 0xFFFF) {
             throw std::runtime_error("BinaryPacket: String too large for uint16_t length prefix!");
@@ -161,6 +170,20 @@ public:
         if (offset >= size) brokenOrEnded = true;
         //return value;
         return _BinaryToNetwork(value);
+    }
+
+    std::vector<uint8_t> readRawBinary() {
+        uint16_t length = read<uint16_t>();
+        if (length == 0) return std::vector<uint8_t>();
+        if (offset + length > size) {
+            brokenOrEnded = true;
+            throw std::runtime_error("BinaryReader: Out of bounds raw binary read!");
+        }
+        
+        std::vector<uint8_t> result(buffer + offset, buffer + offset + length);
+        
+        offset += length; 
+        return result;
     }
 
     std::string readString() {

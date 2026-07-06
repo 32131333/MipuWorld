@@ -38,12 +38,13 @@ enum class PropertyID : uint8_t {
     Health, MaxHealth, RegenerationSpeed, WalkSpeed, RunSpeedMultipler, JumpPower,
     HorizonColor, Camera,
     Intensity, Radius, EnableWorldLight, WorldLightColor, WorldLightHeadingDegrees,
-    AmbientOcclusion, InnerCutoff, OuterCutoff, CollisionShapeType
+    AmbientOcclusion, InnerCutoff, OuterCutoff, CollisionShapeType,
+    BinaryOrText, Enabled, Side
 };
 
 enum class StrictPropertyType : uint8_t {
     String, CFrame, Vector3, Rotation, Null, Color,
-    Float, Bool, Integer, InstancePointer
+    Float, Bool, Integer, InstancePointer, BinaryOrText
 };
 
 // Что тебе точно нужно знать?

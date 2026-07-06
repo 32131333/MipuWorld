@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <variant>
 
 #include "Instance.hpp"
 #include "InstancePointer.hpp"
@@ -29,6 +30,21 @@ PropertyValue readPropertyValue(BinaryReader& reader, StrictPropertyType type) {
         case StrictPropertyType::InstancePointer: {
             uint64_t InstanceID = reader.read<uint64_t>();
             return InstancePointer{ InstanceID };
+        }
+
+        case StrictPropertyType::BinaryOrText: {
+            uint8_t t = reader.read<uint8_t>();
+            std::variant<std::vector<uint8_t>, std::string> data;
+
+            switch (t) {
+                case 0:
+                    data = reader.readRawBinary();
+                    break;
+                case 1:
+                    data = reader.readString();
+                    break;
+            }
+            return BinaryOrText{t,data};
         }
         
         case StrictPropertyType::Vector3: {
@@ -79,6 +95,20 @@ void writePropertyValue(BinaryPacket& b, const PropertyValue& prop, StrictProper
             uint64_t id = p.InstanceID;
             b.write(id);
             break;
+        }
+        case StrictPropertyType::BinaryOrText: {
+            auto& p = std::get<BinaryOrText>(prop);
+            uint8_t t = p.type;
+            b.write(t);
+
+            switch (t) {
+                case 1:
+                    b.writeString(p.get<std::string>());
+                    break;
+                case 0:
+                    b.writeRawBinary(p.get<std::vector<uint8_t>>());
+                    break;
+            }
         }
         case StrictPropertyType::Vector3: {
             auto& v = std::get<Vec3>(prop);
