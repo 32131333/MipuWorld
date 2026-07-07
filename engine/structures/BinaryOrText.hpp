@@ -72,7 +72,7 @@ struct BinaryOrText {
     }
 
 
-    std::string toString() const {
+std::string toString() const {
         std::stringstream ss;
         ss << "binaryortext:" << std::to_string(type) << ";";
 
@@ -82,37 +82,26 @@ struct BinaryOrText {
             static const char alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
             const auto& bytes = getBinary();
         
-            size_t val = 0;
-            int valb = -6;
-            for (uint8_t b : bytes) {
-                val = (val << 8) + b;
-                valb += 8;
-                while (valb >= 0) {
-                    ss << alphabet[(val >> valb) & 0x3F];
-                    valb -= 6;
-                }
-            }
-            if (valb > -6) {
-                ss << alphabet[((val << (8 - (valb + 8))) >> 2) & 0x3F];
-            }
-            while (ss.str().size() % 4 != 0) { // выравнивание префикса не учитываем, считаем только base64 длину
-                // Но чтобы не усложнять, проще дополнить паддингом именно часть base64:
-            }
-        
             std::string b64;
-            int i = 0;
-            int size = bytes.size();
+            size_t i = 0;
+            size_t size = bytes.size();
+
             while (i < size) {
-                uint32_t octet_a = bytes[i++];
-                uint32_t octet_b = (i < size) ? bytes[i++] : 0;
-                uint32_t octet_c = (i < size) ? bytes[i++] : 0;
+                // Корректно сохраняем индексы перед инкрементом для проверки паддинга
+                size_t index_a = i++;
+                size_t index_b = i++;
+                size_t index_c = i++;
+
+                uint32_t octet_a = bytes[index_a];
+                uint32_t octet_b = (index_b < size) ? bytes[index_b] : 0;
+                uint32_t octet_c = (index_c < size) ? bytes[index_c] : 0;
 
                 uint32_t triple = (octet_a << 16) + (octet_b << 8) + octet_c;
 
                 b64 += alphabet[(triple >> 18) & 0x3F];
                 b64 += alphabet[(triple >> 12) & 0x3F];
-                b64 += (i > size + 1) ? '=' : alphabet[(triple >> 6) & 0x3F];
-                b64 += (i > size) ? '=' : alphabet[triple & 0x3F];
+                b64 += (index_b < size) ? alphabet[(triple >> 6) & 0x3F] : '=';
+                b64 += (index_c < size) ? alphabet[triple & 0x3F] : '=';
             }
             ss << b64;
             return ss.str();
