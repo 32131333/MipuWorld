@@ -5,10 +5,15 @@
 
 #include "server.hpp"
 #include "../engine/utils/get_executable_path.hpp"
+#include "../engine/utils/crash_handler.hpp"
 
 namespace fs = std::filesystem;
 
+extern Instance* CRASH_HANDLER_ROOT_POINTER;
+
 int main() {
+    std::set_terminate(crash_handler);
+
     fs::path r = get_executable_path();
     
     fs::path d_r = r / "dream.json";
@@ -26,6 +31,8 @@ int main() {
 
     GameServer server(std::nullopt,
         dream.empty() ? std::optional<std::string>{} : dream);
+
+    CRASH_HANDLER_ROOT_POINTER = server.DreamModel;
 
     server.run();
     return 0;

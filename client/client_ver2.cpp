@@ -22,8 +22,9 @@
 #include "idk/some.hpp"
 #include "idk/values.hpp"
 
+#include "../engine/utils/crash_handler.hpp"
+
 typedef std::unordered_map<std::string, std::vector<Mesh>> MeshMap;
-//typedef std::unordered_map<std::string, std::vector<Magnum::GL::Texture2D>> TextureMap;
 
 const int WIDTH = 800;
 const int HEIGHT = 450;
@@ -45,6 +46,8 @@ bgfx::ProgramHandle transparencyProgram = BGFX_INVALID_HANDLE;
 
 
 int main(int argc, char* argv[]) {
+    std::set_terminate(crash_handler);
+
     SDL_SetMainReady();
 
     if (SDL_Init(SDL_INIT_VIDEO) < 0) {
@@ -165,14 +168,18 @@ int main(int argc, char* argv[]) {
                 updateGBuffer(drawableWidth, drawableHeight);
             }
             else if (e.type == SDL_KEYDOWN && !e.key.repeat) {
+                // Тут больше для отладки
                 if (e.key.keysym.scancode == SDL_SCANCODE_TAB) {
+                    // dump.hpp
                     std::string d = makeDump(client);
                     createDumpFile(d);
                 }
             }
+            // idk/handleEvent.hpp
             handleEvent(e, &client);
         }
         client.tick(); // Время с прошлого тика dt определяется внутри класса автоматически
+        CRASH_HANDLER_ROOT_POINTER = client.Root;
 
         // Рендер
         PlayerCamera* Camera = dynamic_cast<PlayerCamera*>(client.CameraInstance); // Вообще, объявлен как Instance*. PlayerCamra от него наследован

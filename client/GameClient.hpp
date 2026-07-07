@@ -87,7 +87,7 @@ class GameClient {
             long long delta = now - i->PropertiesData[key].lastChanged;
 
 
-            if (delta < 100) { // Если долбят часто
+            if (delta < 100 && !i->PropertiesData[key].cannotBeDirty) { // Если долбят часто
                 i->PropertiesData[key].isStreaming = true;
                 i->PropertiesData[key].isStramingEarlyWent = false;
                 
@@ -246,7 +246,7 @@ class GameClient {
 
                 Instance* i = nullptr;
 
-                while (b.getOffset() < b.getSize()) {
+                while (!b.isEndedOrBroken()) {
                     try {
                         instanceID = b.read<uint64_t>();
                         i = Root->findInstanceByID(instanceID);

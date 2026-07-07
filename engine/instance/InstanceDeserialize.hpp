@@ -10,6 +10,7 @@
 
 #include "../binarypackets.hpp"
 
+#include "magic_enum.hpp"
 
 #include "Instance.hpp"
 
@@ -34,17 +35,19 @@ PropertyValue readPropertyValue(BinaryReader& reader, StrictPropertyType type) {
 
         case StrictPropertyType::BinaryOrText: {
             uint8_t t = reader.read<uint8_t>();
-            std::variant<std::vector<uint8_t>, std::string> data;
+            //std::variant<std::vector<uint8_t>, std::string> data;
 
             switch (t) {
-                case 0:
-                    data = reader.readRawBinary();
-                    break;
                 case 1:
-                    data = reader.readString();
+                    //std::string data = reader.readString();
+                    return BinaryOrText{t,reader.readString()};
+                    break;
+                case 0:
+                    //std::vector<uint8_t> data = reader.readRawBinary();
+                    return BinaryOrText{t,reader.readRawBinary()};
                     break;
             }
-            return BinaryOrText{t,data};
+            //return BinaryOrText{t,data};
         }
         
         case StrictPropertyType::Vector3: {
@@ -85,6 +88,9 @@ PropertyValue readPropertyValue(BinaryReader& reader, StrictPropertyType type) {
 }
 
 void writePropertyValue(BinaryPacket& b, const PropertyValue& prop, StrictPropertyType type) {
+    // auto st = magic_enum::enum_name(type);
+    // std::cout << "[System] Converting " << st << " to binary :D" << std::endl;
+
     switch (type) {
         case StrictPropertyType::Integer: b.write(std::get<int>(prop)); break;
         case StrictPropertyType::Float:   b.write(std::get<float>(prop)); break;
@@ -97,18 +103,36 @@ void writePropertyValue(BinaryPacket& b, const PropertyValue& prop, StrictProper
             break;
         }
         case StrictPropertyType::BinaryOrText: {
+            //std::cout << "[System] Serializing BinaryOrText... ";
             auto& p = std::get<BinaryOrText>(prop);
+
+            // Я уже полдня пытаюсь отследить ошибку std::get
+            // но самое странное, что я нигде не могу его найти
+            // она... просто меня победила
+            // Я сейчас определил, что краш происходит после вероятной сериализации BinaryOrText
+            // но погоди... всмысле
+
+            // Я попробую отчаянный метод... просто скопировать значение
+            // Потому что у меня больше не получается ничего изменить
+            //auto p = std::get<BinaryOrText>(prop);
+
+            // Это не помогло...
+
             uint8_t t = p.type;
             b.write(t);
 
             switch (t) {
                 case 1:
-                    b.writeString(p.get<std::string>());
+                    b.writeString(p.getString());
                     break;
                 case 0:
-                    b.writeRawBinary(p.get<std::vector<uint8_t>>());
+                    b.writeRawBinary(p.getBinary());
                     break;
             }
+            //std::cout << "OKAY :33" << std::endl;
+            break; // <- я дебил, я забыл добавить его. я ебанный день пытался найти баг, 
+                    // пока я не скинул код нейросети
+                    // да, такой себе из меня разработчик...
         }
         case StrictPropertyType::Vector3: {
             auto& v = std::get<Vec3>(prop);
@@ -225,7 +249,7 @@ void serializeInstanceRecursive(Instance* i, BinaryPacket& b) {
 
 
 
-// Переименовал в dInstance для соответствия вызову внутри рекурсии
+// Десериализизатор из JSON
 Instance* dInstance(const nlohmann::json& j) {
     std::string className = j["ClassName"];
     Instance* obj = InstanceFactory::getInstance().create(className, j.contains("InstanceID") == false);

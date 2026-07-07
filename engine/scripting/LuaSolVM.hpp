@@ -7,16 +7,31 @@
 
 #include <sol/sol.hpp>
 
+std::vector<uint8_t> LuaSol_ToByteCode(const std::string& data) {
+    sol::state temp_state;
+    std::vector<uint8_t> bytecode;
+
+    sol::load_result target = temp_state.load(data);
+    if (target.valid()) {
+        sol::protected_function bytecode_function = target;
+        auto bc = bytecode_function.dump();
+        
+        bytecode.assign(
+            reinterpret_cast<const uint8_t*>(bc.data()), 
+            reinterpret_cast<const uint8_t*>(bc.data()) + bc.size()
+        );
+    }
+    return bytecode;
+}
+
 class LuaSolVM {
     protected:
         sol::state lua;
-        sol::protected_function script_func = nullptr;
-
-        sol::thread threadL;
-        sol::coroutine co;
-        
+        sol::thread lua_thread;
         lua_State* threadL = nullptr;
-        int threadRef = LUA_NOREF;
+        
+        sol::reference script_func_ref;
+        sol::reference co_ref;
 
         std::chrono::steady_clock::time_point tickStartTime;
         int64_t maxTickDurationMs = 100;
@@ -24,7 +39,7 @@ class LuaSolVM {
         static void TimeoutHook(lua_State* L, lua_Debug* ar) {
             sol::state_view lua(L);
     
-            ScriptingVM* vm = lua[sol::attr::registry_index]["__vm_instance"];
+            LuaSolVM* vm = lua.registry()["__vm_instance"];
             if (!vm) return;
 
             auto now = std::chrono::steady_clock::now();
@@ -38,7 +53,7 @@ class LuaSolVM {
         static int SystemWait(sol::this_state ts, sol::optional<float> waitTime) {
             sol::state_view lua(ts);
     
-            LuaSolVM* vm = lua[sol::attr::registry_index]["__vm_instance"];
+            LuaSolVM* vm = lua.registry()["__vm_instance"];
             if (vm) {
                 vm->waiting = true;
                 vm->shouldWait = waitTime.value_or(0.0f); 
@@ -52,13 +67,18 @@ class LuaSolVM {
             if (target.valid()) {
                 sol::protected_function bytecode_function = target;
         
-                data = bytecode_function.dump();
+                auto bc = bytecode_function.dump();
+                std::vector<uint8_t> d(reinterpret_cast<const uint8_t*>(bc.data()), 
+                       reinterpret_cast<const uint8_t*>(bc.data()) + bc.size());
+
+                data.insert(data.end(), d.begin(), d.end());
             }
         }
     public:
         std::string err = "";
         
-        std::atomic<bool> initialized = false;
+        bool initialized = false;
+        bool coreInitialized = false;
 
         std::vector<uint8_t> byteCodeScriptBuffer;
         
@@ -72,13 +92,14 @@ class LuaSolVM {
 
         LuaSolVM() {
             lua.open_libraries(sol::lib::base, sol::lib::package);
-
-            lua[sol::attr::registry_index]["__vm_instance"] = this;
+            lua.registry()["__vm_instance"] = this;
 
             lua["SystemLog"] = [](const std::string& message) {
                 std::cout << "[ScriptingLog]: " << message << std::endl;
             };
             lua["SystemWait"] = &SystemWait;
+
+            coreInitialized = true;
         }
 
         void readyToRun() {
@@ -94,10 +115,13 @@ class LuaSolVM {
                 return;
             }
 
-            script_func = raw_chunk;
+            script_func_ref = sol::protected_function(raw_chunk);
 
-            threadL = sol::thread::create(lua.lua_state());
-            co = sol::coroutine(threadL.lua_state(), script_func);
+            lua_thread = sol::thread::create(lua.lua_state());
+            threadL = lua_thread.state();
+            
+            sol::coroutine temporary_co(threadL, script_func_ref);
+            co_ref = temporary_co;
         
             ready = true;
             running = true;
@@ -136,13 +160,13 @@ class LuaSolVM {
 
             tickStartTime = std::chrono::steady_clock::now();
 
-            lua_State* raw_thread_ptr = threadL.lua_state();
+            
+            lua_sethook(threadL, TimeoutHook, LUA_MASKCOUNT, 2000);
 
-            lua_sethook(raw_thread_ptr, TimeoutHook, LUA_MASKCOUNT, 2000);
-
+            sol::coroutine co(co_ref);
             sol::protected_function_result result = co(dt);
 
-            lua_sethook(raw_thread_ptr, nullptr, 0, 0);
+            lua_sethook(threadL, nullptr, 0, 0);
 
             if (result.status() == sol::call_status::yielded) {
             } 
@@ -153,6 +177,7 @@ class LuaSolVM {
             else {
                 failed = true;
                 running = false;
+                ended = true;
             
                 sol::error error_info = result;
                 err = std::string("Error during the run: ") + error_info.what();

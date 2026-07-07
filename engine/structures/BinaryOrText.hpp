@@ -6,11 +6,16 @@
 #include <variant>
 #include <sstream>
 
-struct BinaryOrText {
-    uint8_t type = 0;
-    std::variant<std::vector<uint8_t>, std::string> content;
+#include <stdexcept>
+#include <iostream>
 
-    template<typename A>
+// Возможно, я путаю байты(8 бит, или 255 чисел/uint8_t) с бинарными данными (нули и единицы)
+
+struct BinaryOrText {
+    uint8_t type = 1;
+    std::variant<std::vector<uint8_t>, std::string> content = "";
+
+    /*template<typename A>
     A& get() {
         return std::get<A>(content);
     }
@@ -18,66 +23,110 @@ struct BinaryOrText {
     template<typename A>
     const A& get() const {
         return std::get<A>(content);
+    }*/
+
+    const std::string& getString() const {
+        if (type == 1) {
+            return std::get<std::string>(content);
+        } else {
+            std::cout << "[System] BinaryOrText: I am having a uint8_t buffer, but something trying get a string from me" << std::endl;
+
+            // Я не могу вернуть пустой объект, поэтому мне придется вызвать ошибку
+            throw std::out_of_range("binaryortext error");
+        };
     }
 
-    std::string toString() const {
-        static std::string alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    const std::vector<uint8_t>& getBinary() const {
+        if (type == 0) {
+            return std::get<std::vector<uint8_t>>(content);
+        } else {
+            std::cout << "[System] BinaryOrText: I am having a string, but something trying get a raw binary from me" << std::endl;
+            
+            // Я не могу вернуть пустой объект, поэтому мне придется вызвать ошибку
+            throw std::out_of_range("binaryortext error");
+        };
+    }
 
+    // Копии функций без константности
+
+    std::string& getString() {
+        if (type == 1) {
+            return std::get<std::string>(content);
+        } else {
+            std::cout << "[System] BinaryOrText: I am having a uint8_t buffer, but something trying get a string from me" << std::endl;
+            
+            // Я не могу вернуть пустой объект, поэтому мне придется вызвать ошибку
+            throw std::out_of_range("binaryortext error");
+        };
+    }
+
+    std::vector<uint8_t>& getBinary() {
+        if (type == 0) {
+            return std::get<std::vector<uint8_t>>(content);
+        } else {
+            std::cout << "[System] BinaryOrText: I am having a string, but something trying get a raw binary from me" << std::endl;
+            
+            // Я не могу вернуть пустой объект, поэтому мне придется вызвать ошибку
+            throw std::out_of_range("binaryortext error");
+        };
+    }
+
+
+    std::string toString() const {
         std::stringstream ss;
-        ss << "binaryortext:";
-        ss << std::to_string(type) << ";";
+        ss << "binaryortext:" << std::to_string(type) << ";";
 
         if (type == 1) {
-            ss << get<std::string>();
+            ss << getString();
         } else {
-            const auto& bytes = get<std::vector<uint8_t>>();
-            size_t i = 0;
-            
-            while (i < bytes.size()) {
-                uint32_t octet_a = i < bytes.size() ? bytes[i++] : 0;
-                uint32_t octet_b = i < bytes.size() ? bytes[i++] : 0;
-                uint32_t octet_c = i < bytes.size() ? bytes[i++] : 0;
+            static const char alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+            const auto& bytes = getBinary();
+        
+            size_t val = 0;
+            int valb = -6;
+            for (uint8_t b : bytes) {
+                val = (val << 8) + b;
+                valb += 8;
+                while (valb >= 0) {
+                    ss << alphabet[(val >> valb) & 0x3F];
+                    valb -= 6;
+                }
+            }
+            if (valb > -6) {
+                ss << alphabet[((val << (8 - (valb + 8))) >> 2) & 0x3F];
+            }
+            while (ss.str().size() % 4 != 0) { // выравнивание префикса не учитываем, считаем только base64 длину
+                // Но чтобы не усложнять, проще дополнить паддингом именно часть base64:
+            }
+        
+            std::string b64;
+            int i = 0;
+            int size = bytes.size();
+            while (i < size) {
+                uint32_t octet_a = bytes[i++];
+                uint32_t octet_b = (i < size) ? bytes[i++] : 0;
+                uint32_t octet_c = (i < size) ? bytes[i++] : 0;
 
                 uint32_t triple = (octet_a << 16) + (octet_b << 8) + octet_c;
 
-                ss << alphabet[(triple >> 18) & 0x3F];
-                ss << alphabet[(triple >> 12) & 0x3F];
-                ss << alphabet[(triple >> 6) & 0x3F];
-                ss << alphabet[triple & 0x3F];
+                b64 += alphabet[(triple >> 18) & 0x3F];
+                b64 += alphabet[(triple >> 12) & 0x3F];
+                b64 += (i > size + 1) ? '=' : alphabet[(triple >> 6) & 0x3F];
+                b64 += (i > size) ? '=' : alphabet[triple & 0x3F];
             }
-
-            std::string res = ss.str();
-            size_t mod = bytes.size() % 3;
-            if (mod == 1) {
-                res[res.size() - 1] = '=';
-                res[res.size() - 2] = '=';
-            } else if (mod == 2) {
-                res[res.size() - 1] = '=';
-            }
-            return res;
+            ss << b64;
+            return ss.str();
         }
 
         return ss.str();
     }
 
-    static int getBase64CharIndex(char c) {
-        if (c >= 'A' && c <= 'Z') return c - 'A';
-        if (c >= 'a' && c <= 'z') return c - 'a' + 26;
-        if (c >= '0' && c <= '9') return c - '0' + 52;
-        if (c == '+') return 62;
-        if (c == '/') return 63;
-        if (c == '=') return -1;
-        return 0;
-    }
-
     static BinaryOrText fromString(const std::string& str) {
         const std::string prefix = "binaryortext:";
-
         size_t semiColonPos = str.find(';', prefix.size());
 
         std::string typeStr = str.substr(prefix.size(), semiColonPos - prefix.size());
         uint8_t type = static_cast<uint8_t>(std::stoi(typeStr));
-
         std::string payload = str.substr(semiColonPos + 1);
 
         BinaryOrText result;
@@ -92,22 +141,21 @@ struct BinaryOrText {
                 return result;
             }
 
-            for (size_t i = 0; i < payload.size(); i += 4) {
-                int idx0 = getBase64CharIndex(payload[i]);
-                int idx1 = getBase64CharIndex(payload[i + 1]);
-                int idx2 = getBase64CharIndex(payload[i + 2]);
-                int idx3 = getBase64CharIndex(payload[i + 3]);
+            // Декодер Base64
+            std::vector<int> T(256, -1);
+            const std::string alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+            for (int i = 0; i < 64; i++) T[alphabet[i]] = i;
 
-                uint32_t triple = (idx0 << 18) + (idx1 << 12) + 
-                                  ((idx2 == -1 ? 0 : idx2) << 6) + 
-                                  (idx3 == -1 ? 0 : idx3);
+            int val = 0, valb = -8;
+            for (char c : payload) {
+                if (c == '=') break; // Паддинг — прекращаем чтение значащих бит
+                if (T[c] == -1) continue; // Игнорируем мусорные символы, если есть
 
-                bytes.push_back((triple >> 16) & 0xFF);
-                if (payload[i + 2] != '=') {
-                    bytes.push_back((triple >> 8) & 0xFF);
-                }
-                if (payload[i + 3] != '=') {
-                    bytes.push_back(triple & 0xFF);
+                val = (val << 6) + T[c];
+                valb += 6;
+                if (valb >= 0) {
+                    bytes.push_back(static_cast<uint8_t>((val >> valb) & 0xFF));
+                    valb -= 8;
                 }
             }
             result.content = bytes;

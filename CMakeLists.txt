@@ -1,6 +1,8 @@
 cmake_minimum_required(VERSION 3.10)
 project(MipuWorld)
 
+set(CMAKE_BUILD_TYPE Debug)
+
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -msse4.2")
 set(CMAKE_CXX_STANDARD 23)
 
@@ -14,6 +16,10 @@ set(CMAKE_C_COMPILER "C:/msys64/ucrt64/bin/cc.exe")
 # add_subdirectory(bgfx.cmake)
 # include("${CMAKE_CURRENT_SOURCE_DIR}/bgfx.cmake/cmake/bgfx-macros.cmake")
 
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(LUAJIT REQUIRED IMPORTED_TARGET luajit)
+
+find_package(sol2 REQUIRED)
 
 add_library(bgfx STATIC IMPORTED)
 set_target_properties(bgfx PROPERTIES IMPORTED_LOCATION "C:/dev/test/bgfx.cmake/cmake/bgfx/libbgfx.a")
@@ -141,6 +147,9 @@ target_link_libraries(mainclient PRIVATE
     Jolt::Jolt
     tinygltf
     magic_enum
+    sol2::sol2
+    PkgConfig::LUAJIT
+    stdc++exp
 )
 
 #add_custom_command(TARGET mainclient POST_BUILD
@@ -158,5 +167,8 @@ target_link_libraries(mainserver PRIVATE
     tinygltf
     magic_enum
     Jolt::Jolt
+    sol2::sol2
+    PkgConfig::LUAJIT
+    stdc++exp
 )
 target_compile_definitions(mainserver PRIVATE SERVER)

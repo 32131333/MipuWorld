@@ -122,6 +122,8 @@ PropertyValue string_to_property(const nlohmann::json& val) {
 struct PropertyData {
 	bool canLerp = false;
 	bool ownableByPlayer = false;
+	bool cannotBeDirty = false;
+	//bool isReplicateable = true;
 	StrictPropertyType type = StrictPropertyType::Null;
 	long long lastChanged = 0;
 	bool isStreaming = false;
@@ -142,25 +144,27 @@ class Instance {
 		void registerProperty(PropertyID Name, PropertyValue defaultValue, PropertyData data = PropertyData{}) {
 			this->RegisteredProperties[Name] = defaultValue;
 
-		    if (std::holds_alternative<std::string>(defaultValue)) data.type = StrictPropertyType::String;
-		    else if (std::holds_alternative<float>(defaultValue)) data.type = StrictPropertyType::Float;
-		    else if (std::holds_alternative<int>(defaultValue)) data.type = StrictPropertyType::Integer;
-		    else if (std::holds_alternative<bool>(defaultValue)) data.type = StrictPropertyType::Bool;
-		    else if (std::holds_alternative<Vec3>(defaultValue)) data.type = StrictPropertyType::Vector3;
-		    else if (std::holds_alternative<Rotation>(defaultValue)) data.type = StrictPropertyType::Rotation;
-		    else if (std::holds_alternative<CFrame>(defaultValue)) data.type = StrictPropertyType::CFrame;
-		    else if (std::holds_alternative<Color4>(defaultValue)) data.type = StrictPropertyType::Color;
-		    else if (std::holds_alternative<InstancePointer>(defaultValue)) data.type = StrictPropertyType::InstancePointer;
-			else if (std::holds_alternative<BinaryOrText>(defaultValue)) data.type = StrictPropertyType::BinaryOrText;
+    		StrictPropertyType determinedType = StrictPropertyType::Null;
+    		if (std::holds_alternative<std::string>(defaultValue)) determinedType = StrictPropertyType::String;
+    		else if (std::holds_alternative<float>(defaultValue)) determinedType = StrictPropertyType::Float;
+    		else if (std::holds_alternative<int>(defaultValue)) determinedType = StrictPropertyType::Integer;
+		    else if (std::holds_alternative<bool>(defaultValue)) determinedType = StrictPropertyType::Bool;
+		    else if (std::holds_alternative<Vec3>(defaultValue)) determinedType = StrictPropertyType::Vector3;
+		    else if (std::holds_alternative<Rotation>(defaultValue)) determinedType = StrictPropertyType::Rotation;
+		    else if (std::holds_alternative<CFrame>(defaultValue)) determinedType = StrictPropertyType::CFrame;
+		    else if (std::holds_alternative<Color4>(defaultValue)) determinedType = StrictPropertyType::Color;
+		    else if (std::holds_alternative<InstancePointer>(defaultValue)) determinedType = StrictPropertyType::InstancePointer;
+		    else if (std::holds_alternative<BinaryOrText>(defaultValue)) determinedType = StrictPropertyType::BinaryOrText;
 
-		    this->PropertiesData[Name] = data;
+		    this->PropertiesData[Name] = std::move(data);
+			this->PropertiesData[Name].type = determinedType;
 		}
 
 		// фаллбэк
 		void registerProperty(const std::string& Name, PropertyValue defaultValue, PropertyData data = PropertyData{}) {
 			auto result = magic_enum::enum_cast<PropertyID>(Name);
 			if (result.has_value()) {
-				return registerProperty(result.value(), defaultValue, data);
+				return registerProperty(result.value(), std::move(defaultValue), std::move(data));
 			} else {
 				throw std::out_of_range("Property ID doesnt exists");
 			}
@@ -282,7 +286,7 @@ class Instance {
 
 		Instance* findFisrtChild(std::string Name) {
 			for (Instance* a : children) {
-				if (std::get<std::string>(a->getCorrectlyProperty("Name")) == Name) return a;
+				if (std::get<std::string>(a->getCorrectlyProperty(PropertyID::Name)) == Name) return a;
 			}
 			return nullptr;
 		}
@@ -473,6 +477,30 @@ class Instance {
 			} else {
 				throw std::out_of_range("Property ID doesnt exists");
 			}
+		}
+
+		// Другая версия получения метода
+		template<typename A>
+		const A& getProperty(PropertyID key, bool getIfLerping = true) {
+			if (!propertyExists(key)) throw std::out_of_range("Propetry not found :<");
+
+			PropertyValue* v;
+			if (getIfLerping && PropertiesData[key].lerping) {
+				v = &PropertiesData[key].lerpEnd;
+			}
+			if (!v) {
+				v = &this->RegisteredProperties[key];
+			}
+
+			if (auto* val = std::get_if<A>(*v)) {
+        		//std::cout << *name_ptr << " (" << inst1->InstanceID << ") is the child instance..." << std::endl;
+				return *val;
+    		} else {
+        		// Если там не строка или пустота — программа не упадет
+				std::string_view a = magic_enum::enum_name(key);
+				std::cerr << "[System] Wait... The " << a << " property of " << classNames.back() << " isn't a correct type..." << std::endl;
+				throw std::runtime_error("Incorrect type");
+    		}
 		}
 
 

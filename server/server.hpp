@@ -39,10 +39,6 @@ class GameServer {
     private:
         ENetAddress address;
         ENetHost* server;
-        Instance* DreamModel;
-        Instance* Players;
-
-        Instance* asstsMngr = nullptr;
 
         std::unordered_map<Instance*, mpJtWorld*> Worlds;
 
@@ -386,7 +382,7 @@ class GameServer {
                 peerOwn = connectedPlayersByInstance[i->Owner];
             }
 
-            if (delta < 100) { // Если долбят часто
+            if (delta < 100 && !i->PropertiesData[key].cannotBeDirty) { // Если долбят часто
                 i->PropertiesData[key].isStreaming = true;
                 i->PropertiesData[key].isStramingEarlyWent = false;
                 //broadcastPacket(ServerPacketType::INSTANCE_MUTATION, j.dump(), false, peerOwn); // Unreliable
@@ -399,64 +395,10 @@ class GameServer {
                 reliableProperties.insert({i, key});
             }
         }
-        /*void handleOnPlayerInstanceMutationReplicate(ENetPeer *p, std::string InstanceID, PropertyID key, std::string newValue) {
-            try {
-                Instance& i = this->DreamModel->getInstanceByID(InstanceID);
-                if (connectedPlayers.count(p)) {
-                    Instance* Player = connectedPlayers[p];
-                    if (i.Owner == Player && i.PropertiesData[key].ownableByPlayer) {
-                        PropertyValue value = string_to_property(newValue);
-                        i.setProperty(key, value, true, false, "sync"); // Интерполяция не так сильно нужна серверу
-                    }
-                }
-            } catch(...) {};
-        }*/
-
-        /*void sendProperties(bool clearly = true) {
-            BinaryPacket b;
-            auto& targetCollection = clearly ? reliableProperties : dirtyProperties;
-            auto it = targetCollection.begin();
-
-            int writes = 0;
-            const int maxWrites = 100;
-            //b.write(ServerPacketType::INSTANCE_MUTATION); отведу отдельно
-            while (it != targetCollection.end()) {
-                Instance* i = it->first;
-                PropertyID key = it->second;
-
-                if (!clearly) {
-                    if ((!i->PropertiesData[key].isStramingEarlyWent) && i->PropertiesData[key].isStreaming) {
-                        it++;
-                        continue;
-                    }
-                    i->PropertiesData[key].isStramingEarlyWent = true;
-                }
-
-                b.writeString(i->InstanceID);
-                b.write((uint8_t)key);
-
-
-                writePropertyValue(b, i->getCorrectlyProperty(key), i->PropertiesData[key].type);
-                
-                if (clearly) {
-                    it = targetCollection.erase(it);
-                } else {
-                    it++;
-                };
-                writes++;
-                if (writes > maxWrites) {
-                    broadcastPacket(INSTANCE_MUTATION, b.buffer, clearly);
-                    writes = 0;
-                    b.buffer.clear();
-                }
-            }
-            if (!b.buffer.empty()) {
-                broadcastPacket(INSTANCE_MUTATION, b.buffer, clearly);
-            }
-        }*/
-
-        // Gemini предложила мне свое исправление. Однако после шизы я ему не доверяю, пожтому на всякий закомментирую прошлый код
+        
         void sendProperties(bool clearly = true) {
+            //std::cout << "[Server] Ready to send properties..." << std::endl;
+
             auto& targetCollection = clearly ? reliableProperties : dirtyProperties;
             if (targetCollection.empty()) return;
 
@@ -506,37 +448,9 @@ class GameServer {
                     targetCollection.erase(pair);
                 }
             }
+            
+            //std::cout << "[Server] Successfull!!!" << std::endl;
         }
-
-        /*void sendDirtyProperties() {
-            nlohmann::json result = nlohmann::json::array();
-            auto it = dirtyProperties.begin();
-
-            while (it != dirtyProperties.end()) {
-                Instance* i = it->first;
-                PropertyID key = it->second;
-
-                if ((!i->PropertiesData[key].isStramingEarlyWent) && i->PropertiesData[key].isStreaming) {
-                    nlohmann::json j;
-                    j["InstanceID"] = i->InstanceID;
-                    j["Key"] = key;
-                    j["NewValue"] = property_to_json((*i)[key]);
-                    result.push_back(j);
-                    i->PropertiesData[key].isStramingEarlyWent = true;
-                }
-
-                ++it;
-
-                if (result.size() > 50) {
-                    // Слишком большой пакет
-                    broadcastPacket(BULK_INSTANCE_MUTATION, result.dump(), false);
-                    result.clear();
-                }
-            }
-            if (!result.empty()) {
-                broadcastPacket(BULK_INSTANCE_MUTATION, result.dump(), false);
-            }
-        }*/
 
         void processCooldowns() {
             long long now = std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -637,6 +551,10 @@ class GameServer {
         bool running = false;
         int ms = 0;
     public:
+        Instance* DreamModel;
+        Instance* Players;
+
+        Instance* asstsMngr = nullptr;
 
         GameServer(std::optional<int> port = std::nullopt, std::optional<std::string> Dream = std::nullopt) {
             std::cout << "[Server] Hewwooooo!! OwO" << std::endl;
