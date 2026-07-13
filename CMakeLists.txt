@@ -1,7 +1,9 @@
 cmake_minimum_required(VERSION 3.10)
 project(MipuWorld)
 
-set(CMAKE_BUILD_TYPE Debug)
+# Используйте дебаг-билд в самый критический уж момент, когда ничего уже не спасает
+# код огромный, а баг один
+# set(CMAKE_BUILD_TYPE Debug)
 
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -msse4.2")
 set(CMAKE_CXX_STANDARD 23)
@@ -21,14 +23,15 @@ pkg_check_modules(LUAJIT REQUIRED IMPORTED_TARGET luajit)
 
 find_package(sol2 REQUIRED)
 
+# Напоминание на будущее мне: надо позаботиться о кроссплатформенности
 add_library(bgfx STATIC IMPORTED)
-set_target_properties(bgfx PROPERTIES IMPORTED_LOCATION "C:/dev/test/bgfx.cmake/cmake/bgfx/libbgfx.a")
+set_target_properties(bgfx PROPERTIES IMPORTED_LOCATION "${CMAKE_CURRENT_SOURCE_DIR}/bgfx.cmake/cmake/bgfx/libbgfx.a")
 
 add_library(bx STATIC IMPORTED)
-set_target_properties(bx PROPERTIES IMPORTED_LOCATION "C:/dev/test/bgfx.cmake/cmake/bx/libbx.a")
+set_target_properties(bx PROPERTIES IMPORTED_LOCATION "${CMAKE_CURRENT_SOURCE_DIR}/bgfx.cmake/cmake/bx/libbx.a")
 
 add_library(bimg STATIC IMPORTED)
-set_target_properties(bimg PROPERTIES IMPORTED_LOCATION "C:/dev/test/bgfx.cmake/cmake/bimg/libbimg.a")
+set_target_properties(bimg PROPERTIES IMPORTED_LOCATION "${CMAKE_CURRENT_SOURCE_DIR}/bgfx.cmake/cmake/bimg/libbimg.a")
 
 set(SHADER_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/client/shaders")
 set(SHADER_BIN_DIR "${CMAKE_CURRENT_BINARY_DIR}/shaders")
@@ -58,11 +61,11 @@ add_library(magic_enum INTERFACE)
 
 # Указываем, где лежат заголовочные файлы
 target_include_directories(tinygltf INTERFACE 
-    "C:/dev/test/tinygltf"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tinygltf"
 )
 
 target_include_directories(magic_enum INTERFACE 
-    "C:/dev/test/magic_enum"
+    "${CMAKE_CURRENT_SOURCE_DIR}/magic_enum"
 )
 
 add_compile_definitions(
@@ -83,19 +86,6 @@ find_package(glm REQUIRED)
 target_link_libraries(tinygltf INTERFACE nlohmann_json::nlohmann_json)
 
 
-#bgfx_add_shader(v_simple
-#    TYPE VERTEX 
-#    SOURCE "${SHADER_SRC_DIR}/vs_simple.sc" 
-#    OUTPUT "${SHADER_BIN_DIR}/vs_simple.bin"
-#    VARIABLE COMPILED_VS
-#)
-
-#bgfx_add_shader(f_simple
-#    TYPE FRAGMENT
-#    SOURCE "${SHADER_SRC_DIR}/fs_simple.sc" 
-#    OUTPUT "${SHADER_BIN_DIR}/fs_simple.bin"
-#    VARIABLE COMPILED_FS
-#)
 compile_shader(vs_simple vertex)
 compile_shader(vs_2d_simple vertex)
 compile_shader(vs_3d_simple vertex)
@@ -113,7 +103,7 @@ set_source_files_properties("${SHADER_BIN_DIR}/fs_3d_light.bin" PROPERTIES GENER
 set_source_files_properties("${SHADER_BIN_DIR}/fs_post.bin" PROPERTIES GENERATED TRUE)
 set_source_files_properties("${SHADER_BIN_DIR}/fs_transparency.bin" PROPERTIES GENERATED TRUE)
 
-link_directories("C:/dev/test/bgfx.cmake/cmake")
+link_directories("${CMAKE_CURRENT_SOURCE_DIR}/bgfx.cmake/cmake")
 
 add_executable(mainclient 
     client/client_ver2.cpp
@@ -133,11 +123,12 @@ target_compile_definitions(mainclient PRIVATE
 )
 
 target_include_directories(mainclient PRIVATE client engine
-    "C:/dev/test/bgfx.cmake/bgfx/include"
-    "C:/dev/test/bgfx.cmake/bx/include"
-    "C:/dev/test/bgfx.cmake/bimg/include"
+    "${CMAKE_CURRENT_SOURCE_DIR}/bgfx.cmake/bgfx/include"
+    "${CMAKE_CURRENT_SOURCE_DIR}/bgfx.cmake/bx/include"
+    "${CMAKE_CURRENT_SOURCE_DIR}/bgfx.cmake/bimg/include"
 )
 target_link_libraries(mainclient PRIVATE
+    stdc++exp
     glm::glm
     SDL2main
     SDL2
@@ -149,19 +140,12 @@ target_link_libraries(mainclient PRIVATE
     magic_enum
     sol2::sol2
     PkgConfig::LUAJIT
-    stdc++exp
 )
-
-#add_custom_command(TARGET mainclient POST_BUILD
-#    COMMAND ${CMAKE_COMMAND} -E copy_directory
-#        "${CMAKE_BINARY_DIR}/client/shaders"
-#        "$<TARGET_FILE_DIR:mainclient>/shaders"
-#    COMMENT "Copying compiled shaders to executable directory..."
-#)
 
 add_executable(mainserver server/main.cpp)
 target_include_directories(mainserver PRIVATE)
 target_link_libraries(mainserver PRIVATE
+    stdc++exp
     enet ws2_32 winmm
     glm::glm
     tinygltf
@@ -169,6 +153,5 @@ target_link_libraries(mainserver PRIVATE
     Jolt::Jolt
     sol2::sol2
     PkgConfig::LUAJIT
-    stdc++exp
 )
 target_compile_definitions(mainserver PRIVATE SERVER)

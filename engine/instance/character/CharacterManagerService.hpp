@@ -2,7 +2,7 @@
 
 #include "../Instance.hpp"
 #include "../InstanceFactory.hpp"
-#include "Character.hpp"
+//#include "Character.hpp"
 
 #include "../../structures/coords.hpp"
 #include "../../structures/color.hpp"
@@ -24,7 +24,7 @@ class CharacterManagerService : public Instance {
             Instance* b = InstanceFactory::getInstance().create("Model");
             b->setProperty("Name", "MipuWorldRawCharacter");
 
-            Character* c = new Character();
+            Instance* c = InstanceFactory::getInstance().create("Character");
             b->appendChild(*c);
 
             Instance* p = InstanceFactory::getInstance().create("Part");

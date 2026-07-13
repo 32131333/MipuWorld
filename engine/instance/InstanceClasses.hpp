@@ -1,6 +1,7 @@
 #pragma once
 
 #include <iostream>
+#include <cstdint>
 
 #include "Instance.hpp"
 #include "InstanceFactory.hpp"
@@ -22,37 +23,69 @@
 #include "light/BaseLight.hpp"
 #include "script/Script.hpp"
 
+// Создаем используемые в системе список через X-макросы
+#define INSTANCE_LEGAL_CLASS_LIST \
+	X(Instance) \
+	X(Model) \
+	X(World) \
+	X(Part) \
+	X(MeshPart) \
+	X(Weld) \
+	X(Game) \
+	X(UserInputService) \
+	X(Player) \
+	X(Players) \
+	X(PlayerCamera) \
+	X(Lighting) \
+	X(AssetManager) \
+	X(Character) \
+	X(CharacterManagerService) \
+	X(PointLight) \
+	X(SpotLight) \
+	X(Script)
+
+
 #define REGISTER_CLASS(T) \
-    InstanceFactory::getInstance().registerClass(#T, []() { return new T(); })
+    InstanceFactory::getInstance().registerClass(InstanceClassID::T, []() { return new T(); })
 
 
-bool loaded = false;
-void loadInstanceClasses() {
+// Перечисление будет автоматически заполняться
+enum class InstanceClassID : uint16_t {
+#define X(name) name,
+    INSTANCE_LEGAL_CLASS_LIST
+#undef X
+};
+
+inline bool loaded = false;
+inline void loadInstanceClasses() {
 	if (loaded) return;
-	loaded = true; // В целом даже если ничо и не выйдет, в любом случае ничо не поменяю через repl
+	loaded = true;
 
-	REGISTER_CLASS(Instance);
-	// REGISTER_CLASS(BasePart);
-	REGISTER_CLASS(Model);
-	REGISTER_CLASS(World);
-	REGISTER_CLASS(Part);
-	REGISTER_CLASS(MeshPart);
-	REGISTER_CLASS(Constraint);
-	REGISTER_CLASS(Weld);
-	REGISTER_CLASS(Game);
-	REGISTER_CLASS(UserInputService);
-	REGISTER_CLASS(Player);
-	REGISTER_CLASS(Players);
-	REGISTER_CLASS(PlayerCamera);
-	REGISTER_CLASS(Lighting);
-	REGISTER_CLASS(TheAnotherInstance);
-	REGISTER_CLASS(AssetManager);
-	REGISTER_CLASS(Character);
-	REGISTER_CLASS(CharacterManagerService);
-	REGISTER_CLASS(PointLight);
-	REGISTER_CLASS(SpotLight);
-	REGISTER_CLASS(Script);
+	// Регистрация происходит автоматически при помощи магии макрософ
+#define X(name) REGISTER_CLASS(name);
+    INSTANCE_LEGAL_CLASS_LIST
+#undef X
+
     // factory.registerClass("Part", []() { return new Part(); });
 
 	std::cout << "[System] MipuWorld core instances is now initiliazed OvO" << std::endl;
+}
+
+
+
+
+
+
+
+// Реализация фолбэка
+#include "magic_enum.hpp"
+
+inline Instance* InstanceFactory::create(const std::string& className, bool generateId) {
+    auto cls = magic_enum::enum_cast<InstanceClassID>(className);
+    if (cls.has_value()) {
+        return create(cls.value(), generateId);
+    } else {
+        std::cout << "[System] There no Instance named as " << className << "! :<" << std::endl;
+        return nullptr;
+    }
 }

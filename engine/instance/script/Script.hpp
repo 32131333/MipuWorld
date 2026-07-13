@@ -47,6 +47,9 @@ class Script : public Instance {
                 BinaryOrText::zero(),
                 std::move(d)
             );
+            // Я такое узнал. В отличии от ванильного Lua, 
+            // LuaJIT сделал байт-код кроссплатформенным
+            // Единственное различие это только в режиме (GC64 или 32-битный)
 
             registerProperty(PropertyID::Enabled, true);
             registerProperty(PropertyID::Side, 0);
@@ -61,19 +64,17 @@ class Script : public Instance {
         }
 
         void scriptTick(float dt) {
-            //std::cout << "[System] Script 2 state tick: 1";
+            if (!VM.ready) return;
+
             bool enabled = std::get<bool>(getCorrectlyProperty(PropertyID::Enabled));
             if (!enabled || VM.ended) {
-                std::cout << std::endl;
                 return;
             }
 
-            //std::cout << "2";
             VM.tick(dt);
             if (VM.ended && VM.failed) {
                 std::cerr << "[System] An error happened during execution:\n" << VM.err << std::endl;
             }
-            //std::cout << "3" << std::endl;
         }
 
         void update(float dt) override {
@@ -103,7 +104,7 @@ class Script : public Instance {
                 if (si->Side == side) scriptTick(dt);
                 return;
             }
-            if (state == 1) {
+            /*if (state == 1) {
                 // std::cout << "[System] Script 1 state tick: 1";
                 // Происходит преобразование, или, возможно, задача готова
                 auto futureStatus = asyncData.wait_for(std::chrono::milliseconds(0));
@@ -115,37 +116,16 @@ class Script : public Instance {
                     //std::cout << "2";
                     BinaryOrText result{0, data};
                     
-                    //auto& content = result.getBinary();
-                    //std::cout << "3";
-
-                    /*content.insert(
-                        content.end(),
-                        VM.byteCodeScriptBuffer.begin(),
-                        VM.byteCodeScriptBuffer.end()
-                    );*/
-
-                    
-                    //std::cout << "4";
-
-                    if (si->Side != side) {
-                        setProperty(
-                            PropertyID::Content,
-                            std::move(result),
-                            true, false,
-                            "event"
-                        );
-                    }
                     VM.loadCode(data, true);
 
                     // Код готов
-                    // Сервер должен реплицировать
                     state = 2;
                     
                     //std::cout << "5";
                 }
                 //std::cout << std::endl;
                 return;
-            }
+            }*/
 
             //std::cout << "[System] BinaryOrText + Script test: 1";
             BinaryOrText& data = std::get<BinaryOrText>(getCorrectlyProperty(PropertyID::Content));
@@ -184,23 +164,27 @@ class Script : public Instance {
 
                 // Опустошаем свойство
                 // Но для начала скопируем код, чтобы после очищения не было так тихо
+                if (si->Side != side) return;
+
                 std::string copied = *RawTextCode;
 
                 //setProperty(PropertyID::Enabled, false);
+#if defined(SERVER)
+                // Некая защита от полного копирования сцены
                 setProperty(PropertyID::Content, BinaryOrText::zero(), true, false, "event");
+#endif
 
-                state = 1;
+                /*state = 1;
 
                 asyncData = std::async(std::launch::async, [copied]() -> std::vector<uint8_t> {
-                    /*std::cout << "[System] Rephrasing your text code to Byte Code with magik...";
-                    auto r = loadCode(VM, copied);
-                    std::cout << " OKAY!!!!" << std::endl;
-                    return r;*/
                     return LuaSol_ToByteCode(copied);
-                });
+                });*/
+                VM.readyFromString(copied);
+                state = 2;
             } else {
                 // Уже готов к использованию
-                VM.loadCode(*ByteCodeBuffer, true);
+                // VM.loadCode(*ByteCodeBuffer, true);
+                std::cerr << "[System] !! Cannot load script from byte-code for security !!" << std::endl;
                 state = 2;
             }
         }

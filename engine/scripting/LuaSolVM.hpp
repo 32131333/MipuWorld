@@ -1,3 +1,5 @@
+#pragma once
+
 #include <iostream>
 #include <vector>
 #include <string>
@@ -5,41 +7,22 @@
 #include <cstdint>
 #include <chrono>
 
-#include <sol/sol.hpp>
+#include "LuaSol.hpp"
 
-std::vector<uint8_t> LuaSol_ToByteCode(const std::string& data) {
-    sol::state temp_state;
-    std::vector<uint8_t> bytecode;
-
-    sol::load_result target = temp_state.load(data);
-    if (target.valid()) {
-        sol::protected_function bytecode_function = target;
-        auto bc = bytecode_function.dump();
-        
-        bytecode.assign(
-            reinterpret_cast<const uint8_t*>(bc.data()), 
-            reinterpret_cast<const uint8_t*>(bc.data()) + bc.size()
-        );
-    }
-    return bytecode;
-}
-
-class LuaSolVM {
+class LuaSolVM : public RawLuaSolVM {
     protected:
-        sol::state lua;
-        sol::thread lua_thread;
-        lua_State* threadL = nullptr;
-        
-        sol::reference script_func_ref;
-        sol::reference co_ref;
-
         std::chrono::steady_clock::time_point tickStartTime;
         int64_t maxTickDurationMs = 100;
 
+
         static void TimeoutHook(lua_State* L, lua_Debug* ar) {
             sol::state_view lua(L);
-    
-            LuaSolVM* vm = lua.registry()["__vm_instance"];
+
+            sol::object env_obj = lua["_ENV"];
+            if (!env_obj.is<sol::table>()) return;
+
+            sol::table current_env = env_obj.as<sol::table>();
+            LuaSolVM* vm = current_env["__this_vm"].get<LuaSolVM*>();
             if (!vm) return;
 
             auto now = std::chrono::steady_clock::now();
@@ -52,18 +35,22 @@ class LuaSolVM {
 
         static int SystemWait(sol::this_state ts, sol::optional<float> waitTime) {
             sol::state_view lua(ts);
-    
-            LuaSolVM* vm = lua.registry()["__vm_instance"];
-            if (vm) {
-                vm->waiting = true;
-                vm->shouldWait = waitTime.value_or(0.0f); 
+
+            sol::object env_obj = lua["_ENV"];
+            if (env_obj.is<sol::table>()) {
+                sol::table current_env = env_obj.as<sol::table>();
+                LuaSolVM* vm = current_env["__this_vm"].get<LuaSolVM*>();
+                if (vm) {
+                    vm->waiting = true;
+                    vm->shouldWait = waitTime.value_or(0.0f); 
+                }
             }
 
             return lua_yield(ts, 0); 
         }
 
         void encodeLuaToByteCode(std::string val, std::vector<uint8_t>& data) {
-            sol::load_result target = lua.load(val);
+            sol::load_result target = RawLuaSolVM::get_shared_lua().load(val);
             if (target.valid()) {
                 sol::protected_function bytecode_function = target;
         
@@ -75,6 +62,15 @@ class LuaSolVM {
             }
         }
     public:
+        //sol::state lua;
+        sol::environment env;
+        
+        sol::thread lua_thread;
+        lua_State* threadL = nullptr;
+        
+        sol::protected_function script_func;
+
+
         std::string err = "";
         
         bool initialized = false;
@@ -90,42 +86,81 @@ class LuaSolVM {
         bool waiting = false;
         float shouldWait = 0.0f;
 
-        LuaSolVM() {
-            lua.open_libraries(sol::lib::base, sol::lib::package);
+        LuaSolVM() : RawLuaSolVM(), env(RawLuaSolVM::get_shared_lua(), sol::create, RawLuaSolVM::get_shared_lua().globals()) {
+            /*lua.open_libraries(
+                sol::lib::base, sol::lib::package,
+                sol::lib::table, sol::lib::math
+            );
             lua.registry()["__vm_instance"] = this;
 
             lua["SystemLog"] = [](const std::string& message) {
                 std::cout << "[ScriptingLog]: " << message << std::endl;
             };
-            lua["SystemWait"] = &SystemWait;
+            lua["SystemWait"] = &SystemWait;*/
+
+            env["SystemWait"] = &SystemWait;
+            env["__this_vm"] = this;
 
             coreInitialized = true;
         }
 
         void readyToRun() {
-            sol::load_result raw_chunk = lua.load_buffer(
+            sol::load_result raw_chunk = RawLuaSolVM::get_shared_lua().load_buffer(
                 reinterpret_cast<const char*>(byteCodeScriptBuffer.data()), 
                 byteCodeScriptBuffer.size(), 
                 "@compiled_script"
             );
 
             if (!raw_chunk.valid()) {
-                sol::error err = raw_chunk;
-                err = std::string("Cannot run this: ") + err.what();
+                sol::error err_obj = raw_chunk;
+                err = std::string("Cannot run this: ") + err_obj.what();
+                failed = true;
                 return;
             }
 
-            script_func_ref = sol::protected_function(raw_chunk);
+            sol::protected_function target_func = raw_chunk;
+            sol::set_environment(env, target_func);
+            script_func = target_func;
 
-            lua_thread = sol::thread::create(lua.lua_state());
+            // Создаем поток Lua
+            lua_thread = sol::thread::create(RawLuaSolVM::get_shared_lua().lua_state());
             threadL = lua_thread.state();
-            
-            sol::coroutine temporary_co(threadL, script_func_ref);
-            co_ref = temporary_co;
-        
+
+            script_func.push(threadL);
+    
             ready = true;
             running = true;
         }
+
+        void readyFromString(const std::string& str) {
+            sol::load_result raw_chunk = RawLuaSolVM::get_shared_lua().load(
+                str, 
+                "@virtual_file", 
+                sol::load_mode::text
+            );
+
+            if (!raw_chunk.valid()) {
+                sol::error error_obj = raw_chunk;
+                err = std::string("Cannot run this: ") + error_obj.what();
+                failed = true;
+                return;
+            }
+
+            sol::protected_function target_func = raw_chunk;
+            sol::set_environment(env, target_func);
+            script_func = target_func;
+
+            // Создаем поток Lua
+            lua_thread = sol::thread::create(RawLuaSolVM::get_shared_lua().lua_state());
+            threadL = lua_thread.state();
+
+            // Точно так же пушим функцию в стек нового потока
+            script_func.push(threadL);
+    
+            ready = true;
+            running = true;
+        }
+
 
         // Загружаем код
         void loadCode(const std::string& data, bool r) {
@@ -159,18 +194,21 @@ class LuaSolVM {
             }
 
             tickStartTime = std::chrono::steady_clock::now();
-
-            
+    
             lua_sethook(threadL, TimeoutHook, LUA_MASKCOUNT, 2000);
 
-            sol::coroutine co(co_ref);
-            sol::protected_function_result result = co(dt);
+            lua_pushnumber(threadL, dt);
+
+            int status = lua_resume(threadL, nullptr, 1);
 
             lua_sethook(threadL, nullptr, 0, 0);
 
-            if (result.status() == sol::call_status::yielded) {
+
+            if (status == LUA_YIELD) {
+                // Скрипт успешно приостановился (через coroutine.yield или SystemWait)
             } 
-            else if (result.status() == sol::call_status::ok) {
+            else if (status == 0) {
+                // Скрипт полностью и успешно завершил выполнение
                 running = false;
                 ended = true;
             } 
@@ -178,12 +216,18 @@ class LuaSolVM {
                 failed = true;
                 running = false;
                 ended = true;
-            
-                sol::error error_info = result;
-                err = std::string("Error during the run: ") + error_info.what();
+        
+                if (lua_isstring(threadL, -1)) {
+                    err = std::string("Error during the run: ") + lua_tostring(threadL, -1);
+                    lua_pop(threadL, 1);
+                } else {
+                    err = "Error during the run: Unknown Lua error";
+                }
             }
         }
 
+
         ~LuaSolVM() {
+            script_func = sol::lua_nil;
         }
 };

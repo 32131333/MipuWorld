@@ -189,6 +189,8 @@ class Instance {
 		uint64_t ParentID;
 		uint64_t OwnerID;
 
+		uint16_t InstanceClassID = 0;
+
 		Instance* Owner = nullptr; // Тот, кто может реплицировать свойства
 		
 		//std::string className = "Instance";

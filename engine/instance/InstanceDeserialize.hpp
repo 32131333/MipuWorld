@@ -162,14 +162,14 @@ void writePropertyValue(BinaryPacket& b, const PropertyValue& prop, StrictProper
 
 Instance* deserializeInstanceRecursive(BinaryReader& reader) {
     // 1. Читаем заголовок объекта
-    std::string className = reader.readString();
+    InstanceClassID classId = (InstanceClassID)reader.read<uint16_t>();
     uint64_t instanceID = reader.read<uint64_t>();
     uint64_t ownerID = reader.read<uint64_t>();
 
     // 2. Создаем пустой объект нужного класса через фабрику
-    Instance* obj = InstanceFactory::getInstance().create(className, false);
+    Instance* obj = InstanceFactory::getInstance().create(classId, false);
     if (!obj) {
-        std::cout << "[Deserializer] ERROR: Failed to create instance of class: " << className << std::endl;
+        std::cout << "[Deserializer] ERROR: Unknown instance id" << std::to_string((uint64_t)classId) << std::endl;
         return nullptr;
     }
 
@@ -204,9 +204,8 @@ Instance* deserializeInstanceRecursive(BinaryReader& reader) {
 void serializeInstanceRecursive(Instance* i, BinaryPacket& b) {
     if (!i || i->local) return;
 
-    // 1. Имя класса
-    // Используем back(), так как это самый актуальный класс в иерархии
-    b.writeString(i->classNames.back()); 
+    // 1. Айди класса, записанная фабрикой
+    b.write((uint16_t)i->InstanceClassID); 
     
     // 2. Идентификаторы
     b.write(i->InstanceID);
