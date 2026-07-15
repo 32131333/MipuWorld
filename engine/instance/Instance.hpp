@@ -219,6 +219,11 @@ class Instance {
 		Signal<> onDestroy;
 		Signal<Instance*, std::string> _onAny;
 		
+		const std::vector<Instance*>& getChildren() {
+			// Блокирует любую мутацию, короче
+			return children;
+		}
+
 		void setNewOwner(std::optional<Instance*> i = std::nullopt, bool e = false) {
 			this->Owner = i.value_or(nullptr);
 
@@ -481,10 +486,14 @@ class Instance {
 			}
 		}
 
-		// Другая версия получения метода
-		template<typename A>
-		const A& getProperty(PropertyID key, bool getIfLerping = true) {
-			if (!propertyExists(key)) throw std::out_of_range("Propetry not found :<");
+
+		// Другая версия получения свойства
+		PropertyValue* getVariantProperty(PropertyID key, bool getIfLerping = true, bool failIfNotExists = true) {
+			if (!propertyExists(key)) {
+				if (failIfNotExists) {
+					throw std::out_of_range("Propetry not found :<");
+				}
+			}
 
 			PropertyValue* v;
 			if (getIfLerping && PropertiesData[key].lerping) {
@@ -494,16 +503,28 @@ class Instance {
 				v = &this->RegisteredProperties[key];
 			}
 
+			return v;
+		}
+
+		template<typename A>
+		// C++ онли апи
+		const A* getProperty(PropertyID key, bool getIfLerping = true, bool failIfNotExists = true) {
+			auto* v = getVariantProperty(key, getIfLerping, failIfNotExists);
+
 			if (auto* val = std::get_if<A>(*v)) {
-        		//std::cout << *name_ptr << " (" << inst1->InstanceID << ") is the child instance..." << std::endl;
-				return *val;
+				return val;
     		} else {
         		// Если там не строка или пустота — программа не упадет
-				std::string_view a = magic_enum::enum_name(key);
-				std::cerr << "[System] Wait... The " << a << " property of " << classNames.back() << " isn't a correct type..." << std::endl;
-				throw std::runtime_error("Incorrect type");
+				if (failIfNotExists) {
+					std::string_view a = magic_enum::enum_name(key);
+					std::cerr << "[System] Wait... The " << a << " property of " << classNames.back() << " isn't a correct type..." << std::endl;
+					throw std::runtime_error("Incorrect type");
+				} else {
+					return nullptr;
+				}
     		}
 		}
+
 
 
 		void destroy(bool d = false) {

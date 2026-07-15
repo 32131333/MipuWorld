@@ -65,6 +65,16 @@ struct Rotation {
 		};
 	}
 
+	bool operator==(const Rotation& o ) const {
+		return (
+			pitch == o.pitch
+			&&
+			yaw == o.yaw
+			&&
+			roll == o.roll
+		);
+	}
+
 	static Rotation fromString(const std::string& s) { // Логика не меняется, поэтому оставлю то, что предлагал чат-ассистент
 		if (!s.starts_with("r:")) return {0,0,0};
     
@@ -111,6 +121,16 @@ struct Vec3 {
     	y *= s;
     	z *= s;
     	return *this;
+	}
+
+	bool operator==(const Vec3& o) const {
+		return (
+			x == o.x
+			&&
+			y == o.y
+			&&
+			z == o.z
+		);
 	}
 	
 	Vec3 lerp(const Vec3& o, const float& k) const {
@@ -190,6 +210,16 @@ struct CFrame {
     Vec3     position;
     Rotation rotation;
 
+	CFrame() = default; 
+
+	CFrame(float x, float y, float z) : position(x, y, z) {}
+	CFrame(float x, float y, float z, float rx, float ry, float rz) : position(x, y, z), rotation(rx, ry, rz)  {}
+
+	CFrame(float x, float y, float z, const Rotation& rot) : position(x, y, z), rotation(rot) {}
+
+	CFrame(const Vec3& v) : position(v), rotation(0, 0, 0) {}
+	CFrame(const Vec3& pos, const Rotation& rot) : position(pos), rotation(rot) {}
+
 	std::string toString() const {
 		return "cf:"+
 			std::to_string(position.x)+","+std::to_string(position.y)+","+std::to_string(position.z)
@@ -217,6 +247,14 @@ struct CFrame {
 			position+o.position,
 			rotation+o.rotation
 		};
+	}
+
+	bool operator==(const CFrame& o) const {
+		return (
+			position == o.position
+			&&
+			rotation == o.rotation
+		);
 	}
 
 	static CFrame fromString(const std::string& s) {

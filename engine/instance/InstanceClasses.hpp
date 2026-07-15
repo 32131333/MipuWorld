@@ -48,13 +48,20 @@
 #define REGISTER_CLASS(T) \
     InstanceFactory::getInstance().registerClass(InstanceClassID::T, []() { return new T(); })
 
-
 // Перечисление будет автоматически заполняться
 enum class InstanceClassID : uint16_t {
 #define X(name) name,
     INSTANCE_LEGAL_CLASS_LIST
 #undef X
 };
+
+
+
+// Различные другие подклассы MipuWorld
+// После всего можно попробовать включить вот так
+#include "../scripting/LuaSol_finalize.hpp"
+
+
 
 inline bool loaded = false;
 inline void loadInstanceClasses() {
@@ -68,7 +75,10 @@ inline void loadInstanceClasses() {
 
     // factory.registerClass("Part", []() { return new Part(); });
 
-	std::cout << "[System] MipuWorld core instances is now initiliazed OvO" << std::endl;
+
+	LuaSol_finalize();
+
+	std::cout << "[System] MipuWorld core is now initiliazed OvO" << std::endl;
 }
 
 

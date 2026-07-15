@@ -127,6 +127,10 @@ target_include_directories(mainclient PRIVATE client engine
     "${CMAKE_CURRENT_SOURCE_DIR}/bgfx.cmake/bx/include"
     "${CMAKE_CURRENT_SOURCE_DIR}/bgfx.cmake/bimg/include"
 )
+
+# Эта инструкция полностью снимает все ограничения компилятора, что очень важно для sol2
+target_compile_options(mainclient PRIVATE -Wa,-mbig-obj)
+
 target_link_libraries(mainclient PRIVATE
     stdc++exp
     glm::glm
@@ -144,6 +148,7 @@ target_link_libraries(mainclient PRIVATE
 
 add_executable(mainserver server/main.cpp)
 target_include_directories(mainserver PRIVATE)
+target_compile_options(mainserver PRIVATE -Wa,-mbig-obj)
 target_link_libraries(mainserver PRIVATE
     stdc++exp
     enet ws2_32 winmm
