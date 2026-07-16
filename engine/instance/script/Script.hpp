@@ -77,6 +77,10 @@ class Script : public Instance {
             }
         }
 
+        void onReady() {
+            VM.env["script"] = this;
+        }
+
         void update(float dt) override {
             // Предупреждение:
             // - Здесь двуликая логика для сервера и клиента
@@ -104,28 +108,6 @@ class Script : public Instance {
                 if (si->Side == side) scriptTick(dt);
                 return;
             }
-            /*if (state == 1) {
-                // std::cout << "[System] Script 1 state tick: 1";
-                // Происходит преобразование, или, возможно, задача готова
-                auto futureStatus = asyncData.wait_for(std::chrono::milliseconds(0));
-
-                if (futureStatus == std::future_status::ready) {
-                    
-                    auto data = asyncData.get();
-
-                    //std::cout << "2";
-                    BinaryOrText result{0, data};
-                    
-                    VM.loadCode(data, true);
-
-                    // Код готов
-                    state = 2;
-                    
-                    //std::cout << "5";
-                }
-                //std::cout << std::endl;
-                return;
-            }*/
 
             //std::cout << "[System] BinaryOrText + Script test: 1";
             BinaryOrText& data = std::get<BinaryOrText>(getCorrectlyProperty(PropertyID::Content));
@@ -147,7 +129,6 @@ class Script : public Instance {
                 isEmpty = RawTextCode->empty();
             }
             
-            // std::cout << "4. Data: " << std::to_string(ContentType) << "," << (isEmpty ? "true" : "false") << std::endl;
             // Должен быть активен как раз для меня
             // Ну или если контент пустой, нету смысла проверять его
             bool isShouldActiveForMe = 
@@ -168,18 +149,13 @@ class Script : public Instance {
 
                 std::string copied = *RawTextCode;
 
-                //setProperty(PropertyID::Enabled, false);
 #if defined(SERVER)
                 // Некая защита от полного копирования сцены
                 setProperty(PropertyID::Content, BinaryOrText::zero(), true, false, "event");
 #endif
 
-                /*state = 1;
-
-                asyncData = std::async(std::launch::async, [copied]() -> std::vector<uint8_t> {
-                    return LuaSol_ToByteCode(copied);
-                });*/
                 VM.readyFromString(copied);
+                onReady();
                 state = 2;
             } else {
                 // Уже готов к использованию

@@ -314,6 +314,7 @@ class Instance {
 			}
 			return nullptr;
 		}
+
 		Instance* getRoot() {
 			Instance* current = this;
 			while (current->Parent != nullptr) {
@@ -328,50 +329,58 @@ class Instance {
 			return all;
 		}
 
-		void appendChild(Instance& i, bool e = true) {
-			if (i.isAncestorOf(this)) { return; }
+		void appendChild(Instance* i, bool e = true) {
+			if (i->isAncestorOf(this)) { return; }
 			
 			bool hadChildEarly = false;
 
-			i.ParentID = this->InstanceID;
-			if (i.Parent != nullptr) {
-				Instance* p = i.Parent;
+			i->ParentID = this->InstanceID;
+			if (i->Parent != nullptr) {
+				Instance* p = i->Parent;
 
 				p->removeChild(i, false);
 				if (e) {
-					p->_onChildMoved.fire(&i, "moved");
+					p->_onChildMoved.fire(i, "moved");
 				}
 
 				hadChildEarly = true;
 			};
-			i.Parent = this;
-			children.push_back(&i);
+			i->Parent = this;
+			children.push_back(i);
 
 			if (e) {
-				i.onMoved.fire(this);
+				i->onMoved.fire(this);
 				Instance* current = this;
 				while (current != nullptr) {
-					current->_onChildMoved.fire(&i, hadChildEarly ? "moved" : "created");
+					current->_onChildMoved.fire(i, hadChildEarly ? "moved" : "created");
 					current = current->Parent;
 				}
 			}
 		}
+		void appendChild(Instance& i, bool e = true) {
+			// Фолбэк
+			return appendChild(&i, e);
+		}
 		
-		void removeChild(Instance& i, bool e = true) {
-			if (i.ParentID == this->InstanceID) {
-				i.ParentID = 0;
-				i.Parent = nullptr;
-				children.erase(std::remove(children.begin(), children.end(), &i), children.end());
+		void removeChild(Instance* i, bool e = true) {
+			if (i->ParentID == this->InstanceID) {
+				i->ParentID = 0;
+				i->Parent = nullptr;
+				children.erase(std::remove(children.begin(), children.end(), i), children.end());
 
 				if (e) {
-					i.onMoved.fire(nullptr);
+					i->onMoved.fire(nullptr);
 					Instance* current = this;
 					while (current != nullptr) {
-						current->_onChildMoved.fire(&i, "deleted");
+						current->_onChildMoved.fire(i, "deleted");
 						current = current->Parent;
 					}
 				}
 			}
+		}
+		void removeChild(Instance& i, bool e = true) {
+			// Фолбэк
+			return removeChild(&i, e);
 		}
 
 		void fireOnAny(std::string data) {
@@ -493,14 +502,17 @@ class Instance {
 				if (failIfNotExists) {
 					throw std::out_of_range("Propetry not found :<");
 				}
+				return nullptr;
 			}
 
-			PropertyValue* v;
+			PropertyValue* v = &this->RegisteredProperties[key];
+			// Крч, если значения нету или отсутствует, лучше заранее объявлять, как nullptr
+			// иначе тут может быть ваще случайный мусор, приводящий к Segmentation Fault
+
+			// Хотя тут лучше сократить и заранее написать адрес
+
 			if (getIfLerping && PropertiesData[key].lerping) {
 				v = &PropertiesData[key].lerpEnd;
-			}
-			if (!v) {
-				v = &this->RegisteredProperties[key];
 			}
 
 			return v;

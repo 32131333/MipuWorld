@@ -35,6 +35,15 @@ class LuaSolVM : public RawLuaSolVM {
 
         static int SystemWait(sol::this_state ts, sol::optional<float> waitTime) {
             sol::state_view lua(ts);
+            lua_State* L = ts;
+    
+            // Проверяем, является ли текущее состояние главным потоком.
+            // Из главного потока делать yield нельзя вообще!
+            if (lua_pushthread(L) == 1) {
+                lua_pop(L, 1);
+                return 0; 
+            }
+            lua_pop(L, 1);
 
             sol::object env_obj = lua["_ENV"];
             if (env_obj.is<sol::table>()) {
@@ -46,7 +55,7 @@ class LuaSolVM : public RawLuaSolVM {
                 }
             }
 
-            return lua_yield(ts, 0); 
+            return lua_yield(L, 0); 
         }
 
         void encodeLuaToByteCode(std::string val, std::vector<uint8_t>& data) {
@@ -87,19 +96,10 @@ class LuaSolVM : public RawLuaSolVM {
         float shouldWait = 0.0f;
 
         LuaSolVM() : RawLuaSolVM(), env(RawLuaSolVM::get_shared_lua(), sol::create, RawLuaSolVM::get_shared_lua().globals()) {
-            /*lua.open_libraries(
-                sol::lib::base, sol::lib::package,
-                sol::lib::table, sol::lib::math
-            );
-            lua.registry()["__vm_instance"] = this;
-
-            lua["SystemLog"] = [](const std::string& message) {
-                std::cout << "[ScriptingLog]: " << message << std::endl;
-            };
-            lua["SystemWait"] = &SystemWait;*/
-
-            env["SystemWait"] = &SystemWait;
-            env["__this_vm"] = this;
+            env["wait"] = sol::yielding([this](std::optional<float> seconds) {
+                this->waiting = true;
+                this->shouldWait = seconds.value_or(0.0f);
+            });
 
             coreInitialized = true;
         }

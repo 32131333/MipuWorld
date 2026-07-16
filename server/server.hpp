@@ -515,6 +515,9 @@ class GameServer {
             std::cout << "[Server] Finalizing Dream OvO" << std::endl;
             DreamModel->si = &inf;
 
+            // Надо напомнить себе отключить, если она нерабочае
+            LuaSol_setInstanceRoot(DreamModel);
+
             DreamModel->appendChild(*InstanceFactory::getInstance().create("CharacterManagerService"));
 
             // Изменение чего-то там и все-такое ляляля
@@ -544,7 +547,7 @@ class GameServer {
                     InitialiseWorld(i);
                 }
             }
-            
+
             std::cout << "[Server] Your Dream is ready :>" << std::endl;
         }
 

@@ -206,7 +206,7 @@ class mpJtWorld {
                 ));
             }
 
-            bool isNotOwned = part->getOwner() != this->whoami;
+            bool isNotOwned = !part->local && part->getOwner() != this->whoami;
             bool isStaticOrKinematic = anchored || isNotOwned;
 
             JPH::EMotionType motion_type = JPH::EMotionType::Dynamic;
@@ -256,7 +256,7 @@ class mpJtWorld {
             JPH::BodyInterface& body_interface = PhysicsSystem.GetBodyInterface();
 
             bool isAnchored = std::get<bool>(i->getCorrectlyProperty("Anchored"));
-            bool isExternalOwner = (i->getOwner() != this->whoami);
+            bool isExternalOwner = !i->local && (i->getOwner() != this->whoami);
             bool shouldBeStaticOrKinematic = isAnchored || isExternalOwner;
 
             JPH::EMotionType current_motion_type = body_interface.GetMotionType(bodyID);

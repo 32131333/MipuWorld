@@ -340,6 +340,10 @@ class GameClient {
             Root->_onPropertyChanged.connect([this](Instance* i, PropertyID key, std::string whoami) {
                 handleMyOwnInstanceServerMutation(i, key);
             });
+
+
+            // Надо напомнить себе отключить, если она нерабочае
+            LuaSol_setInstanceRoot(Root);
         }
         void finalise_initialization_chase_two() {
             std::cout << "[Client] Initializing World >w<" << std::endl;
