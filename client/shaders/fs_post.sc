@@ -139,7 +139,7 @@ vec3 getSunLight(
     vec3 cameraPos,
     vec3 normal,
     vec2 uv,
-    float roughness, float specularStrength
+    float roughness, float specularStrength, float Metalness
 ) {
     // Достаём различные переменные
     vec3 lightPosition = u_lightPos.xyz;
@@ -203,7 +203,7 @@ vec3 getSunLight(
         specularComponent = lightColor * specFactor * attenuation * ao;
     }
 
-    return diffuseComponent + specularComponent; 
+    return diffuseComponent + specularComponent;//lerp(0.4, specularComponent, Metalness); 
 }
 
 
@@ -233,6 +233,7 @@ void main() {
     float Emissive = material.x;
     float Roughness = material.y;
     float Specular = material.z;
+    float Metalness = 0.0;//material.w;
     
     vec4 finalColor = vec4(0.0, 0.0, 0.0, 1.0);
 
@@ -247,9 +248,10 @@ void main() {
     } else {
         vec3 worldPos = getPositionFromDepth(v_texcoord0, depth);
         vec3 normal = normalize(texture2D(s_gBufferNormal, v_texcoord0).xyz * 2.0 - 1.0);
+
         vec3 sunlight = getSunLight(
             worldPos, cameraPos, normal, v_texcoord0,
-            Roughness, Specular
+            Roughness, Specular, Metalness
         );
         
 

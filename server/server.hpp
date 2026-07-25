@@ -195,7 +195,8 @@ class GameServer {
                 while (!b.isEndedOrBroken()) {
                     try {
                         instanceID = b.read<uint64_t>();
-                        i = DreamModel->findInstanceByID(instanceID);
+                        i = Instance::findInstanceByID(instanceID);
+                        if (!i) return;
 
                         property = (PropertyID)b.read<uint8_t>();
                                 
@@ -322,30 +323,16 @@ class GameServer {
 
             if (state != "removed") b.write(i->ParentID);
 
-            /*nlohmann::json j;
-            j["InstanceID"] = i->InstanceID;
-            j["NewParentID"] = state!="removed" ? i->ParentID : "";
-            j["State"] = state;*/
-
             if (state == "removed") {
-                /*for (auto const& [key, p] : i->getPropertiesName()) {
-                    dirtyProperties.erase({i, key}); // С заявления документации, вроде ничем не скажется удаление несуществующего
-                    // Но является ли {i, key} и {i, key} разными?
-                }*/
-                 // Вот тут магия: чистим объект и всех его потомков
                 clearDirtyRecursive(i);
-                i->destroy(true);
             }
 
-            //broadcastPacket(ServerPacketType::INSTANCE_CHILD_MOVE, j.dump());
             broadcastPacket(ServerPacketType::INSTANCE_CHILD_MOVE, b.buffer);
         }
 
         void handleInstanceCreated(Instance* i) {
             if (i->local) return;
 
-            /*std::string d = i->toJSON().dump();
-            broadcastPacket(ServerPacketType::INSTANCE_CREATE, d);*/
             BinaryPacket b;
             b.write(i->ParentID);
 
@@ -365,12 +352,6 @@ class GameServer {
 
         void handleOnInstanceMutation(Instance* i, PropertyID key, std::string whoami = "idk") {
             if (i->local) return;
-
-            /*nlohmann::json j;
-            j["InstanceID"] = i->InstanceID;
-            j["Key"] = key;
-            j["NewValue"] = property_to_json((*i)[key]);
-            j["whoami"] = whoami;*/
 
             long long now = std::chrono::duration_cast<std::chrono::milliseconds>(
 				std::chrono::system_clock::now().time_since_epoch()
@@ -406,6 +387,7 @@ class GameServer {
             int writes = 0;
             const int maxWrites = 100;
 
+            
             // Временный вектор для элементов, которые мы успешно обработали и хотим удалить/пропустить
             std::vector<std::pair<Instance*, PropertyID>> processed;
 
@@ -413,18 +395,35 @@ class GameServer {
                 Instance* i = pair.first;
                 PropertyID key = pair.second;  // uint8_t
 
+
+                // Потенциальная проблема:
+                // Во время удаления инстанса происходит Segmentation Fault. Только
+                // если какие-нибудь свойства постоянно обновлялись(например, позиия CFrame)
+                // Однако, я наконец-то нашёл софт для отслеживания SegFault
+                // им стал... оператор индекса (operator[]) у хэш-мапа
+                auto it = i->PropertiesData.find(key);
+                if (it == i->PropertiesData.end()) {
+                    // Аномальный случай
+                    continue;
+                } 
+
+                PropertyData& propdata = it->second;
                 if (!clearly) {
                     // Если свойство не транслируется или уже улетело ненадежным пакетом
-                    if (!((!i->PropertiesData[key].isStramingEarlyWent) && i->PropertiesData[key].isStreaming)) {
+
+                    if (!((!propdata.isStramingEarlyWent) && propdata.isStreaming)) {
                         continue;
                     }
-                    i->PropertiesData[key].isStramingEarlyWent = true;
+                    propdata.isStramingEarlyWent = true;
                 }
+
+                auto& prop = i->getCorrectlyProperty(key);
+                if (prop.valueless_by_exception()) continue; // Аномалия: variant оказался valueless
 
                 // Записываем данные в буфер пакета
                 b.write(i->InstanceID);
                 b.write((uint8_t)key);
-                writePropertyValue(b, i->getCorrectlyProperty(key), i->PropertiesData[key].type);
+                writePropertyValue(b, prop, propdata.type);
 
                 processed.push_back(pair);
                 writes++;
@@ -644,6 +643,10 @@ class GameServer {
                 for (auto const& [instance, world] : Worlds) {
                     world->mpSimulationAndUpdate(clampedDt);
                 }
+
+                /*if (t % 7200 == 0) {
+                    Instance::ClearGarbage();
+                }*/
 
                 if (ms % 60 == 0) {
                     this->processCooldowns();

@@ -26,7 +26,7 @@ class Model : public Instance {
 			if (PrimaryPart) return PrimaryPart;
 
 			InstancePointer pointer = std::get<InstancePointer>(this->getCorrectlyProperty(PropertyID::PrimaryPart));
-			BasePart* result = dynamic_cast<BasePart*>(pointer.resolve<Instance>(this));
+			BasePart* result = dynamic_cast<BasePart*>(pointer.resolve());
 
 			PrimaryPart = result;
 			return result;

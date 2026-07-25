@@ -167,13 +167,13 @@ Instance* deserializeInstanceRecursive(BinaryReader& reader) {
     uint64_t ownerID = reader.read<uint64_t>();
 
     // 2. Создаем пустой объект нужного класса через фабрику
-    Instance* obj = InstanceFactory::getInstance().create(classId, false);
+    Instance* obj = InstanceFactory::getInstance().create(classId, instanceID);
     if (!obj) {
         std::cout << "[Deserializer] ERROR: Unknown instance id" << std::to_string((uint64_t)classId) << std::endl;
         return nullptr;
     }
 
-    obj->InstanceID = instanceID;
+    //obj->InstanceID = instanceID;
     obj->OwnerID = ownerID;
 
     // 3. Считываем и применяем свойства
@@ -251,11 +251,11 @@ void serializeInstanceRecursive(Instance* i, BinaryPacket& b) {
 // Десериализизатор из JSON
 Instance* dInstance(const nlohmann::json& j) {
     std::string className = j["ClassName"];
-    Instance* obj = InstanceFactory::getInstance().create(className, j.contains("InstanceID") == false);
+    Instance* obj = InstanceFactory::getInstance().create(className, j.value("InstanceID", 0ULL) );
     
     if (!obj) return nullptr;
 
-    if (j.contains("InstanceID")) j.at("InstanceID").get_to(obj->InstanceID);
+    //if (j.contains("InstanceID")) j.at("InstanceID").get_to(obj->InstanceID);
     if (j.contains("ParentID")) j.at("ParentID").get_to(obj->ParentID); // Это поле обновится при appendChild, но для верности оставляем
     if (j.contains("OwnerID")) j.at("OwnerID").get_to(obj->OwnerID); // В случае присутствия этого поля, Owner лениво прогрузится
 

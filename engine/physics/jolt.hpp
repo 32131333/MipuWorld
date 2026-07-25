@@ -206,7 +206,7 @@ class mpJtWorld {
                 ));
             }
 
-            bool isNotOwned = !part->local && part->getOwner() != this->whoami;
+            bool isNotOwned = !part->local && (part->getOwner() != this->whoami);
             bool isStaticOrKinematic = anchored || isNotOwned;
 
             JPH::EMotionType motion_type = JPH::EMotionType::Dynamic;

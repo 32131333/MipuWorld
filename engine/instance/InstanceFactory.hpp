@@ -40,30 +40,28 @@ public:
     }
 
     // Создание объекта по имени
-    Instance* create(InstanceClassID classId, bool generateId = true) {
+    // Хотя InstanceClassID всё еще не готов, ему достаточно знать, что объект ваще существует
+    Instance* create(InstanceClassID classId, uint64_t newId = 0) {
         if (creators.find(classId) != creators.end()) {
             Instance* r = creators[classId]();
-            if (generateId) {
+            
+            if (newId == 0) {
                 r->InstanceID = idgen.generate_id();
+            } else {
+                r->InstanceID = newId;
             }
 
             // Из-за обратной зависимости я не могу пронести InstanceClassID в самый низ 
             r->InstanceClassID = (uint16_t)classId;
+            r->born();
             return r;
         }
         return nullptr;
     }
 
-    // Фолбэк. А также поддержка для сериализации в формате JSON
-    /*Instance* create(const std::string& className, bool generateId = true) {
-        auto cls = magic_enum::enum_cast<InstanceClassID>(className);
-        if (cls.has_value()) {
-            return create(cls.value(), generateId);
-        } else {
-            std::cout << "[System] There no Instance named as " << className << "! :<" << std::endl;
-        }
-    }*/
-    Instance* create(const std::string& className, bool generateId = true);
+    // Фолбэк + поддержка для сериализации в формате JSON
+    // Реализовано в InstanceClasses.hpp, где уже заполнен перечисление айди инстансов
+    Instance* create(const std::string& className, uint64_t newId = 0);
 private:
     std::unordered_map<InstanceClassID, CreatorFunc> creators;
 };

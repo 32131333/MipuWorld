@@ -30,7 +30,7 @@ class Player : public Instance {
             auto& lastCharacter = std::get<InstancePointer>(getCorrectlyProperty(PropertyID::Character));
             if (lastCharacter.InstanceID > 0) {
                 try {
-                    Instance* i = lastCharacter.resolve<Instance>(this);
+                    Instance* i = lastCharacter.resolve();
                     if (i) i->destroy(true);
                 } catch (...) {}
             }

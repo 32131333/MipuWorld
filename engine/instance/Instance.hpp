@@ -176,9 +176,28 @@ class Instance {
 				fillDescendants(child, result); // Идем глубже к его детям
 			}
 		}
+
+		static inline std::unordered_map<uint64_t, Instance*> InstancesByID;
 	public:
+		// Отложенное удаление
+		/*static std::queue<Instance*>& getGarbage() {
+			static std::queue<Instance*> Garbage;
+			return Garbage;
+		}
+		static void ClearGarbage() {
+			auto& Garbage = getGarbage();
+			while (!Garbage.empty()) {
+				auto* addr = Garbage.front();
+				Garbage.pop();
+				delete addr; // Освобождаем память
+
+			} 
+		};*/
+
+
+
+
 		std::unordered_map<PropertyID, PropertyData> PropertiesData;
-        std::unordered_map<uint64_t, Instance*> InstancesByID;
 		std::vector<Instance*> children;
 		std::vector<std::string> classNames;
 
@@ -193,11 +212,12 @@ class Instance {
 
 		Instance* Owner = nullptr; // Тот, кто может реплицировать свойства
 		
-		//std::string className = "Instance";
-		bool destroyable = false;
-		bool saveable = true;
-		bool destroying = false;
-		bool local = false;
+		bool destroyable = true; // Объект может уничтожить кто-нибдуь извне(например, скрипт)
+		bool saveable = true; // Я незн
+		bool destroying = false; // Уничтожен/уничтожается
+		bool local = false; // Объект локальный и не реплицируется
+		//bool trashed = false; // Готовится к удалению
+		bool core = false; // Элемент является корневым и он не может быть удалён при каких-нибудь обстоятельствах
 		
 		Instance* Parent = nullptr;
 		
@@ -206,6 +226,12 @@ class Instance {
 			classNames.push_back("Instance");
 			
 			registerProperty("Name", std::string("Instance"));
+		}
+		void born() {
+			// Регистрирует самого себя
+			// Функция вызывается в фабрике InstanceFactory.hpp
+			// Это сделано т.к. класс ещё не успевает приобретать своё айди
+			Instance::InstancesByID[this->InstanceID] = this;
 		}
 		
 		Signal<PropertyID, std::string> onBeforePropertyChanged;
@@ -218,7 +244,16 @@ class Instance {
 		Signal<std::optional<Instance*>> onOwnerChanged;
 		Signal<> onDestroy;
 		Signal<Instance*, std::string> _onAny;
-		
+
+		/*
+		public std::enable_shared_from_this<Instance>
+
+		std::shared_ptr<Instance> getSharedPtr() {
+        	// Возвращает shared_ptr, разделяющий владение с уже существующими
+	        return shared_from_this(); 
+	    }
+		*/
+
 		const std::vector<Instance*>& getChildren() {
 			// Блокирует любую мутацию, короче
 			return children;
@@ -372,7 +407,7 @@ class Instance {
 					i->onMoved.fire(nullptr);
 					Instance* current = this;
 					while (current != nullptr) {
-						current->_onChildMoved.fire(i, "deleted");
+						current->_onChildMoved.fire(i, "removed");
 						current = current->Parent;
 					}
 				}
@@ -391,9 +426,9 @@ class Instance {
 			}
 		}
 
-        Instance* findInstanceByID(uint64_t id) {
-            if (InstancesByID.count(id)) {
-                return InstancesByID[id];
+        static Instance* findInstanceByID(uint64_t id) {
+            if (Instance::InstancesByID.count(id)) {
+                return Instance::InstancesByID[id];
             }
 			return nullptr;
         }
@@ -419,7 +454,7 @@ class Instance {
 			}
 		}
 
-		std::unordered_map<PropertyID, PropertyValue>& getPropertiesName() { return this->RegisteredProperties; };
+		const std::unordered_map<PropertyID, PropertyValue>& getPropertiesName() { return this->RegisteredProperties; };
 		bool setProperty(PropertyID key, PropertyValue value, bool f = true, bool l = false, const std::string& whoami = "idk") {
 			if (!propertyExists(key)) return false;
 
@@ -536,22 +571,6 @@ class Instance {
 				}
     		}
 		}
-
-
-
-		void destroy(bool d = false) {
-			destroying = true;
-			this->onDestroy.fire();
-			for (Instance* child : children) {
-				child->Parent = nullptr;
-				child->ParentID = 0;
-				child->destroy(d);
-			}
-			if (Parent) {
-				Parent->removeChild(*this);
-			}
-			if (d) delete this;
-		}
 		
 		// Сериализация(JSON)
 		nlohmann::json toJSON() {
@@ -585,6 +604,39 @@ class Instance {
 			}
 			
 			return j;
+		}
+
+
+
+
+
+		/*void _trash() {
+			if (trashed) return;
+			trashed = true;
+			getGarbage().push(this);
+		}*/
+
+		void destroy(bool d = false) {
+			if (destroying) return;
+			
+			destroying = true;
+ 
+			this->onDestroy.fire();
+
+			if (Parent) {
+				Parent->removeChild(this);
+			}
+
+			for (Instance* child : children) {
+				/*if (!d) {
+					// Объект не полностью удален
+					child->Parent = nullptr;
+					child->ParentID = 0;
+				}*/
+				child->destroy(d);
+			}
+			if (d) delete this;
+			//if (d) _trash();
 		}
 
 		virtual void update(float dt) {
@@ -631,10 +683,31 @@ class Instance {
 		}
 
 		virtual ~Instance() {
-			if (destroying) return;
-			for (Instance* child : children) {
+			// Окончательное удаление
+			InstancesByID.erase(this->InstanceID);
+			//destroy(false); // Повторное удаление не нужно
+			/*for (Instance* child : children) {
 				delete child;
-			}
+			}*/
 		};
 };
 
+
+
+
+
+
+// InstancePointer.hpp
+inline Instance* InstancePointer::resolve() const {
+    return Instance::findInstanceByID(InstanceID);
+}
+/*inline void InstancePointer::whenNoOnePointAnymore(uint64_t InstanceID) {
+	Instance* i = Instance::findInstanceByID(InstanceID);
+	if (!i) return; // Объект был удалён или больше не существует
+
+	// Проверяем на сироту
+	if (i->Parent == nullptr && i->core == false) {
+		// Сирота. Не являтеся корневым элементом
+		i->destroy(true); // Окончательное удаление
+	}
+}*/

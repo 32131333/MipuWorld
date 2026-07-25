@@ -56,7 +56,7 @@ class UserInputService : public Instance {
 
             if (isMouseButtonPressed((uint8_t)3)) {
                 InstancePointer& CameraID = std::get<InstancePointer>((*this)[PropertyID::Camera]);
-                Instance* Camera = CameraID.resolve<Instance>(this);
+                Instance* Camera = CameraID.resolve();
 
                 //std::cout << "[System] " << std::to_string(CameraID.InstanceID) << " " << Camera << std::endl;
 

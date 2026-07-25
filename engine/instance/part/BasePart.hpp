@@ -30,10 +30,11 @@ class BasePart : public Instance {
 			registerProperty(PropertyID::Mass, 1.0f);
 			registerProperty(PropertyID::Shape, 0);
 
-			// Материал
-			registerProperty(PropertyID::Emissive, 0.0f);
-			registerProperty(PropertyID::Roughness, 0.0f);
-			registerProperty(PropertyID::Specular, 0.0f);
+			// Материал / Визуальные свойства материала
+			registerProperty(PropertyID::Emissive,  0.0f); // R, X
+			registerProperty(PropertyID::Roughness, 0.0f); // G, Y
+			registerProperty(PropertyID::Specular,  0.0f); // B, Z
+			registerProperty(PropertyID::Metalness, 0.0f); // A, W
 
 			// Физические свойсва материала
 			registerProperty(PropertyID::Friction, 0.2f);

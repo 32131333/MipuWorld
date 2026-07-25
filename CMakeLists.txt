@@ -1,12 +1,22 @@
 cmake_minimum_required(VERSION 3.10)
 project(MipuWorld)
 
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -msse4.2")
+set(CMAKE_CXX_STANDARD 23)
+
 # Используйте дебаг-билд в самый критический уж момент, когда ничего уже не спасает
 # код огромный, а баг один
 # set(CMAKE_BUILD_TYPE Debug)
 
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -msse4.2")
-set(CMAKE_CXX_STANDARD 23)
+# Задаём тип сборки по умолчанию в Debug, если он не был передан извне
+if(NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE Debug CACHE STRING "Choose the type of build." FORCE)
+endif()
+
+# Флаги только для Debug-сборки
+if (CMAKE_CXX_COMPILER_ID MATCHES "GNU")
+    set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -g -O0")
+endif()
 
 
 set(CMAKE_PREFIX_PATH "C:/msys64/ucrt64")

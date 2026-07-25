@@ -9,7 +9,7 @@
 class Game : public Instance {
     protected:
         void handleChildAdd(Instance* child) {
-            this->InstancesByID[child->InstanceID] = child;
+            //this->InstancesByID[child->InstanceID] = child;
             for (Instance* const ch : child->children) {
                 handleChildAdd(ch);
             }
@@ -18,7 +18,7 @@ class Game : public Instance {
             for (Instance* ch : child->children) {
                 handleChildRemove(ch);
             }
-            this->InstancesByID.erase(child->InstanceID);
+            //this->InstancesByID.erase(child->InstanceID);
         }
         void fireOnChildMovedInRoot(Instance* th, Instance* child, const std::string& state) {
             th->_onChildMovedInRoot.fire(child, state);
@@ -27,20 +27,19 @@ class Game : public Instance {
             }
         }
         void handleOnChildMove(Instance* child, std::string& state) {
-            if (state == "created") {
+            /*if (state == "created") {
                 handleChildAdd(child);
             } else if (state == "deleted") {
                 handleChildRemove(child);
-            }
+            }*/
             // moved нету смысла отслеживать т.к. он переносится внутри game, что ничего не меняет
         }
     public:
         Game() : Instance() {
-            //className = "Game";
 			classNames.push_back("Game");
-            InstanceID = 1; // У него больше нету клонов
 
             destroyable = false;
+            core = true;
 
             setProperty("Name", "game");
 
@@ -48,6 +47,6 @@ class Game : public Instance {
                 this->handleOnChildMove(i, state);
                 this->fireOnChildMovedInRoot(this, i, state);
             });
-            handleChildAdd(this);
+            //handleChildAdd(this);
         }
 };

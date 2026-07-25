@@ -113,18 +113,29 @@ class GameClient {
                 Instance* i = pair.first;
                 PropertyID key = pair.second;
 
+                auto it = i->PropertiesData.find(key);
+                if (it == i->PropertiesData.end()) {
+                    // Аномалия
+                    continue;
+                } 
+
+                PropertyData& propdata = it->second;
                 if (!clearly) {
                     // Если свойство не транслируется или уже улетело ненадежным пакетом
-                    if (!((!i->PropertiesData[key].isStramingEarlyWent) && i->PropertiesData[key].isStreaming)) {
+
+                    if (!((!propdata.isStramingEarlyWent) && propdata.isStreaming)) {
                         continue;
                     }
-                    i->PropertiesData[key].isStramingEarlyWent = true;
+                    propdata.isStramingEarlyWent = true;
                 }
+
+                auto& prop = i->getCorrectlyProperty(key);
+                if (prop.valueless_by_exception()) continue;
 
                 // Записываем данные в буфер пакета
                 b.write(i->InstanceID);
                 b.write((uint8_t)key);
-                writePropertyValue(b, i->getCorrectlyProperty(key), i->PropertiesData[key].type);
+                writePropertyValue(b, prop, propdata.type);
 
                 processed.push_back(pair);
                 writes++;
@@ -249,7 +260,8 @@ class GameClient {
                 while (!b.isEndedOrBroken()) {
                     try {
                         instanceID = b.read<uint64_t>();
-                        i = Root->findInstanceByID(instanceID);
+                        i = Instance::findInstanceByID(instanceID);
+                        if (!i) return;
 
                         property = (PropertyID)b.read<uint8_t>();
                                 
@@ -431,15 +443,15 @@ class GameClient {
                 disconnected = true;
             }
 
-            this->CameraInstance = dynamic_cast<PlayerCamera*>(InstanceFactory::getInstance().create("PlayerCamera"));
+            this->CameraInstance = dynamic_cast<PlayerCamera*>(InstanceFactory::getInstance().create(InstanceClassID::PlayerCamera));
             this->CameraInstance->setProperty(PropertyID::CFrame, CFrame{0, 2, 0, 0, 90, 0});
             this->CameraInstance->local = true;
 
-            this->uis = InstanceFactory::getInstance().create("UserInputService");
+            this->uis = InstanceFactory::getInstance().create(InstanceClassID::UserInputService);
             this->uis->local = true;
             this->uis->setProperty(PropertyID::Camera, InstancePointer{ this->CameraInstance->InstanceID });
 
-            this->asstsMngr = InstanceFactory::getInstance().create("AssetManager");
+            this->asstsMngr = InstanceFactory::getInstance().create(InstanceClassID::AssetManager);
             AssetManager* dddd = dynamic_cast<AssetManager*>(this->asstsMngr);
             /*dddd->onAssetUse.connect([this](const std::string& n, bool u) {
                 this->handleOnNewAsset(n,u);
@@ -448,6 +460,7 @@ class GameClient {
             // asstsMngr по-умолчаниб local
 
             // ВСЕ 3 ЛОКАЛЬНЫХ ЭЛЕМЕНТА ДОБАВЛЯЮТСЯ В handleParsedPacket
+            std::cout << "[Client] Ready to join :D" << std::endl;
             this->nth = std::thread(&GameClient::runENetEvent, this);
         }
 
@@ -517,7 +530,9 @@ class GameClient {
                     world->mpSimulationAndUpdate(clampedDt);
                 }
 
-                
+                /*if (t % 7200 == 0) {
+                    Instance::ClearGarbage();
+                }*/
                 if (t % 3600 == 0) {
                     this->processCooldowns();
                 }

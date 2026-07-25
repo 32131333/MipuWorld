@@ -205,7 +205,7 @@ void DrawInstancing(Mesh* m, bool t, int vid = 0) {
             float Emissive = std::get<float>(Part->getCorrectlyProperty(PropertyID::Emissive));
             float Specular = std::get<float>(Part->getCorrectlyProperty(PropertyID::Specular));
             float Roughness = std::get<float>(Part->getCorrectlyProperty(PropertyID::Roughness));
-            float Metalness = 1.0f; // Заглушка
+            float Metalness = 1.0f;//std::get<float>(Part->getCorrectlyProperty(PropertyID::Metalness)); // Заглушка
             
             glm::mat4 matrix = cf.toMat4(); 
             matrix = glm::scale(matrix, glm::vec3(scale.x / 2.0f, scale.y / 2.0f, scale.z / 2.0f));
@@ -230,7 +230,6 @@ void DrawInstancing(Mesh* m, bool t, int vid = 0) {
             // что выдает NaN
 
             // Интерпретируем биты как float и сохраняем в i_data3.w
-            //inst[i].transform[15] = 0.5f + packed*0.5f;
             inst[i].transform[15] = packFloats(Emissive, Roughness, Specular, Metalness);
         }
 

@@ -24,6 +24,8 @@
 
 #include "../engine/utils/crash_handler.hpp"
 
+extern Instance* CRASH_HANDLER_ROOT_POINTER;
+
 typedef std::unordered_map<std::string, std::vector<Mesh>> MeshMap;
 
 const int WIDTH = 800;
@@ -123,7 +125,8 @@ int main(int argc, char* argv[]) {
         addr = std::string(argv[1]);
     }
 
-    GameClient client(addr);
+    GameClient client(addr); // Инициализаия клиента
+
     // Поддержка ассетов
     AssetManager* am = static_cast<AssetManager*>(client.asstsMngr);
     am->onAssetUse.connect([&](const std::string& assetName, bool u) {

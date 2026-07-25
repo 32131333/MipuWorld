@@ -20,7 +20,7 @@ class Weld : public Constraint {
                 }
                 InstancePointer& Part0ID = std::get<InstancePointer>(this->getCorrectlyProperty(PropertyID::Part0));
                 
-                Instance* iPart0 = Part0ID.resolve<Instance>(this);
+                Instance* iPart0 = Part0ID.resolve();
                 if (iPart0!=nullptr && iPart0->isA("BasePart")) {
                     Part0 = dynamic_cast<BasePart*>(iPart0);
                     Part0->addConstraint(this);
@@ -33,7 +33,7 @@ class Weld : public Constraint {
 
                 InstancePointer& Part1ID = std::get<InstancePointer>(this->getCorrectlyProperty(PropertyID::Part1));
                 
-                Instance* iPart1 = Part1ID.resolve<Instance>(this);
+                Instance* iPart1 = Part1ID.resolve();
                 if (iPart1!=nullptr && iPart1->isA("BasePart")) {
                     Part1 = dynamic_cast<BasePart*>(iPart1);
                     Part1->addConstraint(this);

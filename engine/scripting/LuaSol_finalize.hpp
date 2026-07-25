@@ -14,8 +14,8 @@
     X(InstanceClassID)
 
 
-sol::object ____InstanceGetProperty(sol::this_state ts, Instance& self, PropertyID id, bool lerping) {
-    PropertyValue* val = self.getVariantProperty(id, lerping, false);
+sol::object ____InstanceGetProperty(sol::this_state ts, Instance* self, PropertyID id, bool lerping) {
+    PropertyValue* val = self->getVariantProperty(id, lerping, false);
     if (!val) return sol::nil;
 
     if (val->index() == std::variant_npos) {
@@ -23,19 +23,20 @@ sol::object ____InstanceGetProperty(sol::this_state ts, Instance& self, Property
         return sol::nil;
     }
 
-    StrictPropertyType type = self.PropertiesData[id].type;
+    StrictPropertyType type = self->PropertiesData[id].type;
 
     switch(type) {
         case StrictPropertyType::InstancePointer: {
             // Вот тут хз, но сам по себе низкоуровневый
             // Надо просто вернуть ссылку на сам инстанс
-            InstancePointer& a = std::get<InstancePointer>(*val);
+            /*InstancePointer& a = std::get<InstancePointer>(*val);
 
-            Instance* r = a.cached<Instance>(&self);
+            Instance* r = a.resolve<Instance>(&self);
             if (!r) return sol::nil;
 
             // Лучше возвращаем объект солу
-            return sol::make_object(ts, r);
+            return sol::make_object(ts, r);*/
+            return sol::make_object(ts, std::get<InstancePointer>(*val));
         }
         default:
             // Далее в основном все по стандарту
@@ -140,7 +141,7 @@ namespace {
         );
 
         // Самый базовый класс Instance
-        state.new_usertype<Instance>(
+        /*state.new_usertype<Instance>(
             "Instance",
             sol::no_constructor,
 
@@ -168,7 +169,7 @@ namespace {
             "removeChild", [](Instance& self, Instance* i) { self.removeChild(i, true); },
 
             "propertyExists", [](Instance& self, PropertyID id) { return self.propertyExists(id); },
-            "setProperty", [](Instance& self, PropertyID key, sol::object value/*PropertyValue value*/, std::optional<bool> lerping) {
+            "setProperty", [](Instance& self, PropertyID key, sol::object value, std::optional<bool> lerping) {
                 PropertyValue val = value.as<PropertyValue>();
                 StrictPropertyType type = self.PropertiesData[key].type;
 
@@ -190,26 +191,45 @@ namespace {
                     "scripted" // Причина изменения свойства
                 );
             },
-            "getProperty", [](sol::this_state ts, Instance& self, PropertyID key/*, bool lerping*/) {
+            "getProperty", [](sol::this_state ts, Instance& self, PropertyID key) {
                 return ____InstanceGetProperty(ts, self, key, false);
             },
 
             // Индексы
             // Просто оставим параллельно со свойствами
-            sol::meta_function::index, [](sol::this_state ts, Instance& self, PropertyID key) {
-                /*if (key.is<std::string>()) {
-                    std::string name = key.as<std::string>();
-                    if (!self.propertyExists(name)) { 
-                        // Свойства не существует
-                        // можно скипать
-                        return sol::next_pass; 
-                    }
-                }*/
-                    
-                return ____InstanceGetProperty(ts, self, key, false);
+            sol::meta_function::index, [](sol::this_state ts, Instance& self, sol::object obj) -> sol::object {
+                if (obj.is<std::string>()) {
+                    std::string name = obj.as<std::string>();
+
+                    Instance* firstChild = self.findFisrtChild(name);
+                    if (!firstChild) return sol::nil;
+                    return sol::make_object(ts, firstChild);
+                }
+                
+                PropertyID key = obj.as<PropertyID>(); // Вроде его можно обратить в Enum
+                if (self.propertyExists(key)) { 
+                    // Свойства не существует
+                    // можно скипать
+                    return ____InstanceGetProperty(ts, self, key, false);
+                }
+
+                return sol::nil;
             },
-            sol::meta_function::new_index, [](Instance& self, PropertyID key, PropertyValue value) {
-                self.setProperty(key, value, true, false, "scripted");
+            sol::meta_function::new_index, [](Instance& self, PropertyID key, sol::object value) {
+                PropertyValue val = value.as<PropertyValue>();
+                StrictPropertyType type = self.PropertiesData[key].type;
+
+                // int и float
+                if (type == StrictPropertyType::Integer) {
+                    auto d = value.as<double>();
+                    val = static_cast<int>(d);
+                }
+                if (type == StrictPropertyType::Float) {
+                    auto d = value.as<double>();
+                    val = static_cast<float>(d);
+                }
+
+                self.setProperty(key, val, true, false, "scripted");
             },
 
             // Как я узнал, sol автоматически работает с std::vector
@@ -226,7 +246,294 @@ namespace {
             },
 
             "destroy", [](Instance& self) {
-                if (!self.destroyable) return self.destroy(true);
+                // Проблема:
+                // Я не знаю, если вызвать `delete self`, то что произойдёт?
+                // В последний раз вызов этой фнукции гарантированно приводило к крашу приложения
+                if (self.destroyable) return self.destroy(false);
+                // Аргумент false отключает удаление объекта из памяти
+            }
+        );
+        */
+
+        // Тест. Заместо сырого адреса будет InstancePointer
+        // Изначально он создавался для свойств
+        // Но по-моему он неожиданно стал подходящим и для другой задачи
+        state.new_usertype<InstancePointer>(
+            "Instance",
+            sol::no_constructor,
+
+            "InstanceID", sol::property([](InstancePointer& self) {
+                return self.InstanceID;
+            }),
+            "_isExists", [](InstancePointer& self) {
+                Instance* i = self.resolve();
+
+                // nullptr означает нулевой указатель, который относится к 0x0.
+                // Довольно забавно
+                // Я просто привык, что в программировании чаще всего это null, обозначающий пустоту
+                // а здесь то, что буквально нулевой адрес
+
+                return i != nullptr;
+            },
+
+            
+            // Ownership
+            "getOwner", [](sol::this_state ts, InstancePointer& self) -> sol::object { 
+                Instance* i = self.resolve();
+                if (!i) return sol::nil;
+
+                Instance* own = i->getOwner();
+                if (!own) return sol::nil;
+
+                return sol::make_object(ts, InstancePointer{ own->InstanceID });
+            },
+            "setNewOwner", [](InstancePointer& self, InstancePointer* who) {
+                // На клиенте эта штука вообще, не стоило бы ей работать, но ладно
+                Instance* i = self.resolve();
+                if (!i) return;
+
+                if (!who) i->setNewOwner(nullptr);
+                else { 
+                    Instance* ni = who->resolve();
+                    i->setNewOwner(ni);
+                }
+            },
+
+            "parent", sol::property([](sol::this_state ts, InstancePointer& self) -> sol::object {
+                // Геттер
+                Instance* i = self.resolve();
+                if (!i) return sol::nil;
+
+                if (! (i->Parent)) return sol::nil;
+                return sol::make_object(ts, InstancePointer{ i->Parent->InstanceID });
+            }, [](InstancePointer& self, sol::object who) {
+                // Сеттер
+                Instance* i = self.resolve();
+                if (!i) return;
+
+                if (who.is<InstancePointer>()) {
+                    auto& newParent = who.as<InstancePointer>();
+                    Instance* ni = newParent.resolve();
+                    if (ni) {
+                        ni->appendChild(i);
+                    } else if (i->Parent) {
+                        i->Parent->removeChild(i);
+                    }
+                }
+                else {
+                    if (i->Parent) {
+                        i->Parent->removeChild(i);
+                    }
+                }
+            }),
+
+            "isA", [](InstancePointer& self, const std::string& a) {
+                auto* i = self.resolve();
+                if (!i) return false;
+
+                return i->isA(a);
+            },
+            "isAncestorOf", [](InstancePointer& self, InstancePointer& a) {
+                auto* i = self.resolve();
+                auto* ai = a.resolve();
+                if (!i || !ai) return false;
+
+                return i->isAncestorOf(ai);
+            },
+            "isDescendantOf", [](InstancePointer& self, InstancePointer& a) {
+                auto* i = self.resolve();
+                auto* ai = a.resolve();
+                if (!i || !ai) return false;
+
+                return i->isDescendantOf(ai);
+            },
+            "findFisrtChild", [](sol::this_state ts, InstancePointer& self, const std::string& a) -> sol::object {
+                auto* i = self.resolve();
+                if (!i) return sol::nil;
+
+                Instance* finded = i->findFisrtChild(a);
+                if (!finded) return sol::nil;
+                else return sol::make_object(ts, InstancePointer{ finded->InstanceID });
+            },
+            "findFirstChildWhichIsA", [](sol::this_state ts, InstancePointer& self, const std::string& a) -> sol::object {
+                auto* i = self.resolve();
+                if (!i) return sol::nil;
+
+                Instance* finded = i->findFirstChildWhichIsA(a);
+                if (!finded) return sol::nil;
+                else return sol::make_object(ts, InstancePointer{ finded->InstanceID });
+            },
+            "getParentUntilIsA", [](sol::this_state ts, InstancePointer& self, const std::string& a) -> sol::object {
+                auto* i = self.resolve();
+                if (!i) return sol::nil;
+
+                Instance* finded = i->getParentUntilIsA(a);
+                if (!finded) return sol::nil;
+                else return sol::make_object(ts, InstancePointer{ finded->InstanceID });
+            },
+            "findInstanceByID", [](sol::this_state ts, InstancePointer& self, uint64_t a) -> sol::object {
+                // Тут практически уже всё независимо от принадлежности к объекту
+                Instance* i = Instance::findInstanceByID(a);
+                if (i) return sol::make_object(ts, InstancePointer{ a });
+                return sol::nil;
+            },
+            "getRoot", [](sol::this_state ts, InstancePointer& self) -> sol::object {
+                auto* i = self.resolve();
+                if (!i) return sol::nil;
+
+                Instance* a = i->getRoot();
+                // Тут Функция гарантированно возвращает инстанс
+                return sol::make_object(ts, InstancePointer{ a->InstanceID });
+            },
+
+            "appendChild", [](InstancePointer& self, InstancePointer& who) {
+                auto* i = self.resolve();
+                if (!i) return;
+
+                Instance* ni = who.resolve();
+                if (ni) {
+                    i->appendChild(ni);
+                }
+            },
+            "removeChild", [](InstancePointer& self, InstancePointer& who) {
+                auto* i = self.resolve();
+                if (!i) return;
+
+                Instance* ni = who.resolve();
+                if (ni) {
+                    ni->removeChild(i);
+                }
+            },
+
+            "propertyExists", [](InstancePointer& self, PropertyID id) { 
+                auto* i = self.resolve();
+                if (!i) return false;
+
+                return i->propertyExists(id);
+            },
+            "setProperty", [](InstancePointer& self, PropertyID key, sol::object value, std::optional<bool> lerping) {
+                auto* i = self.resolve();
+                if (!i) return;
+
+                PropertyValue val = value.as<PropertyValue>();
+                StrictPropertyType type = i->PropertiesData[key].type;
+
+                // int и float
+                if (type == StrictPropertyType::Integer) {
+                    auto d = value.as<double>();
+                    val = static_cast<int>(d);
+                }
+                if (type == StrictPropertyType::Float) {
+                    auto d = value.as<double>();
+                    val = static_cast<float>(d);
+                }
+
+                i->setProperty(
+                    key,
+                    val,
+                    true, // Реплицируется
+                    lerping.value_or(true), // Интерполируемое
+                    "scripted" // Причина изменения свойства
+                );
+            },
+            "getProperty", [](sol::this_state ts, InstancePointer& self, PropertyID key) -> sol::object {
+                auto* i = self.resolve();
+                if (!i) return sol::nil;
+
+                return ____InstanceGetProperty(ts, i, key, false); // Вовзращает sol::object
+            },
+
+            // Индексы
+            // Просто оставим параллельно со свойствами
+            sol::meta_function::index, [](sol::this_state ts, InstancePointer& self, sol::object obj) -> sol::object {
+                auto* i = self.resolve();
+                if (!i) return sol::nil;
+
+                if (obj.is<std::string>()) {
+                    std::string name = obj.as<std::string>();
+
+                    Instance* firstChild = i->findFisrtChild(name);
+                    if (!firstChild) return sol::nil;
+                    return sol::make_object(ts, InstancePointer{ firstChild->InstanceID });
+                }
+                
+                PropertyID key = obj.as<PropertyID>(); // Вроде его можно обратить в Enum
+                if (i->propertyExists(key)) { 
+                    // Свойства не существует
+                    // можно скипать
+                    return ____InstanceGetProperty(ts, i, key, false);
+                }
+
+                return sol::nil;
+            },
+            sol::meta_function::new_index, [](InstancePointer& self, PropertyID key, sol::object value) {
+                auto* i = self.resolve();
+                if (!i) return;
+
+                PropertyValue val = value.as<PropertyValue>();
+                StrictPropertyType type = i->PropertiesData[key].type;
+
+                // int и float
+                if (type == StrictPropertyType::Integer) {
+                    auto d = value.as<double>();
+                    val = static_cast<int>(d);
+                }
+                if (type == StrictPropertyType::Float) {
+                    auto d = value.as<double>();
+                    val = static_cast<float>(d);
+                }
+
+                i->setProperty(key, val, true, false, "scripted");
+            },
+
+            // Как я узнал, sol автоматически работает с std::vector
+            "getDescendants", [](sol::this_state ts, InstancePointer& self) -> sol::object {
+                auto* i = self.resolve();
+                if (!i) return sol::nil;
+
+                const auto& b = i->getDescendants();
+                
+                std::vector<InstancePointer> r;
+                r.reserve(b.size()); // Занимает необходимую память
+                for (auto ptr : b) r.push_back(InstancePointer{ ptr->InstanceID });
+
+                return sol::make_object(ts, r);
+            },
+            "getChildren", [](sol::this_state ts, InstancePointer& self) -> sol::object {
+                auto* i = self.resolve();
+                if (!i) return sol::nil;
+
+                const auto& b = i->getChildren();
+
+                std::vector<InstancePointer> r;
+                r.reserve(b.size()); // Занимает необходимую память
+                for (auto ptr : b) r.push_back(InstancePointer{ ptr->InstanceID });
+
+                return sol::make_object(ts, r);
+            },
+
+
+            "whoami", [](sol::this_state th, InstancePointer& self) -> sol::object {
+                auto* i = self.resolve();
+                if (!i) return sol::nil;
+
+                auto* si = i->whoami();
+                if (!si) return sol::nil;
+                if (si->PlayerID == 0) return sol::nil;
+
+                // si->PlayerID является айди одержимого инстанса самим игроком
+                return sol::make_object(th, InstancePointer{ si->PlayerID });
+            },
+
+            "destroy", [](InstancePointer& self) {
+                auto* i = self.resolve();
+                if (!i) return;
+                
+                if (i->destroyable) i->destroy(true);
+            },
+
+            sol::meta_function::to_string, [](sol::this_state ts, InstancePointer& self) -> sol::object {
+                return sol::make_object(ts, std::string("Instance ")+std::to_string(self.InstanceID));
             }
         );
 
@@ -235,12 +542,22 @@ namespace {
             // Вообще, как-то следовало бы показать, что он может использоваться
             // , и не использоваться
             Instance* child = InstanceFactory::getInstance().create(idd);
+
+
             if (!child) return sol::nil; // По какой-либо причине объект не создался
 #if defined(CLIENT)
             child->local = true;
 #endif
 
-            return sol::make_object(st, child);
+            // Обновление: тестовый переход заместо инстансов на его промежуточный: InstancePointer
+            // или указатель инстанса
+            // Вообще, структура раньше являлся важным только для свойств, но, похоже, оно может выполнять роль
+            // и здесь
+            return sol::make_object(st, InstancePointer{ child->InstanceID });
+        };
+
+        state["Instance"]["fromInstanceID"] = [](sol::this_state st, uint64_t iid) -> sol::object {
+            return sol::make_object(st, InstancePointer{ iid });
         };
         /* 
         Надо проверить:
@@ -303,5 +620,5 @@ inline void LuaSol_finalize() {
 
 inline void LuaSol_setInstanceRoot(Instance* Root) {
     sol::state& state = RawLuaSolVM::get_shared_lua();
-    state["game"] = Root;
+    state["game"] = InstancePointer{ Root->InstanceID };
 }

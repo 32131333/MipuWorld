@@ -90,10 +90,10 @@ inline void loadInstanceClasses() {
 // Реализация фолбэка
 #include "magic_enum.hpp"
 
-inline Instance* InstanceFactory::create(const std::string& className, bool generateId) {
+inline Instance* InstanceFactory::create(const std::string& className, uint64_t a) {
     auto cls = magic_enum::enum_cast<InstanceClassID>(className);
     if (cls.has_value()) {
-        return create(cls.value(), generateId);
+        return create(cls.value(), a);
     } else {
         std::cout << "[System] There no Instance named as " << className << "! :<" << std::endl;
         return nullptr;

@@ -170,7 +170,7 @@ class PlayerCamera : public Instance {
             if (pinnedToCached) return pinnedToCached;
 
             InstancePointer pinnedTo = std::get<InstancePointer>(this->getCorrectlyProperty(PropertyID::PinnedTo));
-            Instance* target = pinnedTo.resolve<Instance>(this);
+            Instance* target = pinnedTo.resolve();
             if (target == nullptr) return nullptr;
             
 
