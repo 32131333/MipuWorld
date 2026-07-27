@@ -1,8 +1,9 @@
 #pragma once
 #include <vector>
-#include <memory>
 #include <functional>
 #include <algorithm>
+#include <any>
+#include <memory>
 
 class ICallbackHolder {
 public:
@@ -16,10 +17,16 @@ public:
     CallbackHolder(std::function<void(Args...)> cb) : callback(cb) {}
 };
 
+
+class SignalConnection; // Опережающее объявление
+using AnyFunction = std::function<void(const std::vector<std::any>&)>;
+
 class SoRawSignal {
 public:
     virtual void erase(void* addr) = 0;
-    virtual ~SoRawSignal() = default; 
+    virtual SignalConnection connect_any(AnyFunction fn) = 0;
+
+    virtual ~SoRawSignal() = default;
 };
 
 class SignalConnection {
@@ -52,14 +59,15 @@ public:
     }
 };
 
+
 template<typename... Args>
 class Signal : public SoRawSignal {
     using Callback = std::function<void(Args...)>;
-    using UniqueCallback = std::unique_ptr<ICallbackHolder>;
+    using SharedCallback = std::shared_ptr<ICallbackHolder>;
     using Holder = CallbackHolder<Args...>;
 
 protected:
-    std::vector<UniqueCallback> callbacks;
+    std::vector<SharedCallback> callbacks;
     
     std::shared_ptr<bool> alive_token;
 
@@ -75,7 +83,7 @@ public:
     }
     
     SignalConnection connect(Callback callback) {
-        UniqueCallback b = std::make_unique<Holder>(callback);
+        SharedCallback b = std::make_shared<Holder>(callback);
         void* callback_addr = static_cast<void*>(b.get());
         
         this->callbacks.push_back(std::move(b));
@@ -83,13 +91,22 @@ public:
         return SignalConnection(callback_addr, this, alive_token);
     }
 
+    SignalConnection connect_any(AnyFunction fn) override {
+        Callback typed_callback = [fn](Args... args) {
+            std::vector<std::any> boxed_args = { std::any(args)... };
+            fn(boxed_args);
+        };
+        
+        return connect(std::move(typed_callback));
+    }
+
     void fire(Args... args) {
-        size_t size = callbacks.size();
-        for (size_t i = 0; i < size; ++i) {
-            if (i >= callbacks.size()) break; // Защита на случай удаления внутри fire
-            
-            auto* holder = static_cast<Holder*>(callbacks[i].get());
-            if (holder) {
+        auto callbacks_copy = callbacks;
+
+        for (const auto& item : callbacks_copy) {
+            if (!item) continue;
+            auto* holder = static_cast<Holder*>(item.get());
+            if (holder && holder->callback) {
                 holder->callback(args...);
             }
         }

@@ -43,6 +43,8 @@
 #include "InstancePointer.hpp"
 #include "Signal.hpp"
 
+using FunctionRawType = void(*)(); // Если когда-нибудь это станет возможным
+
 using PropertyValue = std::variant<
 	int, float, std::string, bool, std::nullptr_t,
 	Vec3, Rotation, CFrame, Color4, InstancePointer,
@@ -140,6 +142,8 @@ struct SideInfo {
 class Instance {
 	protected:
 		std::unordered_map<PropertyID, PropertyValue> RegisteredProperties;
+		//std::unordered_map<std::string, FunctionRawType> MethodRegistry;
+		std::unordered_map<std::string, SoRawSignal*> SignalRegistry;
 
 		void registerProperty(PropertyID Name, PropertyValue defaultValue, PropertyData data = PropertyData{}) {
 			this->RegisteredProperties[Name] = defaultValue;
@@ -169,6 +173,27 @@ class Instance {
 				throw std::out_of_range("Property ID doesnt exists");
 			}
 		}
+
+		void RegisterSignal(const std::string& Name, SoRawSignal* s) {
+			SignalRegistry[Name] = s;
+		}
+
+	    /*template<typename ClassType, typename ReturnType, typename... Args>
+    	void RegisterMethod(const std::string& Name, ClassType* obj, ReturnType(ClassType::*method)(Args...)) {
+	        struct Invoker {
+    	        static ClassType* object_ptr;
+        	    static decltype(method) method_ptr;
+
+	            static ReturnType TargetFunction(Args... args) {
+    	            return (object_ptr->*method_ptr)(args...);
+        	    }
+	        };
+
+    	    Invoker::object_ptr = obj;
+        	Invoker::method_ptr = method;
+
+    	    MethodRegistry[Name] = reinterpret_cast<FunctionRawType>(&Invoker::TargetFunction);
+	    }*/
 
 		void fillDescendants(Instance* node, std::vector<Instance*>& result) {
 			for (Instance* child : node->children) {
@@ -221,19 +246,6 @@ class Instance {
 		
 		Instance* Parent = nullptr;
 		
-		
-		Instance() {
-			classNames.push_back("Instance");
-			
-			registerProperty("Name", std::string("Instance"));
-		}
-		void born() {
-			// Регистрирует самого себя
-			// Функция вызывается в фабрике InstanceFactory.hpp
-			// Это сделано т.к. класс ещё не успевает приобретать своё айди
-			Instance::InstancesByID[this->InstanceID] = this;
-		}
-		
 		Signal<PropertyID, std::string> onBeforePropertyChanged;
 		Signal<PropertyID, std::string> onPropertyChanged;
 		Signal<Instance*, PropertyID, std::string> _onPropertyChanged;
@@ -244,6 +256,29 @@ class Instance {
 		Signal<std::optional<Instance*>> onOwnerChanged;
 		Signal<> onDestroy;
 		Signal<Instance*, std::string> _onAny;
+
+		/*std::string hllo() {
+			return "Hewwo world :3!!";
+		}*/
+		Instance() {
+			classNames.push_back("Instance");
+			
+			registerProperty("Name", std::string("Instance"));
+
+			RegisterSignal("onPropertyChanged", static_cast<SoRawSignal*>(&onPropertyChanged));
+			RegisterSignal("onBeforePropertyChanged", static_cast<SoRawSignal*>(&onBeforePropertyChanged));
+			RegisterSignal("onMoved", static_cast<SoRawSignal*>(&onMoved));
+			RegisterSignal("onDestroy", static_cast<SoRawSignal*>(&onDestroy));
+			RegisterSignal("onOwnerChanged", static_cast<SoRawSignal*>(&onOwnerChanged));
+
+			//RegisterMethod(&Instance::hllo);
+		}
+		void born() {
+			// Регистрирует самого себя
+			// Функция вызывается в фабрике InstanceFactory.hpp
+			// Это сделано т.к. класс ещё не успевает приобретать своё айди
+			Instance::InstancesByID[this->InstanceID] = this;
+		}
 
 		/*
 		public std::enable_shared_from_this<Instance>
@@ -258,6 +293,14 @@ class Instance {
 			// Блокирует любую мутацию, короче
 			return children;
 		}
+
+		const auto& getSignalRegistry() {
+			return SignalRegistry;
+		}
+		
+		/*const auto& getMethodRegistry() {
+			return MethodRegistry;
+		}*/
 
 		void setNewOwner(std::optional<Instance*> i = std::nullopt, bool e = false) {
 			this->Owner = i.value_or(nullptr);

@@ -65,6 +65,90 @@ sol::object ____InstanceGetProperty(sol::this_state ts, Instance* self, Property
     }
 }
 
+template <typename Variant, typename First, typename... Rest>
+Variant any_to_variant_impl(const std::any& a) {
+    if (a.type() == typeid(First)) {
+        return std::any_cast<First>(a);
+    }
+    if constexpr (sizeof...(Rest) > 0) {
+        return any_to_variant_impl<Variant, Rest...>(a);
+    }
+    throw std::runtime_error("Unsupported type in std::any");
+}
+
+template<typename VariantType>
+VariantType any_to_variant(const std::any& a) {
+    if (!a.has_value()) {
+        return {};
+    }
+
+    if (a.type() == typeid(std::string)) {
+        return std::any_cast<std::string>(a);
+    }
+    // C-стайл строки практически не используются
+    // сомневаюсь, что их будут использовать
+    // но если сущестуют, я лучше их передам, как строки из C++
+    if (a.type() == typeid(const char*)) {
+        return std::string(std::any_cast<const char*>(a));
+    }
+
+    if (a.type() == typeid(int)) {
+        return std::any_cast<int>(a);
+    }
+    if (a.type() == typeid(float)) {
+        return std::any_cast<float>(a);
+    }
+    if (a.type() == typeid(bool)) {
+        return std::any_cast<bool>(a);
+    }
+
+    if (a.type() == typeid(double)) {
+        // В приложении не используется double
+        // но на всякий случай добавлю и этот вариант
+        return static_cast<float>(std::any_cast<double>(a));
+    }
+
+    // Стандартированные беззнаковые целые, которые используются в приложении
+    // конечно в вариантах их не используют, но а вдруг
+    if (a.type() == typeid(uint64_t)) {
+        return std::any_cast<uint64_t>(a);
+    }
+    if (a.type() == typeid(uint8_t)) {
+        return std::any_cast<uint8_t>(a);
+    }
+    if (a.type() == typeid(uint16_t)) {
+        return std::any_cast<uint16_t>(a);
+    }
+    if (a.type() == typeid(uint32_t)) {
+        return std::any_cast<uint32_t>(a);
+    }
+
+    // Перечисления, которые ивправду зарегистрированы
+#define X(name) if (a.type() == typeid(name)) return static_cast<int>(std::any_cast<name>(a));
+    ENUM_REGISTER_LIST
+#undef X
+
+    throw std::runtime_error(std::string("Unsupported type in std::any: ") + a.type().name());
+}
+
+class ConnectionAbstraction {
+private:
+    SignalConnection connect;
+public:
+    ConnectionAbstraction(SignalConnection c) : connect(std::move(connect)) {}
+    void disconnect() {
+        connect.disconnect();
+    }
+    ~ConnectionAbstraction() {
+        disconnect();
+    }
+
+    ConnectionAbstraction(const ConnectionAbstraction&) = delete;
+    ConnectionAbstraction& operator=(const ConnectionAbstraction&) = delete;
+    ConnectionAbstraction(ConnectionAbstraction&&) = default;
+    ConnectionAbstraction& operator=(ConnectionAbstraction&&) = default;
+};
+
 namespace {
     void LuaSol_finalize_() {
         static bool ready = false;
@@ -255,6 +339,66 @@ namespace {
         );
         */
 
+
+        state.new_usertype<ConnectionAbstraction>(
+            "Connection",
+            sol::no_constructor,
+
+            "disconnect", [](sol::this_environment te, sol::object a) {
+                ConnectionAbstraction& self = a.as<ConnectionAbstraction>();
+                self.disconnect();
+                
+                if (te) {
+                    sol::environment env = te;
+                    auto tble_opt = env["_connections"].get<sol::optional<sol::table>>();
+                    if (tble_opt) {
+                        (*tble_opt)[a] = sol::lua_nil;
+                    }
+                }
+            }
+        );
+        state.new_usertype<SoRawSignal>(
+            "Signal",
+            sol::no_constructor,
+
+            "connect", [](sol::this_environment te, SoRawSignal& this_signal, sol::protected_function func) -> sol::object {
+                if (!te) return sol::nil;
+
+                auto c = this_signal.connect_any([f = std::move(func)](const std::vector<std::any>& args) mutable {
+                    // Заворачиваем ВСЁ внутрь try, чтобы ни одно исключение C++ не утекло в стек
+                    try {
+                        std::vector<PropertyValue> vals;
+                        vals.reserve(args.size());
+
+                        for (const auto& a : args) {
+                            vals.push_back(any_to_variant<PropertyValue>(a));
+                        }
+
+                        sol::protected_function_result r = f(sol::as_args(vals));
+
+                        if (!r.valid()) {
+                            sol::error err = r;
+                            std::cerr << "[ScriptingLog/Signal/Err] Lua error during event: " << err.what() << std::endl;
+                        }
+                    } 
+                    catch (const std::bad_any_cast& err) {
+                        std::cerr << "[ScriptingLog/Signal/Err] Mismatch in signal argument types (bad_any_cast): " << err.what() << std::endl;
+                    } 
+                    catch (const std::exception& err) {
+                        std::cerr << "[ScriptingLog/Err] Critical error during handling event: " << err.what() << std::endl;
+                    }
+                });
+
+                sol::environment env = te;
+                auto tble = env["_connections"].get_or_create<sol::table>();
+                sol::object ca = sol::make_object(env.lua_state(), ConnectionAbstraction(c));
+
+                tble[ca] = true;
+                return ca;
+            }
+        );
+
+
         // Тест. Заместо сырого адреса будет InstancePointer
         // Изначально он создавался для свойств
         // Но по-моему он неожиданно стал подходящим и для другой задачи
@@ -443,49 +587,6 @@ namespace {
                 return ____InstanceGetProperty(ts, i, key, false); // Вовзращает sol::object
             },
 
-            // Индексы
-            // Просто оставим параллельно со свойствами
-            sol::meta_function::index, [](sol::this_state ts, InstancePointer& self, sol::object obj) -> sol::object {
-                auto* i = self.resolve();
-                if (!i) return sol::nil;
-
-                if (obj.is<std::string>()) {
-                    std::string name = obj.as<std::string>();
-
-                    Instance* firstChild = i->findFisrtChild(name);
-                    if (!firstChild) return sol::nil;
-                    return sol::make_object(ts, InstancePointer{ firstChild->InstanceID });
-                }
-                
-                PropertyID key = obj.as<PropertyID>(); // Вроде его можно обратить в Enum
-                if (i->propertyExists(key)) { 
-                    // Свойства не существует
-                    // можно скипать
-                    return ____InstanceGetProperty(ts, i, key, false);
-                }
-
-                return sol::nil;
-            },
-            sol::meta_function::new_index, [](InstancePointer& self, PropertyID key, sol::object value) {
-                auto* i = self.resolve();
-                if (!i) return;
-
-                PropertyValue val = value.as<PropertyValue>();
-                StrictPropertyType type = i->PropertiesData[key].type;
-
-                // int и float
-                if (type == StrictPropertyType::Integer) {
-                    auto d = value.as<double>();
-                    val = static_cast<int>(d);
-                }
-                if (type == StrictPropertyType::Float) {
-                    auto d = value.as<double>();
-                    val = static_cast<float>(d);
-                }
-
-                i->setProperty(key, val, true, false, "scripted");
-            },
-
             // Как я узнал, sol автоматически работает с std::vector
             "getDescendants", [](sol::this_state ts, InstancePointer& self) -> sol::object {
                 auto* i = self.resolve();
@@ -534,6 +635,61 @@ namespace {
 
             sol::meta_function::to_string, [](sol::this_state ts, InstancePointer& self) -> sol::object {
                 return sol::make_object(ts, std::string("Instance ")+std::to_string(self.InstanceID));
+            },
+
+
+            // Индексы
+            sol::meta_function::index, [](sol::this_state ts, InstancePointer& self, sol::object obj) -> sol::object {
+                auto* i = self.resolve();
+                if (!i) return sol::nil;
+
+                if (obj.is<std::string>()) {
+                    std::string name = obj.as<std::string>();
+
+                    // Сигналы или методы
+                    const auto& signals = i->getSignalRegistry();
+                    //const auto& methods = i->getSignalRegistry();
+
+                    auto mit = signals.find(name);
+                    if (mit != signals.end()) {
+                        return sol::make_object(ts, mit->second);
+                    }
+
+
+                    // Первый ребёнок
+                    Instance* firstChild = i->findFisrtChild(name);
+                    if (firstChild) return sol::make_object(ts, InstancePointer{ firstChild->InstanceID });
+
+                    return sol::nil;
+                }
+                
+                PropertyID key = obj.as<PropertyID>(); // Вроде его можно обратить в Enum
+                if (i->propertyExists(key)) { 
+                    // Свойства не существует
+                    // можно скипать
+                    return ____InstanceGetProperty(ts, i, key, false);
+                }
+
+                return sol::nil;
+            },
+            sol::meta_function::new_index, [](InstancePointer& self, PropertyID key, sol::object value) {
+                auto* i = self.resolve();
+                if (!i) return;
+
+                PropertyValue val = value.as<PropertyValue>();
+                StrictPropertyType type = i->PropertiesData[key].type;
+
+                // int и float
+                if (type == StrictPropertyType::Integer) {
+                    auto d = value.as<double>();
+                    val = static_cast<int>(d);
+                }
+                if (type == StrictPropertyType::Float) {
+                    auto d = value.as<double>();
+                    val = static_cast<float>(d);
+                }
+
+                i->setProperty(key, val, true, false, "scripted");
             }
         );
 

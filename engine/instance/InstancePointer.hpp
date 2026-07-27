@@ -15,15 +15,27 @@
 
 Но PropertyValue сам зависим от Instance, и он должен инициализироваться первее :<
 
+Изменено: проблема устранена
+Т.к. весь код является один header с вписанными в нём реализациями
+я прямо в Instance.hpp реализовал резолв и разрешил проблему с обратной зависимостью
+
 */
 
 
-class Instance; // Опережающее объявление. Функция объявлена после Instance в instance.hpp
+class Instance; // Опережающее объявление. Но тут достаточно знать, что объект будет существовать
 
 struct InstancePointer {
     uint64_t InstanceID = 0;
 
     
+    // Тест: повторение std::shared_ptr<...>
+    // но без атомарных счётчиков
+    // и с привязкой именно по айди
+    // а не к сырому указателю
+
+    // Важно также для скриптовой связки, т.к. элементы рискуют стать мусором
+
+
     // Объявлен в Instance.hpp
     //static void whenNoOnePointAnymore(uint64_t id);
 
@@ -109,16 +121,18 @@ struct InstancePointer {
     Instance* resolve() const;
 
     /*
-    КРИТИЧЕСКИ ОПАСНО: ВОЗМОЖНЫЙ Segmentation Fault
-    Но код не используется, поэтому безопасно можно удалить,
-    так как им практически никто не пользуетсяя
+    // Неожиданно я узнал, что можно перегрузить оператор `->`
+    // что могло бы мне сократить переход с Instance на InstancePointer в sol2-связке
+    // Но уже пздно :P
 
-    void* resolved = nullptr;
-
-    template <typename I>
-    I* cached(I* self) {
-        if (!resolved) return resolve<I>(self);
-        return static_cast<I*>(resolved);
+    // Так что я им воспользуюсь, когда придёт время
+    Instance* operator->() const {
+        auto* i = resolve();
+        if (!i) return std::runtime_error(std::string("InstancePointer: woah, you tried to get deleted or dont existed ever instance (")
+            + std::to_string(InstanceID)
+            + ")"
+        );
+        return i;
     }
     */
 
