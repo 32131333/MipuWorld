@@ -13,6 +13,12 @@
     X(PropertyID) \
     X(InstanceClassID)
 
+#define SOL_REGISTERED_USERDATAS \
+    X(CFrame) \
+    X(Color4) \
+    X(Vec3) \
+    X(Rotation) \
+    X(InstancePointer)
 
 sol::object ____InstanceGetProperty(sol::this_state ts, Instance* self, PropertyID id, bool lerping) {
     PropertyValue* val = self->getVariantProperty(id, lerping, false);
@@ -36,6 +42,8 @@ sol::object ____InstanceGetProperty(sol::this_state ts, Instance* self, Property
 
             // Лучше возвращаем объект солу
             return sol::make_object(ts, r);*/
+
+            // Объект стал главной частью скриптов
             return sol::make_object(ts, std::get<InstancePointer>(*val));
         }
         default:
@@ -110,7 +118,7 @@ VariantType any_to_variant(const std::any& a) {
 
     // Стандартированные беззнаковые целые, которые используются в приложении
     // конечно в вариантах их не используют, но а вдруг
-    if (a.type() == typeid(uint64_t)) {
+    /*if (a.type() == typeid(uint64_t)) {
         return std::any_cast<uint64_t>(a);
     }
     if (a.type() == typeid(uint8_t)) {
@@ -121,11 +129,14 @@ VariantType any_to_variant(const std::any& a) {
     }
     if (a.type() == typeid(uint32_t)) {
         return std::any_cast<uint32_t>(a);
-    }
+    }*/
 
     // Перечисления, которые ивправду зарегистрированы
 #define X(name) if (a.type() == typeid(name)) return static_cast<int>(std::any_cast<name>(a));
     ENUM_REGISTER_LIST
+#undef X
+#define X(name) if (a.type() == typeid(name)) return std::any_cast<name>(a);
+    SOL_REGISTERED_USERDATAS
 #undef X
 
     throw std::runtime_error(std::string("Unsupported type in std::any: ") + a.type().name());
@@ -140,6 +151,15 @@ public:
         connect.disconnect();
     }
     ~ConnectionAbstraction() {
+        // Предположение: когда объект полностью забывается из стека sol::enviroment
+        // выполняется декструктор
+        // Так как сама по себе функцция может стать повреждённой после закрытия стека
+        // сложно гарантировать, что ничто не приведёт к крашу или непредвиденным поведениям
+        // Но эта абстракция как раз и должна дополнять сам нативный коннект: он будет самоотключаться
+        // в случае гибели стека
+
+        // Однако могу ли я гарантировать, что SignalConnection может не уничтожиться?
+        // Стоит когда-нибудь проверить ради безопасности
         disconnect();
     }
 

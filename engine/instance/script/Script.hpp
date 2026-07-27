@@ -78,7 +78,7 @@ class Script : public Instance {
         }
 
         void onReady() {
-            VM.env["script"] = this;
+            VM.env["script"] = InstancePointer{ this->InstanceID };
         }
 
         void update(float dt) override {
