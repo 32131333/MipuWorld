@@ -50,7 +50,8 @@ std::unordered_map<Mesh*, std::vector<Instance*>> TInstancing;
 
 void setPartDrawState(bool a = false, bool t = false) {
     auto state = BGFX_STATE_WRITE_RGB
-                | BGFX_STATE_DEPTH_TEST_LESS;
+                | BGFX_STATE_DEPTH_TEST_LESS
+                | BGFX_STATE_WRITE_A;
                 //| BGFX_STATE_BLEND_ALPHA;
     if (a) {
         state = state | BGFX_STATE_CULL_CCW;
@@ -61,7 +62,6 @@ void setPartDrawState(bool a = false, bool t = false) {
         state |= BGFX_STATE_WRITE_Z;
     } else {
         state |= BGFX_STATE_BLEND_FUNC(BGFX_STATE_BLEND_SRC_ALPHA, BGFX_STATE_BLEND_INV_SRC_ALPHA);
-        state |= BGFX_STATE_WRITE_A;
     }
     bgfx::setState(
         state       
@@ -82,7 +82,7 @@ void DrawPart(Instance* Part, bool t = false, int vid = 0) {
     float Emissive = std::get<float>(Part->getCorrectlyProperty(PropertyID::Emissive));
     float Specular = std::get<float>(Part->getCorrectlyProperty(PropertyID::Specular));
     float Roughness = std::get<float>(Part->getCorrectlyProperty(PropertyID::Roughness));
-    float Metalness = 1.0f; // Заглушка
+    float Metalness = std::get<float>(Part->getCorrectlyProperty(PropertyID::Metalness));
 
     glm::mat4 m = cf.toMat4();
     m = glm::scale(m, glm::vec3(scale.x/2, scale.y/2, scale.z/2));
@@ -91,7 +91,7 @@ void DrawPart(Instance* Part, bool t = false, int vid = 0) {
         color.r/255.0f,
         color.g/255.0f,
         color.b/255.0f,
-        color.a/255.0f
+        t ? color.a/255.0f : 255.0f
     };
     bgfx::setUniform(u_color, rawColor);
 
@@ -205,7 +205,7 @@ void DrawInstancing(Mesh* m, bool t, int vid = 0) {
             float Emissive = std::get<float>(Part->getCorrectlyProperty(PropertyID::Emissive));
             float Specular = std::get<float>(Part->getCorrectlyProperty(PropertyID::Specular));
             float Roughness = std::get<float>(Part->getCorrectlyProperty(PropertyID::Roughness));
-            float Metalness = 1.0f;//std::get<float>(Part->getCorrectlyProperty(PropertyID::Metalness)); // Заглушка
+            float Metalness = std::get<float>(Part->getCorrectlyProperty(PropertyID::Metalness));
             
             glm::mat4 matrix = cf.toMat4(); 
             matrix = glm::scale(matrix, glm::vec3(scale.x / 2.0f, scale.y / 2.0f, scale.z / 2.0f));
@@ -215,7 +215,7 @@ void DrawInstancing(Mesh* m, bool t, int vid = 0) {
             inst[i].color[0] = color.r / 255.0f;
             inst[i].color[1] = color.g / 255.0f;
             inst[i].color[2] = color.b / 255.0f;
-            inst[i].color[3] = color.a / 255.0f;
+            inst[i].color[3] = t ? color.a/255.0f : 255.0f;
 
 
             /*float packed = packFloats(
@@ -229,8 +229,20 @@ void DrawInstancing(Mesh* m, bool t, int vid = 0) {
             // Я не знаю, что делает шейдер, но, похоже, делит какое-то значение на него,
             // что выдает NaN
 
-            // Интерпретируем биты как float и сохраняем в i_data3.w
-            inst[i].transform[15] = packFloats(Emissive, Roughness, Specular, Metalness);
+            // Пакуем floats
+            // Так как с инстансингом пропадают возможность использовать много юниформ
+            // А bgfx не позволяет использовать много значений (i_data)
+            // я запакую полнунки прямо в матрицы трансформации
+            // Я могу упаковать только три значения, а с четвертым почему-то всё сломается
+            /*inst[i].transform[15] = packFloats(Emissive, Roughness, Specular, 1.0f);
+            inst[i].transform[11] = packFloats(Metalness, 0.0f, 0.0f, 1.0f);*/
+
+
+            // Другое решение
+            inst[i].transform[3]  = Emissive;  // i_data0.w
+            inst[i].transform[7]  = Roughness; // i_data1.w
+            inst[i].transform[11] = Specular;  // i_data2.w
+            inst[i].transform[15] = Metalness; // i_data3.w
         }
 
         m->draw(s_MeshTexture, u_MeshParams);
@@ -330,10 +342,12 @@ void drawRoot(Instance* Root) {
     float screenSizeData[4] = {
         float(drawableWidth),
         float(drawableHeight),
-        0.0f, 0.0f
+        isInstancingSupported ? 1.0f : 0.0f,
+        0.0f
     };
 
     bgfx::setUniform(u_ScreenSize, screenSizeData);
+
     lights.clear();
     transparency.clear();
 

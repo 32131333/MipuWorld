@@ -598,20 +598,16 @@ class Instance {
 
 		template<typename A>
 		// C++ онли апи
-		const A* getProperty(PropertyID key, bool getIfLerping = true, bool failIfNotExists = true) {
-			auto* v = getVariantProperty(key, getIfLerping, failIfNotExists);
+		A& getProperty(PropertyID key, bool getIfLerping = true) {
+			auto* v = getVariantProperty(key, getIfLerping, true);
 
 			if (auto* val = std::get_if<A>(*v)) {
-				return val;
+				return *val;
     		} else {
         		// Если там не строка или пустота — программа не упадет
-				if (failIfNotExists) {
-					std::string_view a = magic_enum::enum_name(key);
-					std::cerr << "[System] Wait... The " << a << " property of " << classNames.back() << " isn't a correct type..." << std::endl;
-					throw std::runtime_error("Incorrect type");
-				} else {
-					return nullptr;
-				}
+				std::string_view a = magic_enum::enum_name(key);
+				std::cerr << "[System] Wait... The " << a << " property of " << classNames.back() << " isn't a correct type..." << std::endl;
+				throw std::runtime_error("Instance Properties: Incorrect type");
     		}
 		}
 		

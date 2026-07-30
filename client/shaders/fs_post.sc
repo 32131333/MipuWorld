@@ -55,91 +55,115 @@ vec3 getSkyColor(vec2 v, vec3 cameraPos) {
 
 
 // Солнечный свет / AO
+static const vec3 samples[16] = {
+    vec3( 0.5381,  0.1856,  0.4319),
+    vec3( 0.1379,  0.5462,  0.3187),
+    vec3(-0.2451, -0.3746,  0.6220),
+    vec3( 0.3746, -0.2451,  0.7218),
+    vec3(-0.5462, -0.1379,  0.5590),
+    vec3(-0.1856,  0.5381,  0.4763),
+    vec3( 0.4319, -0.5381,  0.4745),
+    vec3(-0.4319,  0.2451,  0.6400),
+    vec3( 0.0821,  0.3241,  0.1244),
+    vec3(-0.1284, -0.1542,  0.2851),
+    vec3( 0.2541,  0.0912,  0.8114),
+    vec3(-0.3120,  0.2114,  0.4512),
+    vec3( 0.1942, -0.4121,  0.2154),
+    vec3(-0.0812,  0.4812,  0.7121),
+    vec3( 0.3115, -0.1121,  0.5112),
+    vec3(-0.2115, -0.2812,  0.3112)
+};
 
-
-// Функция хеша для получения псевдослучайного числа по координатам
-float hash(vec2 p) {
-    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+// Я откуда-то украл AO
+// но всяко
+// Нужна: шумовая карта(для randomVec, UV * noiseScale) и юниформ из 192 дробных samples(ого)
+// Мне пришлось долго пытаться сделать функцию рабочей, но врде наконец-то
+float getRandomAngle(vec2 uv) {
+    return fract(sin(dot(uv, vec2(12.9898, 78.233))) * 43758.5453) * 6.2831853;
+}
+// Interleaved Gradient Noise (IGN)
+float getIGN(vec2 screenPos) {
+    vec3 magic = vec3(0.06711056, 0.00583715, 52.9829189);
+    return fract(magic.z * fract(dot(screenPos, magic.xy))) * 6.2831853;
 }
 
-float calculateAO(vec2 uv, vec3 worldPos, vec3 worldNormal)
-{
-    vec3 viewPos   = mul(u_view, vec4(worldPos, 1.0)).xyz;
-    vec3 viewNorm  = normalize(mul(u_view, vec4(worldNormal, 0.0)).xyz);
-
-    vec2 noiseScale = vec2(800.0, 600.0);
-    vec3 randVec    = normalize(vec3(
-        hash(uv * noiseScale) * 2.0 - 1.0,
-        hash(uv * noiseScale + 0.5) * 2.0 - 1.0,
-        hash(uv * noiseScale + 1.0) * 2.0 - 1.0
-    ));
-    vec3 tangent   = normalize(randVec - viewNorm * dot(randVec, viewNorm));
-    vec3 bitangent = cross(viewNorm, tangent);
-
-    float radius = 0.75;
-    float bias   = 0.001;
-    float occlusion = 0.0;
-    const int numSamples = 8;
-
-    // HLSL-совместимый массив
-    vec3 kernel[8];
-    kernel[0] = vec3( 0.5381,  0.1856,  0.4319);
-    kernel[1] = vec3( 0.1379,  0.5462,  0.3187);
-    kernel[2] = vec3(-0.2451, -0.3746,  0.6220);
-    kernel[3] = vec3( 0.3746, -0.2451,  0.7218);
-    kernel[4] = vec3(-0.5462, -0.1379,  0.5590);
-    kernel[5] = vec3(-0.1856,  0.5381,  0.4763);
-    kernel[6] = vec3( 0.4319, -0.5381,  0.4745);
-    kernel[7] = vec3(-0.4319,  0.2451,  0.6400);
-
-    for (int i = 0; i < numSamples; ++i)
-    {
-        vec3 sampleDir = 
-            tangent   * kernel[i].x + 
-            bitangent * kernel[i].y + 
-            viewNorm  * kernel[i].z;
-
-        vec3 sampleViewPos = viewPos + sampleDir * radius;
-
-        vec4 clipPos = mul(u_proj, vec4(sampleViewPos, 1.0));
-        clipPos.xyz /= clipPos.w;
-        vec2 sampleUV = clipPos.xy * 0.5 + 0.5;
-        sampleUV.y = 1.0 - sampleUV.y;
-
-        if (sampleUV.x >= 0.0 && sampleUV.x <= 1.0 && 
-            sampleUV.y >= 0.0 && sampleUV.y <= 1.0)
-        {
-            float sampleDepth = texture2D(s_gBufferDepth, sampleUV).r;
-
-            vec4 clipSample = vec4(
-                sampleUV.x * 2.0 - 1.0,
-                (1.0 - sampleUV.y) * 2.0 - 1.0,
-                sampleDepth,
-                1.0
-            );
-            vec4 viewSample = mul(u_invProj, clipSample);
-            viewSample.xyz /= viewSample.w;
-
-            float rangeCheck = smoothstep(0.0, 1.0, 
-                radius / length(viewSample.xyz - viewPos));
-            
-            if (sampleViewPos.z > viewSample.z + bias)
-            {
-                occlusion += rangeCheck;
-            }
-        }
+float _occlusion(vec3 fragPos, vec3 viewNormal, vec2 uv) {
+    if (dot(viewNormal, -fragPos) < 0.0) {
+        viewNormal = -viewNormal;
     }
 
-    occlusion /= float(numSamples);
-    return occlusion;
+    int kernelSize = 16;
+
+    float radius    = 4.0;   // Ширина ореола тени (0.4 - 0.8)
+    float bias      = 0.0002; // Микро-порог (чем МЕНЬШЕ, тем ближе тень к щели)
+    float intensity = 1.5;   // Множитель силы (2.0 - 3.5)
+    float power     = 1.5;   // Контрастность: 1.0 = линейно, 2.0+ = сочные тёмные стыки
+
+    vec2 screenPos = uv * u_ScreenSize.xy;
+    float angle = getIGN(screenPos);
+    vec3 randDir = vec3(cos(angle), sin(angle), 0.0);
+
+
+
+    vec3 tangent = normalize(randDir - viewNormal * dot(randDir, viewNormal));
+    vec3 bitangent = cross(viewNormal, tangent);
+
+    float occlusion = 0.0;
+
+    for(int i = 0; i < kernelSize; i += 1)
+    {
+        vec3 s = samples[i];
+        vec3 sampleOffset = tangent * s.x + bitangent * s.y + viewNormal * s.z;
+        vec3 samplePos = fragPos + sampleOffset * radius;
+
+        vec4 offset = vec4(samplePos, 1.0);
+        offset = mul(u_proj, offset);
+        
+        float w = abs(offset.w) < 0.0001 ? 0.0001 : offset.w;
+        offset.xyz /= w;
+        
+        vec2 sampleUV;
+        sampleUV.x = offset.x * 0.5 + 0.5;
+        sampleUV.y = -offset.y * 0.5 + 0.5;
+
+        float rawDepth = texture2D(s_gBufferDepth, sampleUV).x;
+
+        if (rawDepth >= 0.9999) {
+            continue;
+        }
+
+        vec4 clipPos = vec4(sampleUV.x * 2.0 - 1.0, (1.0 - sampleUV.y) * 2.0 - 1.0, rawDepth, 1.0);
+        vec4 sceneViewPos = mul(u_invProj, clipPos);
+        sceneViewPos /= sceneViewPos.w;
+
+        float distScene = length(sceneViewPos.xyz);
+        float distSample = length(samplePos);
+
+        float isOccluded = (distScene < distSample - bias) ? 1.0 : 0.0;
+
+        float distBetween = length(sceneViewPos.xyz - fragPos);
+        float rangeCheck = smoothstep(radius, 0.0, distBetween);
+
+        occlusion += isOccluded * rangeCheck;
+    }
+    
+    float occNormalized = (occlusion / float(kernelSize)) * intensity;
+    float factor = clamp(1.0 - occNormalized, 0.0, 1.0);
+    
+    return pow(factor, power);
 }
+
+
+
+
 
 vec3 getSunLight(
     vec3 worldPos,
     vec3 cameraPos,
     vec3 normal,
     vec2 uv,
-    float roughness, float specularStrength, float Metalness
+    float roughness, float specularStrength, float Metalness,
+    vec3 viewPos, vec3 viewNormal
 ) {
     // Достаём различные переменные
     vec3 lightPosition = u_lightPos.xyz;
@@ -169,17 +193,19 @@ vec3 getSunLight(
     float ao = 1.0;
     float ao1 = 1.0;
     if (AOEnabled == 1.0) {
-        ao = calculateAO(
+        /*ao = calculateAO(
             uv,
             worldPos,
             normal
+        );*/
+        ao = _occlusion(
+            viewPos,
+            viewNormal,
+            uv
         );
-
-        // Более слабая версия
-        ao1 = mix(ao, 1.0, 0.75); 
     }
 
-    finalLightPower = max(clamp(finalLightPower * ao1, u_Ambient.x*ao1, 1.0), 0.0);
+    finalLightPower = max(clamp(finalLightPower*ao, u_Ambient.x*ao, 1.0), 0.0);
 
     vec3 diffuseComponent = finalLightPower * lightColor;
 
@@ -203,7 +229,7 @@ vec3 getSunLight(
         specularComponent = lightColor * specFactor * attenuation * ao;
     }
 
-    return diffuseComponent + specularComponent;//lerp(0.4, specularComponent, Metalness); 
+    return diffuseComponent + specularComponent*Metalness; 
 }
 
 
@@ -211,29 +237,48 @@ vec3 getSunLight(
 // Финальный рендер
 void main() {
     // v_texcoord0;
-    // vec3 cameraPos = mul(u_invView, vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+    
+    float depth = texture2D(s_gBufferDepth, v_texcoord0).x;
+    vec3 cameraPos = mul(u_invView, vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 
     vec4 albedo = texture2D(s_gBufferAlbedo, v_texcoord0);
     vec4 light = texture2D(s_gBufferLight, v_texcoord0);
+    vec3 worldPos = getPositionFromDepth(v_texcoord0, depth);
+    vec3 normal = normalize(texture2D(s_gBufferNormal, v_texcoord0).xyz * 2.0 - 1.0);
+
+    vec4 clipPos = vec4(v_texcoord0.x * 2.0 - 1.0, (1.0 - v_texcoord0.y) * 2.0 - 1.0, depth, 1.0);
+    vec4 viewPosBuf = mul(u_invProj, clipPos);
+    vec3 viewPos = viewPosBuf.xyz / viewPosBuf.w; 
+
+    vec3 viewNormal = normalize(mul((mat3)u_view, normal));
+    
+    // Тест: проверка матрицы
+    //vec3 matrixTest = abs(u_proj[3].xyz);
+    //gl_FragColor = light*vec4(matrixTest, 1.0);
+    //return;
     
     // Тест: только альбедо
     //gl_FragColor = albedo;
     //return;
+
+    // Тест: позиция
+    //gl_FragColor = vec4(abs(worldPos), 1.0);
+    //return;
     
+    // Тест: нормали
+    //gl_FragColor = vec4(normal, 1.0);
+    //return;
 
     // Тест: только свет
     //gl_FragColor = light;
     //return;
 
-    float depth = texture2D(s_gBufferDepth, v_texcoord0).x;
-    vec3 cameraPos = mul(u_invView, vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-
     // Материал
     vec4 material = texture2D(s_gBufferMaterial, v_texcoord0);
-    float Emissive = material.x;
-    float Roughness = material.y;
-    float Specular = material.z;
-    float Metalness = 0.0;//material.w;
+    float Emissive = material.r;
+    float Roughness = material.g;
+    float Specular = material.b;
+    float Metalness = material.a;
     
     vec4 finalColor = vec4(0.0, 0.0, 0.0, 1.0);
 
@@ -246,16 +291,16 @@ void main() {
         }
         finalColor = mix(finalColor, light, light.a);
     } else {
-        vec3 worldPos = getPositionFromDepth(v_texcoord0, depth);
-        vec3 normal = normalize(texture2D(s_gBufferNormal, v_texcoord0).xyz * 2.0 - 1.0);
-
         vec3 sunlight = getSunLight(
             worldPos, cameraPos, normal, v_texcoord0,
-            Roughness, Specular, Metalness
+            Roughness, Specular, Metalness,
+            viewPos, viewNormal
         );
-        
 
-        vec3 solidColor = albedo.rgb * (sunlight + light.rgb);
+        //vec3 solidColor = vec3(0.0, 0.0, Metalness);
+        vec3 solidColor = albedo.rgb * (1.0 - Metalness);
+
+        solidColor = solidColor * (sunlight + light.rgb);
         if (Emissive > 0.0) {
             solidColor = mix(solidColor, albedo.rgb, Emissive);
         }
