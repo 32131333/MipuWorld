@@ -22,6 +22,8 @@ uniform vec4 u_ScreenSize;
 uniform vec4 u_Ambient;
 uniform vec4 u_Brightness;
 
+uniform vec4 u_morningMidnightCol;
+
 vec3 getPositionFromDepth(vec2 uv, float depth)
 {
     vec4 clipPos = vec4(uv.x * 2.0 - 1.0, (1.0 - uv.y) * 2.0 - 1.0, depth, 1.0);
@@ -31,6 +33,48 @@ vec3 getPositionFromDepth(vec2 uv, float depth)
     
     vec4 worldPos = mul(u_invView, viewPos);
     return worldPos.xyz;
+}
+
+
+float getBrightness() {
+    float b = u_Brightness.x;
+
+    if (u_Brightness.y) {
+        if (u_lightPos.y < 0.1) {
+            b = mix(0.0, b, clamp(pow(1.0+u_lightPos.y, 3), 0.0, 1.0));
+        }
+    }
+    return b;
+}
+float getA() {
+    float a = u_Ambient.x;
+
+    if (u_Brightness.y && u_lightPos.y < 0.1) {
+        a = mix(min(0.12, u_Ambient.x), a, clamp(pow(1.0+u_lightPos.y, 3), 0.0, 1.0));
+    }
+    return a;
+}
+
+vec3 getWorldLightColor() {
+    vec3 lightColor    = u_lightColor.rgb * u_lightColor.a;
+
+    if (u_lightColor.a == 0.0) {
+        // Что-то в духе тинта
+        lightColor = mix(u_skyColor.rgb, vec3(1.0, 1.0, 1.0), 0.35);
+    }
+
+    if (u_Brightness.y) {  
+        vec3 lightPosition = u_lightPos.xyz;
+        float h = abs(lightPosition.y);
+
+        float phase = 0.75; // Фаза утра / заката
+        if (phase >= h) {
+            float d = clamp(phase - h, 0.0, 1.0);
+            lightColor = mix(lightColor, u_morningMidnightCol.rgb, pow(d, 4));
+        }
+    }
+
+    return lightColor;
 }
 
 vec3 getSkyColor(vec2 v, vec3 cameraPos) {
@@ -45,10 +89,38 @@ vec3 getSkyColor(vec2 v, vec3 cameraPos) {
     float atmosphericDepth = 0.1 / verticalLook;
 
     float horizonBlend = exp(-atmosphericDepth * (1.0 / horizontFactor));
-    
+
     horizonBlend = clamp(horizonBlend, 0.0, 1.0);
 
-    vec3 finalSkyColor = mix(u_skyHorizonColor.xyz, u_skyColor.xyz, horizonBlend);
+    float sunBlend = 0.0;
+
+
+    // Солнце и закат
+    vec3 lightPosition = u_lightPos.xyz;
+    vec3 hor = u_skyHorizonColor.xyz; 
+    vec3 sky = u_skyColor.xyz;
+
+    if (u_Brightness.z) sunBlend = mix(0.0, max(pow(pixelDir.y*u_lightPos.y+pixelDir.x*u_lightPos.x, 100), 0.0), clamp(pow(1.0+u_lightPos.y, 3), 0.0, 1.0));
+
+    if (u_Brightness.y) {
+        float h = abs(lightPosition.y);
+
+        if (u_lightPos.y < 0.2) {
+            //b = mix(0.0, b, 1.0+u_lightPos.y);
+            sky = mix(sky*0.1, sky, clamp(pow(1.0+u_lightPos.y, 3), 0.0, 1.0));
+            hor = mix(hor*0.1, hor, clamp(pow(1.0+u_lightPos.y, 3), 0.0, 1.0));
+        }
+
+        float phase = 0.8; // Фаза утра / заката
+        if (phase > h) {
+            float d = clamp(phase - h, 0.0, 1.0);
+            hor = mix(hor, u_morningMidnightCol.rgb, d);
+        }
+    }
+    
+    
+    vec3 finalSkyColor = mix(hor, sky, horizonBlend);
+    finalSkyColor = mix(finalSkyColor, vec3(1.0, 1.0, 1.0), sunBlend);
 
     return finalSkyColor;  
 }
@@ -167,15 +239,10 @@ vec3 getSunLight(
 ) {
     // Достаём различные переменные
     vec3 lightPosition = u_lightPos.xyz;
-    vec3 lightColor    = u_lightColor.rgb * u_lightColor.a;
-
-    if (u_lightColor.a == 0.0) {
-        // Что-то в духе тинта
-        lightColor = mix(u_skyColor.rgb, vec3(1.0, 1.0, 1.0), 0.35);
-    }
+    vec3 lightColor    = getWorldLightColor();
 
     vec3 lightDir = lightPosition;
-    float attenuation = u_lightPos.w * u_Brightness.x;
+    float attenuation = u_lightPos.w * getBrightness();
 
     // Солнечный / направленный
     // Срабатывает только 1 раз. Даже если дневной свет и выключен, он служит для большинство частей
@@ -205,7 +272,7 @@ vec3 getSunLight(
         );
     }
 
-    finalLightPower = max(clamp(finalLightPower*ao, u_Ambient.x*ao, 1.0), 0.0);
+    finalLightPower = max(clamp(finalLightPower*ao, getA()*ao, 1.0), 0.0);
 
     vec3 diffuseComponent = finalLightPower * lightColor;
 

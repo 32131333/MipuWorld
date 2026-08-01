@@ -190,6 +190,10 @@ namespace {
             "b", &Color4::b,
             "a", &Color4::a,
 
+            sol::meta_function::addition, &Color4::operator+,
+            sol::meta_function::subtraction, &Color4::operator-,
+            sol::meta_function::multiplication, &Color4::operator*,
+            sol::meta_function::equal_to, &Color4::operator==,
             sol::meta_function::to_string, &Color4::toHEXString,
             "toHEXString", &Color4::toHEXString
         );

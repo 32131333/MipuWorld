@@ -47,5 +47,49 @@ struct Color4 {
 		}
 		return {r, g, b, a};
 	}
+
+	Color4 operator*(const float& d) const {
+		return {
+			static_cast<uint8_t>(std::round(r*d)),
+			static_cast<uint8_t>(std::round(g*d)),
+			static_cast<uint8_t>(std::round(b*d)),
+			static_cast<uint8_t>(std::round(a*d))
+		};
+	}
+
+	Color4 operator+(const Color4& o) const {
+		return {
+			static_cast<uint8_t>(r+o.r),
+			static_cast<uint8_t>(g+o.g),
+			static_cast<uint8_t>(b+o.b),
+			static_cast<uint8_t>(a+o.a)
+		};
+	}
+
+	Color4 operator-(const Color4& o) const {
+		return { 
+			static_cast<uint8_t>(r-o.r),
+			static_cast<uint8_t>(g-o.g),
+			static_cast<uint8_t>(b-o.b),
+			static_cast<uint8_t>(a-o.a)
+		};
+	}
+
+	Color4 lerp(const Color4& o, const float& k) const {
+		return (*this) + (o-(*this))*k;
+	}
+
+	bool operator==(const Color4& o) const {
+		return (
+			r==o.r
+			&&
+			g==o.g
+			&&
+			b==o.b
+			&&
+			a==o.a
+		);
+	}
+
 	static Color4 zero() { return { 0, 0, 0, 255 }; };
 };

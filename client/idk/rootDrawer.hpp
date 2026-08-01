@@ -270,10 +270,13 @@ void DrawLighting(Instance* Lighting) {
     SunColor = std::get<Color4>(Lighting->getCorrectlyProperty(PropertyID::WorldLightColor));
     int WorldLightHeadingDegrees = std::get<int>(Lighting->getCorrectlyProperty(PropertyID::WorldLightHeadingDegrees));
     bool AmbientOcclusion = std::get<bool>((*Lighting)[PropertyID::AmbientOcclusion]);
+    bool DayCycle = std::get<bool>((*Lighting)[PropertyID::DayCycle]);
+    bool SunEnabled = std::get<bool>((*Lighting)[PropertyID::SunEnabled]);
+    Color4 MorningOrMidnightHorizonColor = std::get<Color4>((*Lighting)[PropertyID::MorningOrMidnightHorizonColor]);
 
     SunDirection = lightDir(time, WorldLightHeadingDegrees);
     
-    float brightnessData[4] = { Brightness, 0.0f, 0.0f, 0.0f };
+    float brightnessData[4] = { Brightness, DayCycle ? 1.0f : 0.0f, SunEnabled ? 1.0f : 0.0f, 0.0f };
     float ambientData[4]    = {
         Ambient, 
         AmbientOcclusion ? 1.0f : 0.0f,
@@ -291,6 +294,12 @@ void DrawLighting(Instance* Lighting) {
         horizonColor.b/255.0f,
         horizonColor.a/255.0f
     };
+    float horizon1ColorData[4] = {
+        MorningOrMidnightHorizonColor.r/255.0f,
+        MorningOrMidnightHorizonColor.g/255.0f,
+        MorningOrMidnightHorizonColor.b/255.0f,
+        MorningOrMidnightHorizonColor.a/255.0f
+    };
     float fogData[4] = {
         fogEnabled ? 1.0f : 0.0f,
         fogStart, fogEnd, 0.0
@@ -306,6 +315,7 @@ void DrawLighting(Instance* Lighting) {
     bgfx::setUniform(u_Ambient, ambientData);
     bgfx::setUniform(u_SkyColor, skyColorData);
     bgfx::setUniform(u_SkyHorizonColor, horizonColorData);
+    bgfx::setUniform(u_morningMidnightCol, horizon1ColorData);
     bgfx::setUniform(u_FogData, fogData);
     bgfx::setUniform(u_FogColor, fogColorData);
 }

@@ -27,6 +27,7 @@ bgfx::UniformHandle u_MeshParams = BGFX_INVALID_HANDLE;
 
 bgfx::UniformHandle u_SkyColor = BGFX_INVALID_HANDLE;
 bgfx::UniformHandle u_SkyHorizonColor = BGFX_INVALID_HANDLE;
+bgfx::UniformHandle u_morningMidnightCol = BGFX_INVALID_HANDLE;
 
 bgfx::UniformHandle u_FogData = BGFX_INVALID_HANDLE;
 bgfx::UniformHandle u_FogColor = BGFX_INVALID_HANDLE;
@@ -118,6 +119,7 @@ void initializeUniformHandle() {
 
     u_SkyColor = bgfx::createUniform("u_skyColor", bgfx::UniformType::Vec4);
     u_SkyHorizonColor = bgfx::createUniform("u_skyHorizonColor", bgfx::UniformType::Vec4);
+    u_morningMidnightCol = bgfx::createUniform("u_morningMidnightCol", bgfx::UniformType::Vec4);
 
     u_FogData = bgfx::createUniform("u_FogData", bgfx::UniformType::Vec4);
     u_FogColor = bgfx::createUniform("u_FogColor", bgfx::UniformType::Vec4);

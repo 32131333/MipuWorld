@@ -44,6 +44,9 @@ class Lighting : public Instance {
 			registerProperty("WorldLightColor", Color4{255, 255, 255, 255});
 			registerProperty("WorldLightHeadingDegrees", 0);
 
+			registerProperty(PropertyID::DayCycle, true);
+			registerProperty(PropertyID::SunEnabled, true);
+			registerProperty(PropertyID::MorningOrMidnightHorizonColor, Color4{235, 84, 2});
 			/*registerProperty("SkyTopColor", Color4{135, 206, 235, 255});
 			registerProperty("SkyHorizonColor", Color4{255, 137, 33, 255});
 			registerProperty("SkyBottomColor", Color4{102, 86, 71, 255});
