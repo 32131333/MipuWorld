@@ -11,6 +11,8 @@ uniform vec4 u_MeshParams;
 uniform vec4 u_morningMidnightCol;
 
 SAMPLER2D(s_MeshTexture, 0);
+SAMPLER2D(s_MeshMaterialMap, 1);
+SAMPLER2D(s_MeshEmissiveMap, 3);
 
 float getBrightness() {
     float b = u_Brightness.x;

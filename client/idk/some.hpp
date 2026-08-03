@@ -48,7 +48,11 @@ bgfx::VertexLayout PosTexCoordVertex::ms_layout;
 struct Mesh {
     bgfx::VertexBufferHandle vert = BGFX_INVALID_HANDLE;
     bgfx::IndexBufferHandle indx = BGFX_INVALID_HANDLE;
-    bgfx::TextureHandle texture = BGFX_INVALID_HANDLE;
+    bgfx::TextureHandle texture = BGFX_INVALID_HANDLE;     // альбедо, или просто текстура
+    bgfx::TextureHandle materialMap = BGFX_INVALID_HANDLE; // текстура материала формата metallic-roughness
+    bgfx::TextureHandle normalMap = BGFX_INVALID_HANDLE;   // карта нормалей
+    bgfx::TextureHandle emissiveMap = BGFX_INVALID_HANDLE; // карта самосвечения/излучения
+    float emissiveFactor[4] = {0.0f, 0.0f, 0.0f, 0.0f};    // фактор самоизлучения. Я не знаю, используется ли четвертый канал, но bgfx в юниформах обычно принимает тоьлко vec4 или sampler
 
     template <size_t N, size_t M>
     static Mesh create(const PosColorVertex (&vertices)[N], const uint16_t (&indices)[M]) {
@@ -77,18 +81,30 @@ struct Mesh {
         return m;
     }
 
-    void draw(bgfx::UniformHandle s_texture, bgfx::UniformHandle u_meshData) const {
+    void draw(bgfx::UniformHandle s_texture, bgfx::UniformHandle u_meshData, bgfx::UniformHandle s_normaltexture, bgfx::UniformHandle s_materialtexture, bgfx::UniformHandle s_emissivetexture, bgfx::UniformHandle u_meshemissive) const {
         bgfx::setVertexBuffer(0, vert);
         bgfx::setIndexBuffer(indx);
 
         float meshData[4] = {
             bgfx::isValid(texture) ? 1.0f : 0.0f,
-            0.0f, 0.0f, 0.0f
+            bgfx::isValid(materialMap) ? 1.0f : 0.0f, 
+            bgfx::isValid(normalMap) ? 1.0f : 0.0f,
+            (bgfx::isValid(emissiveMap) || (emissiveFactor[0] > 0.0f || emissiveFactor[1] > 0.0f || emissiveFactor[2] > 0.0f || emissiveFactor[3] > 0.0f)) ? 1.0f : 0.0f
         };
         bgfx::setUniform(u_meshData, meshData);
 
         if (bgfx::isValid(texture)) {
             bgfx::setTexture(0, s_texture, texture);
+        }
+        if (bgfx::isValid(materialMap)) {
+            bgfx::setTexture(1, s_materialtexture, materialMap);
+        }
+        if (bgfx::isValid(normalMap)) {
+            bgfx::setTexture(2, s_normaltexture, normalMap);
+        }
+        if (bgfx::isValid(emissiveMap)) {
+            bgfx::setTexture(3, s_emissivetexture, normalMap);
+            bgfx::setUniform(u_meshemissive, emissiveFactor);
         }
     }
     void set() {
@@ -503,7 +519,7 @@ std::vector<Mesh> initiliazePrimitives() {
 // Загрузка текстуры (требуется stb_image или аналогичный декодер)
 // Если stb_image не используется, вернётся невалидный хэндл
 
-static bgfx::TextureHandle loadTexture(const tinygltf::Model& model, int textureIndex) {
+static bgfx::TextureHandle loadTexture(const tinygltf::Model& model, int textureIndex, bool sRGBMode = false) {
     if (textureIndex < 0 || textureIndex >= static_cast<int>(model.textures.size()))
         return BGFX_INVALID_HANDLE;
 
@@ -536,6 +552,8 @@ static bgfx::TextureHandle loadTexture(const tinygltf::Model& model, int texture
             } else if (sampler.wrapT == 33648) {
                 flags |= BGFX_SAMPLER_V_MIRROR;
             }
+
+            if (sRGBMode) flags |= BGFX_TEXTURE_SRGB;
         }
 
         return bgfx::createTexture2D(
@@ -555,6 +573,7 @@ static void processNode(
     std::vector<Mesh>& loadedMeshes) 
 {
     if (nodeIdx < 0 || nodeIdx >= static_cast<int>(model.nodes.size())) return;
+    std::unordered_map<int, bgfx::TextureHandle> texturesByIndex;
 
     const auto& node = model.nodes[nodeIdx];
     
@@ -653,7 +672,57 @@ static void processNode(
                 const auto& mat = model.materials[primitive.material];
                 int baseColorTexIdx = mat.pbrMetallicRoughness.baseColorTexture.index;
                 if (baseColorTexIdx >= 0) {
-                    newMesh.texture = loadTexture(model, baseColorTexIdx);
+                    auto it = texturesByIndex.find(baseColorTexIdx);
+                    if (it != texturesByIndex.end()) {
+                        newMesh.texture = it->second;
+                    } 
+                    else {
+                        newMesh.texture = loadTexture(model, baseColorTexIdx, true);
+                        texturesByIndex[baseColorTexIdx] = newMesh.texture;
+                    }
+                }
+
+                // Карта нормалей и материала
+                int normalTexIndex = mat.normalTexture.index;
+                int metallicRoughnessTexIndex = mat.pbrMetallicRoughness.metallicRoughnessTexture.index;
+
+                if (normalTexIndex >= 0) {
+                    auto it = texturesByIndex.find(normalTexIndex);
+                    if (it != texturesByIndex.end()) {
+                        newMesh.normalMap = it->second;
+                    } 
+                    else {
+                        newMesh.normalMap = loadTexture(model, normalTexIndex, false);
+                        texturesByIndex[normalTexIndex] = newMesh.normalMap;
+                    }
+                }
+                if (metallicRoughnessTexIndex >= 0) {
+                    auto it = texturesByIndex.find(metallicRoughnessTexIndex);
+                    if (it != texturesByIndex.end()) {
+                        newMesh.materialMap = it->second;
+                    } 
+                    else {
+                        newMesh.materialMap = loadTexture(model, metallicRoughnessTexIndex, false);
+                        texturesByIndex[metallicRoughnessTexIndex] = newMesh.materialMap;
+                    }
+                }
+
+
+                // Самосвечение
+                int emissiveTexIndex = mat.emissiveTexture.index;
+                newMesh.emissiveFactor[0] = mat.emissiveFactor[0];
+                newMesh.emissiveFactor[1] = mat.emissiveFactor[1];
+                newMesh.emissiveFactor[2] = mat.emissiveFactor[2];
+
+                if (emissiveTexIndex >= 0) {
+                    auto it = texturesByIndex.find(emissiveTexIndex);
+                    if (it != texturesByIndex.end()) {
+                        newMesh.emissiveMap = it->second;
+                    } 
+                    else {
+                        newMesh.emissiveMap = loadTexture(model, emissiveTexIndex, true);
+                        texturesByIndex[emissiveTexIndex] = newMesh.emissiveMap;
+                    }
                 }
             }
 

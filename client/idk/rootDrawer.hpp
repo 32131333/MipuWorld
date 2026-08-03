@@ -115,7 +115,7 @@ void DrawPart(Instance* Part, bool t = false, int vid = 0) {
             bgfx::setTransform(glm::value_ptr(m));
             setPartDrawState(false, t);
 
-            meshes[i].draw(s_MeshTexture, u_MeshParams);
+            meshes[i].draw(s_MeshTexture, u_MeshParams, s_MeshMaterialMap, s_MeshNormalMap, s_MeshEmissiveMap, u_MeshEmissiveFactor);
             bgfx::submit(vid, *shdr);
         }
     } else {
@@ -125,7 +125,7 @@ void DrawPart(Instance* Part, bool t = false, int vid = 0) {
         // А вот здесь совсем примитивные (Part и BasePart)
         auto& primitives = Meshes.at("Primitive");
         int i = primitiveType >= primitives.size() ? 0 : primitiveType;
-        primitives[i].draw(s_MeshTexture, u_MeshParams);
+        primitives[i].draw(s_MeshTexture, u_MeshParams, s_MeshMaterialMap, s_MeshNormalMap, s_MeshEmissiveMap, u_MeshEmissiveFactor);
         
         bgfx::submit(vid, *shdr);
     }
@@ -245,7 +245,7 @@ void DrawInstancing(Mesh* m, bool t, int vid = 0) {
             inst[i].transform[15] = Metalness; // i_data3.w
         }
 
-        m->draw(s_MeshTexture, u_MeshParams);
+        m->draw(s_MeshTexture, u_MeshParams, s_MeshMaterialMap, s_MeshNormalMap, s_MeshEmissiveMap, u_MeshEmissiveFactor);
 
         bgfx::setInstanceDataBuffer(&idb);
 

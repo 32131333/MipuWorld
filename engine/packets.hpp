@@ -40,7 +40,7 @@ enum class PropertyID : uint8_t {
     Intensity, Radius, EnableWorldLight, WorldLightColor, WorldLightHeadingDegrees,
     AmbientOcclusion, InnerCutoff, OuterCutoff, CollisionShapeType,
     Content, Enabled, Side,
-    DayCycle
+    DayCycle, SunEnabled, MorningOrMidnightHorizonColor
 };
 
 enum class StrictPropertyType : uint8_t {

@@ -80,6 +80,13 @@ class MeshPart : public BasePart, public UsingAssets {
 
 			registerProperty(PropertyID::ForcePhysicsBodyToPrimitive, false);
 
+			// Ставим значения по-умолчанию в единицу для лучшего импорта собственных моделей
 			setProperty(PropertyID::Size, Vec3{1, 1, 1});
+			//setProperty(PropertyID::Emissive,  1.0f); // emissive является глобальным ползунком
+			//setProperty(PropertyID::Roughness, 1.0f); // roughness заменяется
+			//setProperty(PropertyID::Metalness, 1.0f); // metalness заменяется
+			
+			//setProperty(PropertyID::Color, Color4{255, 255, 255, 255}); // цвет не управляется
+			//setProperty(PropertyID::Specular,  1.0f); // specular не управляется
 		}
 };

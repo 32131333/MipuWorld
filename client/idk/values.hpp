@@ -23,6 +23,10 @@ bgfx::UniformHandle s_gBufferMaterial = BGFX_INVALID_HANDLE;
 bgfx::UniformHandle s_gBufferLight = BGFX_INVALID_HANDLE;
 
 bgfx::UniformHandle s_MeshTexture = BGFX_INVALID_HANDLE;
+bgfx::UniformHandle s_MeshMaterialMap = BGFX_INVALID_HANDLE;
+bgfx::UniformHandle s_MeshNormalMap = BGFX_INVALID_HANDLE;
+bgfx::UniformHandle s_MeshEmissiveMap = BGFX_INVALID_HANDLE;
+bgfx::UniformHandle u_MeshEmissiveFactor = BGFX_INVALID_HANDLE;
 bgfx::UniformHandle u_MeshParams = BGFX_INVALID_HANDLE;
 
 bgfx::UniformHandle u_SkyColor = BGFX_INVALID_HANDLE;
@@ -115,6 +119,10 @@ void initializeUniformHandle() {
     s_gBufferLight = bgfx::createUniform("s_gBufferMaterial",  bgfx::UniformType::Sampler);
 
     s_MeshTexture = bgfx::createUniform("s_MeshTexture",  bgfx::UniformType::Sampler);
+    s_MeshMaterialMap = bgfx::createUniform("s_MeshMaterialMap",  bgfx::UniformType::Sampler);
+    s_MeshNormalMap = bgfx::createUniform("s_MeshNormalMap",  bgfx::UniformType::Sampler);
+    s_MeshEmissiveMap = bgfx::createUniform("s_MeshEmissiveMap",  bgfx::UniformType::Sampler);
+    u_MeshEmissiveFactor = bgfx::createUniform("u_MeshEmissiveFactor", bgfx::UniformType::Vec4);
     u_MeshParams = bgfx::createUniform("u_MeshParams", bgfx::UniformType::Vec4);
 
     u_SkyColor = bgfx::createUniform("u_skyColor", bgfx::UniformType::Vec4);

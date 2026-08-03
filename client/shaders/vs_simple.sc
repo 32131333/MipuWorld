@@ -3,9 +3,12 @@ $output v_color0, v_normal, v_texcoord0, v_material0
 
 #include <bgfx_shader.sh>
 
+SAMPLER2D(s_MeshNormalMap, 2);
+
 uniform vec4 u_color;
 uniform vec4 u_Material; 
 uniform vec4 u_ScreenSize;
+uniform vec4 u_MeshParams;
 
 void main()
 {
@@ -56,7 +59,13 @@ void main()
     }
 
     gl_Position = mul(u_viewProj, mul(modelMatrix, vec4(a_position, 1.0)));
-    v_normal = mul(modelMatrix, vec4(a_normal, 0.0)).xyz;
+    
+    if (u_MeshParams.z == 0.0) {
+        v_normal = mul(modelMatrix, vec4(a_normal, 0.0)).xyz;
+    } else {
+        v_normal = mul(modelMatrix, vec4(texture2DLod(s_MeshNormalMap, a_texcoord0, 0.0).xyz * 2.0 - 1.0, 0.0)).xyz;
+    }
+
     v_texcoord0 = a_texcoord0;
 
     //metalness = 0.0;
