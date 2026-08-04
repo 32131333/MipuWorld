@@ -4,6 +4,7 @@
 
 #include <string>
 #include <magic_enum.hpp>
+#include <variant>
 
 #include "../structures/coords.hpp"
 #include "../structures/color.hpp"
@@ -18,7 +19,8 @@
     X(Color4) \
     X(Vec3) \
     X(Rotation) \
-    X(InstancePointer)
+    X(InstancePointer) \
+    X(PartTouchedInfo)
 
 sol::object ____InstanceGetProperty(sol::this_state ts, Instance* self, PropertyID id, bool lerping) {
     PropertyValue* val = self->getVariantProperty(id, lerping, false);
@@ -84,6 +86,16 @@ Variant any_to_variant_impl(const std::any& a) {
     throw std::runtime_error("Unsupported type in std::any");
 }
 
+
+// PropertyValue не может передать все значения, поэтому мне нужно объявить полный набор используемых значений в скриптовой части
+using _ScriptingUsingTypes = std::variant<
+    std::string, int, float,
+#define X(name) name, 
+    SOL_REGISTERED_USERDATAS
+#undef X
+    bool, std::nullptr_t
+>;
+
 template<typename VariantType>
 VariantType any_to_variant(const std::any& a) {
     if (!a.has_value()) {
@@ -98,6 +110,12 @@ VariantType any_to_variant(const std::any& a) {
     // но если сущестуют, я лучше их передам, как строки из C++
     if (a.type() == typeid(const char*)) {
         return std::string(std::any_cast<const char*>(a));
+    }
+
+    // Если передан какой-нибудь неожиданный инстанс
+    if (a.type() == typeid(Instance*)) {
+        Instance* i = std::any_cast<Instance*>(a);
+        return InstancePointer{ i->InstanceID };
     }
 
     if (a.type() == typeid(int)) {
@@ -248,6 +266,24 @@ namespace {
             )
         );
 
+
+
+        // Вспомогательные структуры, их необязательно регистрировать
+        // Ток стоит не забывать добавить их в SOL_REGISTERED_USERDATAS
+        // для передачи в скриптах
+        state.new_usertype<PartTouchedInfo>(
+            "PartTouchedInfo",
+            sol::no_constructor,
+
+            "in1", &PartTouchedInfo::in1,
+            "in2", &PartTouchedInfo::in2,
+            "worldSpaceNormal", &PartTouchedInfo::worldSpaceNormal,
+            "penetrationDepth", &PartTouchedInfo::penetrationDepth
+        );
+
+
+
+
         // Самый базовый класс Instance
         /*state.new_usertype<Instance>(
             "Instance",
@@ -391,11 +427,11 @@ namespace {
                 auto c = this_signal.connect_any([f = std::move(func)](const std::vector<std::any>& args) mutable {
                     // Заворачиваем ВСЁ внутрь try, чтобы ни одно исключение C++ не утекло в стек
                     try {
-                        std::vector<PropertyValue> vals;
+                        std::vector<_ScriptingUsingTypes> vals;
                         vals.reserve(args.size());
 
                         for (const auto& a : args) {
-                            vals.push_back(any_to_variant<PropertyValue>(a));
+                            vals.push_back(any_to_variant<_ScriptingUsingTypes>(a));
                         }
 
                         sol::protected_function_result r = f(sol::as_args(vals));

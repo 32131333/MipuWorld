@@ -17,6 +17,8 @@
 #include <thread>
 #include <iostream>
 #include <stdexcept>
+#include <queue>
+#include <mutex>
 
 #include "../instance/Instance.hpp"
 #include "../instance/assetmanager/assetmanager.hpp"
@@ -94,6 +96,179 @@ public:
     }
 };
 
+
+class mpJtContactListener : public JPH::ContactListener
+{
+public:
+    std::unordered_map<JPH::BodyID, uint64_t> thatimaybeknowiuaebheuiwuiwub;
+    mpJtContactListener() {}
+
+    virtual void OnContactAdded(const JPH::Body &inBody1, const JPH::Body &inBody2, const JPH::ContactManifold &inManifold, JPH::ContactSettings &ioSettings) override
+    {
+        JPH::BodyID id1 = inBody1.GetID();
+        JPH::BodyID id2 = inBody2.GetID();
+
+        Instance* i1 = reinterpret_cast<Instance*>(inBody1.GetUserData());
+        Instance* i2 = reinterpret_cast<Instance*>(inBody2.GetUserData());
+
+        TriggerGameContactEvent(id1, id2, i1, i2, inManifold);
+    }
+
+virtual void OnContactRemoved(const JPH::SubShapeIDPair &inSubShapePair) override
+    {
+        JPH::BodyID bdid1 = inSubShapePair.GetBody1ID();
+        JPH::BodyID bdid2 = inSubShapePair.GetBody2ID();
+
+        uint64_t iid1 = 0;
+        uint64_t iid2 = 0;
+        bool found1 = false;
+        bool found2 = false;
+
+        {
+            std::lock_guard<std::mutex> lock(queueMtx);
+
+            auto it1 = thatimaybeknowiuaebheuiwuiwub.find(bdid1);
+            if (it1 != thatimaybeknowiuaebheuiwuiwub.end()) {
+                iid1 = it1->second;
+                found1 = true;
+                thatimaybeknowiuaebheuiwuiwub.erase(it1);
+            }
+
+            auto it2 = thatimaybeknowiuaebheuiwuiwub.find(bdid2);
+            if (it2 != thatimaybeknowiuaebheuiwuiwub.end()) {
+                iid2 = it2->second;
+                found2 = true;
+                thatimaybeknowiuaebheuiwuiwub.erase(it2);
+            }
+        }
+
+        if (found1 && found2)
+        {
+            TriggerGameContactRemovedEvent(iid1, iid2);
+        }
+    }
+
+    void handleQueues() {
+        // Вызывается только после симуляции Jolt. Поэтому есть ли смысл использовать потокобезопасные методы?
+        if (touchingQueue.empty() && unTouchingQueue.empty()) return;
+        
+        std::queue<PartTouchedInfo> localTouching;
+        std::queue<std::pair<uint64_t, uint64_t>> localUnTouching;
+
+        {
+            std::lock_guard<std::mutex> lock(queueMtx);
+            std::swap(touchingQueue, localTouching);
+            std::swap(unTouchingQueue, localUnTouching);
+        }
+
+        
+
+        while (!localTouching.empty()) {
+            auto p = localTouching.front();
+
+            BasePart* p1 = static_cast<BasePart*>(p.p1);
+            BasePart* p2 = static_cast<BasePart*>(p.p2);
+
+            
+            p1->addTouched(p);
+
+            auto reversed_p = p;
+            reversed_p.p1 = p.p2;
+            reversed_p.p2 = p.p1;
+            reversed_p.in1 = p.in2;
+            reversed_p.in2 = p.in1;
+
+            reversed_p.worldSpaceNormal = p.worldSpaceNormal * -1;
+            
+            p2->addTouched(reversed_p);
+
+            localTouching.pop();
+        }
+        while (!localUnTouching.empty()) {
+            // Если один из объектов всё-таки был удалён, заместо него будет nullptr
+            auto p = localUnTouching.front();
+
+            BasePart* i1 = static_cast<BasePart*>(Instance::findInstanceByID(p.first));
+            BasePart* i2 = static_cast<BasePart*>(Instance::findInstanceByID(p.second));
+
+
+        // Даже если объекты уже и удалены
+        // они будут просто помечены, как мертвые
+        // следоватлеьно, просто исчезнут из памяти
+        // минуя утечку
+            if (i2) {
+                if (i1) {
+                    i2->removeTouched(i1);
+                } else {
+                    i2->removeDeadTouching(p.first);
+                }
+            }
+            if (i1) {
+                if (i2) {
+                    i1->removeTouched(i2);
+                } else {
+                    i1->removeDeadTouching(p.second);
+                }
+            }
+
+            localUnTouching.pop();
+        }
+    }
+
+private:
+    std::mutex queueMtx;
+    std::queue<PartTouchedInfo> touchingQueue;
+    std::queue<std::pair<uint64_t, uint64_t>> unTouchingQueue;
+
+    void TriggerGameContactEvent(JPH::BodyID bdid1, JPH::BodyID bdid2, Instance* obj1, Instance* obj2, const JPH::ContactManifold &manifold) 
+    {
+        PartTouchedInfo p;
+        p.p1 = obj1;
+        p.p2 = obj2;
+
+        
+        size_t pointCount = manifold.mRelativeContactPointsOn1.size();
+        p.in1.reserve(pointCount);
+        p.in2.reserve(pointCount);
+
+        for (size_t i = 0; i < pointCount; ++i)
+        {
+            JPH::Vec3 pt1 = manifold.GetWorldSpaceContactPointOn1(i);
+            p.in1.push_back(Vec3{ pt1.GetX(), pt1.GetY(), pt1.GetZ() });
+
+            JPH::Vec3 pt2 = manifold.GetWorldSpaceContactPointOn2(i);
+            p.in2.push_back(Vec3{ pt2.GetX(), pt2.GetY(), pt2.GetZ() });
+        }
+
+        // Если по какой-то причине Jolt не вернул точки
+        if (pointCount == 0) {
+            p.in1.push_back(Vec3{0,0,0});
+            p.in2.push_back(Vec3{0,0,0});
+        }
+
+        p.penetrationDepth = manifold.mPenetrationDepth;
+
+        p.worldSpaceNormal = Vec3{
+            manifold.mWorldSpaceNormal.GetX(),
+            manifold.mWorldSpaceNormal.GetY(),
+            manifold.mWorldSpaceNormal.GetZ()
+        };
+
+        {
+            std::lock_guard<std::mutex> lock(queueMtx);
+            touchingQueue.push(p);
+            thatimaybeknowiuaebheuiwuiwub[bdid1] = obj1->InstanceID; // карочи лучше я запишу инстанс айди так как указатеиль может стать висячим а удаляяять мне лень я хочу сдохнуит
+            thatimaybeknowiuaebheuiwuiwub[bdid2] = obj2->InstanceID;
+        }
+    }
+
+void TriggerGameContactRemovedEvent(uint64_t iid1, uint64_t iid2) 
+{
+    std::lock_guard<std::mutex> lock(queueMtx);
+    unTouchingQueue.push({iid1, iid2});
+}
+};
+
 class mpJtWorld {
     private:
         const JPH::uint cMaxBodies = 65536;
@@ -118,6 +293,8 @@ class mpJtWorld {
         BPLayerInterfaceImpl* broad_phase_layer_interface = nullptr;
         ObjectVsBroadPhaseLayerFilterImpl* object_vs_broad_phase_layer_filter = nullptr;
         ObjectLayerPairFilterImpl* object_vs_object_layer_filter = nullptr;
+
+        mpJtContactListener* mpjtcontact = nullptr;
 
         JPH::PhysicsSystem PhysicsSystem;
 
@@ -145,6 +322,10 @@ class mpJtWorld {
                            *this->broad_phase_layer_interface, 
                            *this->object_vs_broad_phase_layer_filter, 
                            *this->object_vs_object_layer_filter);
+            
+            this->mpjtcontact = new mpJtContactListener();
+            this->PhysicsSystem.SetContactListener(this->mpjtcontact);
+
             std::cout << "4" << std::endl;
         }
 
@@ -529,6 +710,8 @@ class mpJtWorld {
                 JPH::Vec3 rotvel = body_interface.GetAngularVelocity(bodyID);
                 part->setProperty("RotVelocity", Vec3{rotvel.GetX() * meters2my, rotvel.GetY() * meters2my, rotvel.GetZ() * meters2my}, true, false, "phystick");
             }
+
+            this->mpjtcontact->handleQueues();
         }
 
         void applyImpulseToBody(Instance* part, Vec3 p) {

@@ -15,23 +15,6 @@ class PlayerCamera;
 class UserInputService : public Instance {
     public:
         std::unordered_set<std::string> pressedKeys;
-        UserInputService() : Instance() {
-            classNames.push_back("UserInputService");
-
-            registerProperty(PropertyID::Camera, InstancePointer::zero()); // InstanceID от камеры, которым мы будем манипулировать
-            // Это не реализация от ИИ, ни от никого, я просто не знаю, как иначе связать
-
-            destroyable = false;
-            saveable = false;
-        };
-
-        Signal<const std::string&, bool> onKeyInput;
-
-        int mouseX = 0;
-        int mouseY = 0;
-        float normalizedMouseX = 0.0f;
-        float normalizedMouseY = 0.0f;
-
         std::unordered_set<uint8_t> PressedMouseButtons;
         /*
         1 - левая кнопка мыщи
@@ -44,6 +27,29 @@ class UserInputService : public Instance {
         Signal<int, int, float, float> onMouseMove;
         Signal<uint8_t> onMouseUp;
         Signal<uint8_t> onMouseDown;
+        
+        Signal<const std::string&, bool> onKeyInput;
+
+
+        UserInputService() : Instance() {
+            classNames.push_back("UserInputService");
+
+            registerProperty(PropertyID::Camera, InstancePointer::zero());
+
+            destroyable = false;
+            saveable = false;
+
+            RegisterSignal("onKeyInput", static_cast<SoRawSignal*>(&onKeyInput));
+            RegisterSignal("onMouseUp", static_cast<SoRawSignal*>(&onMouseUp));
+            RegisterSignal("onMouseDown", static_cast<SoRawSignal*>(&onMouseDown));
+            RegisterSignal("onMouseMove", static_cast<SoRawSignal*>(&onMouseMove));
+        };
+
+
+        int mouseX = 0;
+        int mouseY = 0;
+        float normalizedMouseX = 0.0f;
+        float normalizedMouseY = 0.0f;
 
         bool isMouseButtonPressed(uint8_t Key) {
             return PressedMouseButtons.count(Key) > 0;

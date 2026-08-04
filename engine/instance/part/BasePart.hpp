@@ -5,13 +5,28 @@
 #include <string>
 #include <vector>
 #include <algorithm>
+#include <unordered_set>
 
 #include "../../structures/coords.hpp"
 #include "../../structures/color.hpp"
 
+struct PartTouchedInfo {
+	Instance* p1 = nullptr;
+	Instance* p2 = nullptr;
+	std::vector<Vec3> in1;
+	std::vector<Vec3> in2;
+	Vec3 worldSpaceNormal{0.0, 0.0, 0.0};
+	float penetrationDepth = 0.0;
+};
+
 class BasePart : public Instance {
 	public:
 		std::vector<Instance*> Constraints;
+		std::unordered_set<uint64_t> Touching;
+
+		Signal<Instance*, PartTouchedInfo> touched;
+		Signal<Instance*> untouched;
+
 		BasePart() : Instance() {
 			//className = "BasePart";
 			classNames.push_back("BasePart");
@@ -39,6 +54,9 @@ class BasePart : public Instance {
 			// Физические свойсва материала
 			registerProperty(PropertyID::Friction, 0.2f);
 			registerProperty(PropertyID::Restitution, 0.1f);
+
+			RegisterSignal("touched", static_cast<SoRawSignal*>(&touched));
+			RegisterSignal("untouched", static_cast<SoRawSignal*>(&untouched));
 		}
 		void addConstraint(Instance* c) {
 			if (c->isA("Constraint")) {
@@ -55,6 +73,21 @@ class BasePart : public Instance {
 					++it;
 				}
 			}
+		}
+
+		void addTouched(const PartTouchedInfo& p) {
+			if (this->Touching.count(p.p2->InstanceID)) return;
+			this->Touching.insert(p.p2->InstanceID);
+			touched.fire(p.p2, p);
+		}
+		void removeTouched(Instance* p) {
+			if (this->Touching.count(p->InstanceID)) {
+				this->Touching.erase(p->InstanceID);
+				untouched.fire(p);
+			}
+		}
+		void removeDeadTouching(uint64_t iid) {
+			this->Touching.erase(iid);
 		}
 };
 
