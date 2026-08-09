@@ -39,10 +39,10 @@ class UserInputService : public Instance {
             destroyable = false;
             saveable = false;
 
-            RegisterSignal("onKeyInput", static_cast<SoRawSignal*>(&onKeyInput));
-            RegisterSignal("onMouseUp", static_cast<SoRawSignal*>(&onMouseUp));
-            RegisterSignal("onMouseDown", static_cast<SoRawSignal*>(&onMouseDown));
-            RegisterSignal("onMouseMove", static_cast<SoRawSignal*>(&onMouseMove));
+            registerSignal("onKeyInput", static_cast<SoRawSignal*>(&onKeyInput));
+            registerSignal("onMouseUp", static_cast<SoRawSignal*>(&onMouseUp));
+            registerSignal("onMouseDown", static_cast<SoRawSignal*>(&onMouseDown));
+            registerSignal("onMouseMove", static_cast<SoRawSignal*>(&onMouseMove));
         };
 
 

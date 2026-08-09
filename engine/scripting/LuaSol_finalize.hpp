@@ -706,13 +706,35 @@ namespace {
                 if (obj.is<std::string>()) {
                     std::string name = obj.as<std::string>();
 
-                    // Сигналы или методы
+                    // Сигналы
                     const auto& signals = i->getSignalRegistry();
-                    //const auto& methods = i->getSignalRegistry();
+                    auto sit = signals.find(name);
+                    if (sit != signals.end()) {
+                        return sol::make_object(ts, sit->second);
+                    }
 
-                    auto mit = signals.find(name);
-                    if (mit != signals.end()) {
-                        return sol::make_object(ts, mit->second);
+                    // Методы
+                    const auto& methods = i->getTypeErasedFunctions();
+                    auto mit = methods.find(name);
+                    if (mit != methods.end()) {
+                        // Как вернуть метод?
+                        return sol::make_object(ts, [i, name](sol::variadic_args va) {
+                            std::vector<std::any> args;
+                            args.reserve(va.size());
+
+                            for (const auto& arg : va) {
+                                // Хорошо, я посмотрел в гитхабе
+                                // видимо самый простой способ
+                                // это превратить в std::varitant
+                                args.push_back(
+                                    std::visit([](auto&& val) -> std::any {
+                                        return std::forward<decltype(val)>(val); 
+                                    }, arg.as<_ScriptingUsingTypes>())
+                                ); 
+                            }
+
+                            return any_to_variant<_ScriptingUsingTypes>(i->callAny(name, args)); 
+                        });
                     }
 
 

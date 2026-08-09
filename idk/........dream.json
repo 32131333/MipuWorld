@@ -1,0 +1,251 @@
+{
+  "ClassName": "Game",
+  "Properties": { "Name": "game" },
+  "Children": [
+    {
+      "ClassName": "Lighting",
+      "Properties": {
+        "Time": 0.1,
+        "FogColor": "#00000000",
+        "FogEnabled": true,
+        "AmbientOcclusion": true,
+        "WorldLightColor": "#FFFFFFFF",
+        "Brightness": 1.0,
+        "Name": "l"
+      }
+    },
+    { "ClassName": "Script", "Properties": { "Enabled": true, "Side": 1, "Content": "binaryortext:1;local l = game['l'] local s = l[Enum.PropertyID.SkyColor] local h = l[Enum.PropertyID.SkyColor] while true do coroutine.yield() local t = l[Enum.PropertyID.Time]+0.0001 if t >= 1.0 then t = 0.0 end l:setProperty(Enum.PropertyID.Time, t) end"  } },
+    { "ClassName": "Script", "Properties": { "Enabled": true, "Side": 0, "Content": "binaryortext:1;local l = Instance.fromInstanceID(2104) l.touched:connect(function (t, i) SystemLog(tostring(t.InstanceID .. ' ' .. i.penetrationDepth)) end)" } },
+    {
+      "ClassName": "World",
+      "Properties": { "Name": "Instance" },
+      "Children": [
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Anchored": true,
+            "CFrame": "cf:0.0, -10.0, 0.0; 0.0, 0.0, 0.0",
+            "Color": "#FFFFFF00",
+            "Name": "baseplate",
+            "Size": "v:200.0, 10.0, 200.0"
+          }
+        },
+        { "ClassName": "MeshPart", "InstanceID": 2104, "Properties": { "Anchored": true, "Asset": "asset://l.glb", "CollisionShapeType": 1, "Color": "#FFFFFFFF" } },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Anchored": false,
+            "CFrame": "cf:0.0, 2.0, 0.0; 0.0, 0.0, 0.0",
+            "Color": "#FFFFFFFF",
+            "Name": "idk",
+            "Size": "v:4.0, 4.0, 4.0",
+            "Shape": 1
+          }
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Anchored": false,
+            "CFrame": "cf:0.0, 2.0, 0.0; 0.0, 0.0, 0.0",
+            "Color": "#FFFFFFFF",
+            "Name": "idk",
+            "Size": "v:4.0, 4.0, 4.0",
+            "Shape": 1
+          }
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Anchored": false,
+            "CFrame": "cf:0.0, 2.0, 0.0; 0.0, 0.0, 0.0",
+            "Color": "#FFFFFFFF",
+            "Name": "idk",
+            "Size": "v:4.0, 4.0, 4.0",
+            "Shape": 1
+          }
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Anchored": false,
+            "CFrame": "cf:0.0, 5.0, 16.0; 0.0, 0.0, 0.0",
+            "Color": "#FFFFFFFF",
+            "Name": "idk",
+            "Size": "v:10.0, 10.0, 10.0"
+          }
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Anchored": false,
+            "CFrame": "cf:0.0, 5.0, 32.0; 0.0, 0.0, 0.0",
+            "Color": "#FFFFFFFF",
+            "Name": "idk",
+            "Size": "v:10.0, 10.0, 10.0",
+            "Metalness": 0.75
+          }
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Anchored": false,
+            "CFrame": "cf:0.0, 5.0, 48.0; 0.0, 0.0, 0.0",
+            "Color": "#FFFFFFFF",
+            "Name": "idk",
+            "Size": "v:10.0, 10.0, 10.0",
+            "Metalness": 0.75,
+            "Specular": 1.0,
+            "Roughness": 1.0
+          }
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Anchored": false,
+            "CFrame": "cf:0.0, 5.0, 64.0; 0.0, 0.0, 0.0",
+            "Color": "#FFFFFFFF",
+            "Name": "idk",
+            "Size": "v:10.0, 10.0, 10.0",
+            "Specular": 1.0,
+            "Roughness": 1.0
+          }
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Anchored": false,
+            "CFrame": "cf:0.0, 5.0, 80.0; 0.0, 0.0, 0.0",
+            "Color": "#FFFFFFFF",
+            "Name": "idk",
+            "Size": "v:10.0, 10.0, 10.0",
+            "Specular": 0.5,
+            "Roughness": 0.5
+          }
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Anchored": false,
+            "CFrame": "cf:0.0, 5.0, -16.0; 0.0, 0.0, 0.0",
+            "Color": "#FFFFFFFF",
+            "Name": "idk",
+            "Size": "v:1.0, 1.0, 1.0",
+            "Shape": 1,
+            "Emissive": 1.0
+          },
+          "Children": [
+              {
+                "ClassName": "PointLight",
+                "Properties": {
+                  "Radius": 10.0,
+                  "Intensity": 5.0
+                }
+              }
+          ]
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Anchored": false,
+            "CFrame": "cf:30.0, 5.0, 0.0; 0.0, 0.0, 0.0",
+            "Color": "#FF0000FF",
+            "Name": "Red",
+            "Size": "v:1.0, 1.0, 1.0",
+            "Shape": 1,
+            "Emissive": 1.0
+          },
+          "Children": [
+              {
+                "ClassName": "PointLight",
+                "Properties": {
+                  "Radius": 10.0,
+                  "Color": "#FF0000FF"
+                }
+              }
+          ]
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Anchored": false,
+            "CFrame": "cf:33.0, 5.0, 0.0; 0.0, 0.0, 0.0",
+            "Color": "#00FF00FF",
+            "Name": "Green",
+            "Size": "v:1.0, 1.0, 1.0",
+            "Shape": 1,
+            "Emissive": 1.0
+          },
+          "Children": [
+              {
+                "ClassName": "PointLight",
+                "Properties": {
+                  "Radius": 10.0,
+                  "Color": "#00FF00FF"
+                }
+              }
+          ]
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Anchored": false,
+            "CFrame": "cf:36.0, 5.0, 0.0; 0.0, 0.0, 0.0",
+            "Color": "#0000FFFF",
+            "Name": "Blue",
+            "Size": "v:1.0, 1.0, 1.0",
+            "Shape": 1,
+            "Emissive": 1.0
+          },
+          "Children": [
+              {
+                "ClassName": "PointLight",
+                "Properties": {
+                  "Radius": 10.0,
+                  "Color": "#0000FFFF"
+                }
+              }
+          ]
+        },
+        {
+          "ClassName": "MeshPart",
+          "Properties": {
+            "Asset": "asset://test.glb",
+            "CFrame": "cf:90.0, 0.5, 40.0; 0.0, 63.0, 0.0",
+            "Mass": 50000.0,
+            "Color": "#FFFFFF"
+          }
+        },
+        {
+          "ClassName": "MeshPart",
+          "Properties": {
+            "Asset": "asset://cake.glb",
+            "CFrame": "cf:90.0, 0.5, 90.0; 0.0, 63.0, 0.0",
+            "Mass": 50000.0,
+            "Color": "#FFFFFF"
+          }
+        },
+        {
+          "ClassName": "Part",
+          "Properties": {
+            "Anchored": false,
+            "CFrame": "cf:-75.0, 15.0, 0.0; 0.0, 0.0, 0.0",
+            "Color": "#FFFFFFFF",
+            "Name": "Blue",
+            "Size": "v:1.0, 1.0, 1.0",
+            "Shape": 0,
+            "Emissive": 1.0
+          },
+          "Children": [
+              {
+                "ClassName": "SpotLight",
+                "Properties": {
+                  "Radius": 10.0,
+                  "Color": "#FFFFFFFF"
+                }
+              }
+          ]
+        }
+      ]
+    }
+  ]
+}

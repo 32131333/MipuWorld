@@ -55,8 +55,8 @@ class BasePart : public Instance {
 			registerProperty(PropertyID::Friction, 0.2f);
 			registerProperty(PropertyID::Restitution, 0.1f);
 
-			RegisterSignal("touched", static_cast<SoRawSignal*>(&touched));
-			RegisterSignal("untouched", static_cast<SoRawSignal*>(&untouched));
+			registerSignal("touched", static_cast<SoRawSignal*>(&touched));
+			registerSignal("untouched", static_cast<SoRawSignal*>(&untouched));
 		}
 		void addConstraint(Instance* c) {
 			if (c->isA("Constraint")) {

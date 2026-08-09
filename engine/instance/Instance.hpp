@@ -29,6 +29,7 @@
 #include <optional>
 #include <algorithm>
 #include <variant>
+#include <any>
 
 #include <nlohmann/json.hpp>
 #include "magic_enum.hpp"
@@ -40,10 +41,13 @@
 #include "../structures/color.hpp"
 #include "../structures/BinaryOrText.hpp"
 
+#include "../utils/trash.hpp"
+
 #include "InstancePointer.hpp"
 #include "Signal.hpp"
 
 using FunctionRawType = void(*)(); // Если когда-нибудь это станет возможным
+using AnyTypeFunction = std::function<std::any(const std::vector<std::any>&)>;
 
 using PropertyValue = std::variant<
 	int, float, std::string, bool, std::nullptr_t,
@@ -142,8 +146,9 @@ struct SideInfo {
 class Instance {
 	protected:
 		std::unordered_map<PropertyID, PropertyValue> RegisteredProperties;
-		//std::unordered_map<std::string, FunctionRawType> MethodRegistry;
 		std::unordered_map<std::string, SoRawSignal*> SignalRegistry;
+		std::unordered_map<std::string, AnyTypeFunction> anyRegisteredMethods;
+
 
 		void registerProperty(PropertyID Name, PropertyValue defaultValue, PropertyData data = PropertyData{}) {
 			this->RegisteredProperties[Name] = defaultValue;
@@ -174,26 +179,41 @@ class Instance {
 			}
 		}
 
-		void RegisterSignal(const std::string& Name, SoRawSignal* s) {
+		void registerSignal(const std::string& Name, SoRawSignal* s) {
 			SignalRegistry[Name] = s;
 		}
 
-	    /*template<typename ClassType, typename ReturnType, typename... Args>
-    	void RegisterMethod(const std::string& Name, ClassType* obj, ReturnType(ClassType::*method)(Args...)) {
-	        struct Invoker {
-    	        static ClassType* object_ptr;
-        	    static decltype(method) method_ptr;
 
-	            static ReturnType TargetFunction(Args... args) {
-    	            return (object_ptr->*method_ptr)(args...);
-        	    }
-	        };
 
-    	    Invoker::object_ptr = obj;
-        	Invoker::method_ptr = method;
+		template<typename Returning, typename... Args>
+		void registerMethod(const std::string& funcName, Returning(Instance::*func)(Args...)) {
+			auto callback = [func, this](const std::vector<std::any>& anyargs) -> std::any {
+        		if (anyargs.size() < sizeof...(Args)) {
+		            throw std::runtime_error("Not enough args");
+		        }
 
-    	    MethodRegistry[Name] = reinterpret_cast<FunctionRawType>(&Invoker::TargetFunction);
-	    }*/
+				// any_caster из utils/trash.hpp
+				// если что
+				// просто и так много кода в классе
+				// надо кудато убрать
+            	auto unpack_and_call = [&]<std::size_t... Is>(std::index_sequence<Is...>) {
+                	// std::invoke автоматически вызовет метод у объекта this,
+	                // передав туда распакованные аргументы
+	                return std::invoke(func, this, any_caster::cast<Args>(anyargs[Is])...);
+    	        };
+
+
+		        if constexpr (std::is_void_v<Returning>) {
+                	unpack_and_call(std::make_index_sequence<sizeof...(Args)>{});
+	                return std::any{};
+	            } else {
+    	            Returning result = unpack_and_call(std::make_index_sequence<sizeof...(Args)>{});
+	                return std::any(result);
+	            }
+			};
+
+			anyRegisteredMethods[funcName] = callback;
+		}
 
 		void fillDescendants(Instance* node, std::vector<Instance*>& result) {
 			for (Instance* child : node->children) {
@@ -265,13 +285,13 @@ class Instance {
 			
 			registerProperty("Name", std::string("Instance"));
 
-			RegisterSignal("onPropertyChanged", static_cast<SoRawSignal*>(&onPropertyChanged));
-			RegisterSignal("onBeforePropertyChanged", static_cast<SoRawSignal*>(&onBeforePropertyChanged));
-			RegisterSignal("onMoved", static_cast<SoRawSignal*>(&onMoved));
-			RegisterSignal("onDestroy", static_cast<SoRawSignal*>(&onDestroy));
-			RegisterSignal("onOwnerChanged", static_cast<SoRawSignal*>(&onOwnerChanged));
+			registerSignal("onPropertyChanged", static_cast<SoRawSignal*>(&onPropertyChanged));
+			registerSignal("onBeforePropertyChanged", static_cast<SoRawSignal*>(&onBeforePropertyChanged));
+			registerSignal("onMoved", static_cast<SoRawSignal*>(&onMoved));
+			registerSignal("onDestroy", static_cast<SoRawSignal*>(&onDestroy));
+			registerSignal("onOwnerChanged", static_cast<SoRawSignal*>(&onOwnerChanged));
 
-			//RegisterMethod(&Instance::hllo);
+			//registerMethod("___hllo", &Instance::hllo);
 		}
 		void born() {
 			// Регистрирует самого себя
@@ -280,14 +300,14 @@ class Instance {
 			Instance::InstancesByID[this->InstanceID] = this;
 		}
 
-		/*
-		public std::enable_shared_from_this<Instance>
+		std::any callAny(const std::string& funcName, const std::vector<std::any>& args) {
+			auto it = anyRegisteredMethods.find(funcName);
+			if (it == anyRegisteredMethods.end()) {
+				throw std::runtime_error("Type-Erased method is not defined :P");
+			}
 
-		std::shared_ptr<Instance> getSharedPtr() {
-        	// Возвращает shared_ptr, разделяющий владение с уже существующими
-	        return shared_from_this(); 
-	    }
-		*/
+			return it->second(args);
+		}
 
 		const std::vector<Instance*>& getChildren() {
 			// Блокирует любую мутацию, короче
@@ -296,6 +316,10 @@ class Instance {
 
 		const auto& getSignalRegistry() {
 			return SignalRegistry;
+		}
+
+		const auto& getTypeErasedFunctions() {
+			return anyRegisteredMethods;
 		}
 		
 		/*const auto& getMethodRegistry() {
