@@ -2,11 +2,12 @@ $input v_texcoord0
 
 #include <bgfx_shader.sh>
 
-SAMPLER2D(s_gBufferAlbedo,   0);
-SAMPLER2D(s_gBufferNormal,   1);
-SAMPLER2D(s_gBufferMaterial, 2);
-SAMPLER2D(s_gBufferDepth,    3);
-SAMPLER2D(s_gBufferLight,    4);
+SAMPLER2D(s_gBufferAlbedo,    0);
+SAMPLER2D(s_gBufferNormal,    1);
+SAMPLER2D(s_gBufferMaterial,  2);
+SAMPLER2D(s_gBufferDepth,     3);
+SAMPLER2D(s_gBufferLight,     4);
+SAMPLER2D(s_gBufferShadowMap, 5);
 
 uniform vec4 u_FogData;
 uniform vec4 u_FogColor;
@@ -23,6 +24,8 @@ uniform vec4 u_Ambient;
 uniform vec4 u_Brightness;
 
 uniform vec4 u_morningMidnightCol;
+
+uniform mat4 u_shadowMatrix;
 
 vec3 getPositionFromDepth(vec2 uv, float depth)
 {
@@ -100,7 +103,20 @@ vec3 getSkyColor(vec2 v, vec3 cameraPos) {
     vec3 hor = u_skyHorizonColor.xyz; 
     vec3 sky = u_skyColor.xyz;
 
-    if (u_Brightness.z) sunBlend = mix(0.0, max(pow(pixelDir.y*u_lightPos.y+pixelDir.x*u_lightPos.x, 100), 0.0), clamp(pow(1.0+u_lightPos.y, 3), 0.0, 1.0));
+    //if (u_Brightness.z) sunBlend = mix(0.0, max(pow(pixelDir.y*u_lightPos.y+pixelDir.x*u_lightPos.x, 100), 0.0), clamp(pow(1.0+u_lightPos.y, 3), 0.0, 1.0));
+
+    if (u_Brightness.z) {
+        // 3D dot product учтёт оси X, Y и Z
+        float dotNL = max(dot(pixelDir, normalize(u_lightPos.xyz)), 0.0);
+    
+        // Рассчитываем яркое пятно солнца
+        float sunDisc = pow(dotNL, 100.0);
+    
+        // Плавное затухание солнца при погружении за горизонт
+        float horizonFade = clamp(pow(1.0 + u_lightPos.y, 3.0), 0.0, 1.0);
+    
+        sunBlend = mix(0.0, sunDisc, horizonFade);
+    }
 
     if (u_Brightness.y) {
         float h = abs(lightPosition.y);
@@ -260,11 +276,6 @@ vec3 getSunLight(
     float ao = 1.0;
     float ao1 = 1.0;
     if (AOEnabled == 1.0) {
-        /*ao = calculateAO(
-            uv,
-            worldPos,
-            normal
-        );*/
         ao = _occlusion(
             viewPos,
             viewNormal,
@@ -272,7 +283,34 @@ vec3 getSunLight(
         );
     }
 
-    finalLightPower = max(clamp(finalLightPower*ao, getA()*ao, 1.0), 0.0);
+    // Карта теней
+    float shadow = 1.0;
+    if (u_Brightness.a == 1.0) {
+
+        vec4 shadowCoord = mul(u_shadowMatrix, vec4(worldPos, 1.0));
+    
+        if (shadowCoord.w > 0.0) {
+            shadowCoord.xyz /= shadowCoord.w;
+        }
+
+        if (shadowCoord.x >= 0.0 && shadowCoord.x <= 1.0 &&
+            shadowCoord.y >= 0.0 && shadowCoord.y <= 1.0 &&
+            shadowCoord.z >= 0.0 && shadowCoord.z <= 1.0) {
+
+            float closestDepth = texture2D(s_gBufferShadowMap, shadowCoord.xy).x;
+            float currentDepth = shadowCoord.z;
+
+            float bias = max(0.001 * (1.0 - dot(normal, lightDir)), 0.0002);
+
+            if (currentDepth - bias > closestDepth) {
+                shadow = 0.0; // В тени
+            }
+        }
+    }
+
+
+    
+    finalLightPower = max(clamp(finalLightPower*ao*shadow, getA()*ao, 1.0), 0.0);
 
     vec3 diffuseComponent = finalLightPower * lightColor;
 

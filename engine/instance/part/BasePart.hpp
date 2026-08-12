@@ -34,7 +34,7 @@ class BasePart : public Instance {
 			registerProperty(PropertyID::CFrame, CFrame::zero(), PropertyData{ true, true });
 			registerProperty(PropertyID::Size, Vec3{10, 5, 2});
 			registerProperty(PropertyID::Anchored, false);
-			//registerProperty("CanCollide", true); не реализовано
+			registerProperty(PropertyID::CanCollide, true);
 			registerProperty(PropertyID::Color, Color4::zero());
 
 			

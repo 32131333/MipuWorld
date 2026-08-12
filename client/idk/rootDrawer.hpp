@@ -39,6 +39,7 @@ static float Ambient;
 static Vec3 SunDirection;
 static Color4 SunColor;
 static bool EnableWorldLight;
+static bool ShadowsEnabled;
 
 
 struct InstanceInfo {
@@ -48,7 +49,20 @@ struct InstanceInfo {
 std::unordered_map<Mesh*, std::vector<Instance*>> Instancing;
 std::unordered_map<Mesh*, std::vector<Instance*>> TInstancing;
 
-void setPartDrawState(bool a = false, bool t = false) {
+void setPartDrawState(bool a = false, bool t = false, bool deepthOnly = false) {
+    if (deepthOnly) {
+        auto ddd = BGFX_STATE_DEPTH_TEST_LESS | BGFX_STATE_WRITE_Z;
+        if (a) {
+            ddd |= BGFX_STATE_CULL_CCW;
+        } else {
+            ddd |= BGFX_STATE_CULL_CW;
+        }
+        bgfx::setState(
+            ddd
+        );
+        return;
+    }
+    
     auto state = BGFX_STATE_WRITE_RGB
                 | BGFX_STATE_DEPTH_TEST_LESS
                 | BGFX_STATE_WRITE_A;
@@ -67,14 +81,14 @@ void setPartDrawState(bool a = false, bool t = false) {
         state       
     );
 }
-void DrawPart(Instance* Part, bool t = false, int vid = 0) {
+void DrawPart(Instance* Part, bool t = false, int vid = 0, bgfx::ProgramHandle* shdrPtr = nullptr, bool d = false) {
     CFrame cf = std::get<CFrame>(Part->getCorrectlyProperty(PropertyID::CFrame));
     Vec3 scale = std::get<Vec3>(Part->getCorrectlyProperty(PropertyID::Size));
     Color4 color = std::get<Color4>(Part->getCorrectlyProperty(PropertyID::Color));
     int primitiveType = std::get<int>(Part->getCorrectlyProperty(PropertyID::Shape));
 
     if (color.a < 255 && !t) {
-        transparency.push_back(Part);
+        if (!shdrPtr) transparency.push_back(Part);
         return;
     }
     
@@ -100,11 +114,13 @@ void DrawPart(Instance* Part, bool t = false, int vid = 0) {
     };
     bgfx::setUniform(u_Material, materialData);
 
-    bgfx::ProgramHandle* shdr;
-    if (!t) {
-        shdr = &shaderProgram;
-    } else {
-        shdr = &transparencyProgram;
+    bgfx::ProgramHandle* shdr = shdrPtr;
+    if (!shdr) {
+        if (!t) {
+            shdr = &shaderProgram;
+        } else {
+            shdr = &transparencyProgram;
+        }
     }
 
 
@@ -113,14 +129,14 @@ void DrawPart(Instance* Part, bool t = false, int vid = 0) {
         auto& meshes = Meshes.at(assetName);
         for(size_t i = 0; i < meshes.size(); ++i) {
             bgfx::setTransform(glm::value_ptr(m));
-            setPartDrawState(false, t);
+            setPartDrawState(false, t, d);
 
             meshes[i].draw(s_MeshTexture, u_MeshParams, s_MeshMaterialMap, s_MeshNormalMap, s_MeshEmissiveMap, u_MeshEmissiveFactor);
             bgfx::submit(vid, *shdr);
         }
     } else {
         bgfx::setTransform(glm::value_ptr(m));
-        setPartDrawState(true, t);
+        setPartDrawState(true, t, d);
 
         // А вот здесь совсем примитивные (Part и BasePart)
         auto& primitives = Meshes.at("Primitive");
@@ -159,7 +175,7 @@ void InstancePart(Instance* Part) {
         else TInstancing[mesh].push_back(Part);
     }
 }
-void DrawInstancing(Mesh* m, bool t, int vid = 0) {
+void DrawInstancing(Mesh* m, bool t, int vid = 0, bgfx::ProgramHandle* shdrPtr = nullptr, bool d = false) {
     auto& CurrentInstancing = t ? TInstancing : Instancing;
     if (!CurrentInstancing.count(m)) return;
     const uint32_t MAX_BATCH_SIZE = 16384;
@@ -174,13 +190,15 @@ void DrawInstancing(Mesh* m, bool t, int vid = 0) {
         return &prim == m;
     });
 
-    setPartDrawState(isPrimitive, t);
+    setPartDrawState(isPrimitive, t, d);
 
-    bgfx::ProgramHandle* shdr;
-    if (!t) {
-        shdr = &shaderProgram;
-    } else {
-        shdr = &transparencyProgram;
+    bgfx::ProgramHandle* shdr = shdrPtr;
+    if (!shdr) {
+        if (!t) {
+            shdr = &shaderProgram;
+        } else {
+            shdr = &transparencyProgram;
+        }
     } // Я не знаю, копирует ли создание новой переменной, поэтому укажу адрес
 
     uint32_t size = static_cast<uint32_t>(instances.size());
@@ -273,10 +291,16 @@ void DrawLighting(Instance* Lighting) {
     bool DayCycle = std::get<bool>((*Lighting)[PropertyID::DayCycle]);
     bool SunEnabled = std::get<bool>((*Lighting)[PropertyID::SunEnabled]);
     Color4 MorningOrMidnightHorizonColor = std::get<Color4>((*Lighting)[PropertyID::MorningOrMidnightHorizonColor]);
+    ShadowsEnabled = std::get<bool>((*Lighting)[PropertyID::Shadows]);
 
     SunDirection = lightDir(time, WorldLightHeadingDegrees);
     
-    float brightnessData[4] = { Brightness, DayCycle ? 1.0f : 0.0f, SunEnabled ? 1.0f : 0.0f, 0.0f };
+    float brightnessData[4] = { 
+        Brightness,
+        DayCycle ? 1.0f : 0.0f,
+        SunEnabled ? 1.0f : 0.0f,
+        ShadowsEnabled ? 1.0f : 0.0f 
+    };
     float ambientData[4]    = {
         Ambient, 
         AmbientOcclusion ? 1.0f : 0.0f,
@@ -320,12 +344,12 @@ void DrawLighting(Instance* Lighting) {
     bgfx::setUniform(u_FogColor, fogColorData);
 }
 
-void DrawWorld(Instance* World, Instance* ch = nullptr) {
+void DrawWorld(Instance* World, Instance* ch = nullptr, int vid = 0, bgfx::ProgramHandle* shdrPtr = nullptr, bool d = false) {
     for (auto* child : World->children) {
         Instance* _ch = nullptr;
         if (child->isA("BasePart")) {
             if (!isInstancingSupported) {
-                DrawPart(child);
+                DrawPart(child, false, vid, shdrPtr, d);
             } else {
                 InstancePart(child);
             }
@@ -348,7 +372,29 @@ void DrawWorld(Instance* World, Instance* ch = nullptr) {
     }
 }
 
-void drawRoot(Instance* Root) {
+void drawRoot(Instance* Root, CFrame& CameraCF, const float& CameraFOV) {
+    // Преобразуем в данные glm::mat4(вроде матрица4 из opengl math для bgfx)
+        
+    glm::mat4 CameraMatrix = CameraCF.toMat4();
+    glm::mat4 CameraViewMatrix = glm::inverse(CameraMatrix);
+
+    glm::mat4 CameraProjMatrix = glm::perspective(
+        glm::radians(CameraFOV),
+        (float)drawableWidth / drawableHeight,
+        0.1f, 3500.0f // Что они значат?
+        // Окей, это нижняя и дальняя плоскость
+    );
+
+    bgfx::setViewTransform(0, glm::value_ptr(CameraViewMatrix), glm::value_ptr(CameraProjMatrix));
+    bgfx::setViewTransform(2, glm::value_ptr(CameraViewMatrix), glm::value_ptr(CameraProjMatrix));
+    bgfx::setViewTransform(3, glm::value_ptr(CameraViewMatrix), glm::value_ptr(CameraProjMatrix));
+    bgfx::setViewTransform(4, glm::value_ptr(CameraViewMatrix), glm::value_ptr(CameraProjMatrix));
+        
+    bgfx::touch(0);
+    bgfx::touch(2);
+    bgfx::touch(3);
+    bgfx::touch(4);
+
     float screenSizeData[4] = {
         float(drawableWidth),
         float(drawableHeight),
@@ -388,7 +434,7 @@ void drawRoot(Instance* Root) {
 
     // Создаем параметры, рисуем
     DrawLighting(Lighting);
-    DrawWorld(World);
+    DrawWorld(World, nullptr, 0);
     
     if (isInstancingSupported) {
         for (auto& [mesh, instanceVector] : Instancing) {
@@ -396,10 +442,68 @@ void drawRoot(Instance* Root) {
         }
     }
 
+
+    // Теневая карта
+    if (ShadowsEnabled) {
+        // Увеличьте радиус охвата, если вам нужны более длинные тени от далеких объектов (например, 50-80)
+        float shadowAreaSize = 120.0f;       
+        float shadowMapResolution = 2048.0f;
+
+        glm::vec3 sdir = glm::vec3(SunDirection.x, SunDirection.y, SunDirection.z); 
+        glm::vec3 playerPos = glm::vec3(CameraCF.position.x, CameraCF.position.y, CameraCF.position.z);
+
+        glm::vec3 up = glm::vec3(0.0f, 1.0f, 0.0f);
+        if (std::abs(sdir.y) > 0.99f) { 
+            up = glm::vec3(0.0f, 0.0f, 1.0f); 
+        }
+
+        glm::mat4 lightRotationView = glm::lookAt(sdir, glm::vec3(0.0f), up);
+        glm::vec4 playerLightSpace = lightRotationView * glm::vec4(playerPos, 1.0f);
     
-    bgfx::setViewFrameBuffer(1, gBufferLight);
-    bgfx::setViewClear(1, BGFX_CLEAR_COLOR, 0x00000000, 1.0f, 0); 
-    bgfx::setViewRect(1, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
+        float texelSize = (shadowAreaSize * 2.0f) / shadowMapResolution;
+        playerLightSpace.x = std::floor(playerLightSpace.x / texelSize) * texelSize;
+        playerLightSpace.y = std::floor(playerLightSpace.y / texelSize) * texelSize;
+
+        glm::mat4 invLightRotationView = glm::inverse(lightRotationView);
+        glm::vec3 snappedPlayerPos = glm::vec3(invLightRotationView * playerLightSpace);
+
+        glm::mat4 SunLightCameraViewMatrix = glm::lookAt(snappedPlayerPos + sdir * 500.0f, snappedPlayerPos, up);
+    
+        // zNear = -1000.0f (захватывает геометрию, которая находится ВЫШЕ/БЛИЖЕ к источнику)
+        // zFar = 2000.0f (позволяет длинным теням отбрасываться ДАЛЕКО за игрока)
+        glm::mat4 Orto = glm::orthoRH_ZO(-shadowAreaSize, shadowAreaSize, -shadowAreaSize, shadowAreaSize, -1000.0f, 2000.0f);
+
+        bgfx::setViewTransform(1, glm::value_ptr(SunLightCameraViewMatrix), glm::value_ptr(Orto));
+
+        bgfx::setViewFrameBuffer(1, gBufferShadowMap);
+        bgfx::setViewClear(1, BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH, 0x000000ff, 1.0f, 0);
+        bgfx::setViewRect(1, 0, 0, uint16_t(shadowMapResolution), uint16_t(shadowMapResolution));
+        bgfx::touch(1);
+
+        if (isInstancingSupported) {
+            for (auto& [mesh, instanceVector] : Instancing) {
+                DrawInstancing(mesh, false, 1, &shadowMapProgram, true);
+            }
+        } else {
+            DrawWorld(World, nullptr, 1, &shadowMapProgram, true);
+        }
+
+        glm::mat4 biasMatrix(
+            0.5f,  0.0f, 0.0f, 0.0f,
+            0.0f, -0.5f, 0.0f, 0.0f,
+            0.0f,  0.0f, 1.0f, 0.0f,
+            0.5f,  0.5f, 0.0f, 1.0f
+        );
+
+        auto shadowMatrix = biasMatrix * Orto * SunLightCameraViewMatrix;
+        bgfx::setUniform(u_shadowMatrix, glm::value_ptr(shadowMatrix));
+    }
+
+
+    
+    bgfx::setViewFrameBuffer(2, gBufferLight);
+    bgfx::setViewClear(2, BGFX_CLEAR_COLOR, 0x00000000, 1.0f, 0); 
+    bgfx::setViewRect(2, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
 
     bgfx::setTexture(0, s_gBufferNormal,   gBufferTextures[1]);
     bgfx::setTexture(1, s_gBufferDepth,    gBufferTextures[3]);
@@ -483,7 +587,7 @@ void drawRoot(Instance* Root) {
             primitives[0].set(); // Куб
         }
 
-        bgfx::submit(1, lightProgram);
+        bgfx::submit(2, lightProgram);
     }
 
 
@@ -511,18 +615,18 @@ void drawRoot(Instance* Root) {
         //bgfx::submit(1, sunLightProgram);
     }
 
-    bgfx::setViewFrameBuffer(2, gBufferTransparency);
-    bgfx::setViewRect(2, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
+    bgfx::setViewFrameBuffer(3, gBufferTransparency);
+    bgfx::setViewRect(3, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
 
     if (isInstancingSupported) {
         for (auto& [mesh, instanceVector] : TInstancing) {
-            DrawInstancing(mesh, true, 2);
+            DrawInstancing(mesh, true, 3);
         }
     }
     else {
         for (auto* t : transparency) {
             // Старый forward
-            DrawPart(t, true, 2);
+            DrawPart(t, true, 3);
         }
     }
 
@@ -530,19 +634,20 @@ void drawRoot(Instance* Root) {
     // Теперь, когда весь этап рендеринга в 3D окончен, можем идти к более простому этапу пост-ренлеринга
     // Это финальный этап, впринципе
     // Так что там будут все встроенные эффекты
-    bgfx::setViewFrameBuffer(3, BGFX_INVALID_HANDLE);
+    bgfx::setViewFrameBuffer(4, BGFX_INVALID_HANDLE);
     //bgfx::setViewClear(2, BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH, 0x000000ff, 1.0f, 0); 
-    bgfx::setViewRect(3, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
+    bgfx::setViewRect(4, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
 
-    bgfx::setTexture(0, s_gBufferAlbedo,   gBufferTextures[0]);
-    bgfx::setTexture(1, s_gBufferNormal,   gBufferTextures[1]);
-    bgfx::setTexture(2, s_gBufferMaterial, gBufferTextures[2]);
-    bgfx::setTexture(3, s_gBufferDepth,    gBufferTextures[3]);
-    bgfx::setTexture(4, s_gBufferLight,    gBufferLightTextures[0]);
+    bgfx::setTexture(0, s_gBufferAlbedo,    gBufferTextures[0]);
+    bgfx::setTexture(1, s_gBufferNormal,    gBufferTextures[1]);
+    bgfx::setTexture(2, s_gBufferMaterial,  gBufferTextures[2]);
+    bgfx::setTexture(3, s_gBufferDepth,     gBufferTextures[3]);
+    bgfx::setTexture(4, s_gBufferLight,     gBufferLightTextures[0]);
+    bgfx::setTexture(5, s_gBufferShadowMap, gBufferShadowMapTextures[0]);
 
     bgfx::setState(BGFX_STATE_WRITE_RGB);
     
     bgfx::setVertexBuffer(0, s_quadVB);
     bgfx::setIndexBuffer(s_quadIB);
-    bgfx::submit(3, postProgram);
+    bgfx::submit(4, postProgram);
 }

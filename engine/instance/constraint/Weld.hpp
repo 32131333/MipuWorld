@@ -54,10 +54,10 @@ class Weld : public Constraint {
 
         Weld() : Constraint() {
 			classNames.push_back("Weld");
-            setProperty("Name", "Weld");
+            setProperty(PropertyID::Name, "Weld");
 
-            registerProperty("Part0", "");
-            registerProperty("Part1", "");
+            registerProperty(PropertyID::Part0, InstancePointer::zero());
+            registerProperty(PropertyID::Part1, InstancePointer::zero());
 
             this->onPropertyChanged.connect([this](PropertyID key, std::string whoami) {
                 return this->handleOnPropertyChange(key, whoami);

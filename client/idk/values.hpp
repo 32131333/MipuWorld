@@ -21,6 +21,9 @@ bgfx::UniformHandle s_gBufferDepth = BGFX_INVALID_HANDLE;
 bgfx::UniformHandle s_gBufferMaterial = BGFX_INVALID_HANDLE;
 
 bgfx::UniformHandle s_gBufferLight = BGFX_INVALID_HANDLE;
+bgfx::UniformHandle s_gBufferShadowMap = BGFX_INVALID_HANDLE;
+
+bgfx::UniformHandle u_shadowMatrix = BGFX_INVALID_HANDLE;
 
 bgfx::UniformHandle s_MeshTexture = BGFX_INVALID_HANDLE;
 bgfx::UniformHandle s_MeshMaterialMap = BGFX_INVALID_HANDLE;
@@ -55,6 +58,12 @@ bgfx::TextureHandle gBufferTransparencyTextures[2] = {
     BGFX_INVALID_HANDLE, BGFX_INVALID_HANDLE
 };
 bgfx::FrameBufferHandle gBufferTransparency = BGFX_INVALID_HANDLE;
+
+bgfx::TextureHandle gBufferShadowMapTextures[1] = {
+    BGFX_INVALID_HANDLE
+};
+bgfx::FrameBufferHandle gBufferShadowMap = BGFX_INVALID_HANDLE;
+
 
 void updateGBuffer(int width, int height) {
     if (gBuffer.idx != bgfx::kInvalidHandle) {
@@ -93,6 +102,14 @@ void updateGBuffer(int width, int height) {
     gBufferTransparencyTextures[0] = gBufferLightTextures[0];
     gBufferTransparencyTextures[1] = gBufferTextures[3];
 
+
+    static bool once = false;
+    if (!once) {
+        once = true;
+        gBufferShadowMapTextures[0] = bgfx::createTexture2D(2048, 2048, false, 1, bgfx::TextureFormat::D24S8, depthTextureFlags); 
+        gBufferShadowMap = bgfx::createFrameBuffer(1, gBufferShadowMapTextures, false);
+    }
+
     gBuffer = bgfx::createFrameBuffer(4, gBufferTextures, false);
     gBufferLight = bgfx::createFrameBuffer(1, gBufferLightTextures, false);
     gBufferTransparency = bgfx::createFrameBuffer(2, gBufferTransparencyTextures, false);
@@ -117,6 +134,9 @@ void initializeUniformHandle() {
     s_gBufferMaterial = bgfx::createUniform("s_gBufferMaterial",  bgfx::UniformType::Sampler);
 
     s_gBufferLight = bgfx::createUniform("s_gBufferMaterial",  bgfx::UniformType::Sampler);
+    s_gBufferShadowMap = bgfx::createUniform("s_gBufferShadowMap",  bgfx::UniformType::Sampler);
+
+    u_shadowMatrix = bgfx::createUniform("u_shadowMatrix", bgfx::UniformType::Mat4);
 
     s_MeshTexture = bgfx::createUniform("s_MeshTexture",  bgfx::UniformType::Sampler);
     s_MeshMaterialMap = bgfx::createUniform("s_MeshMaterialMap",  bgfx::UniformType::Sampler);

@@ -262,11 +262,11 @@ private:
         }
     }
 
-void TriggerGameContactRemovedEvent(uint64_t iid1, uint64_t iid2) 
-{
-    std::lock_guard<std::mutex> lock(queueMtx);
-    unTouchingQueue.push({iid1, iid2});
-}
+    void TriggerGameContactRemovedEvent(uint64_t iid1, uint64_t iid2) 
+    {
+        std::lock_guard<std::mutex> lock(queueMtx);
+        unTouchingQueue.push({iid1, iid2});
+    }
 };
 
 class mpJtWorld {
@@ -356,14 +356,15 @@ class mpJtWorld {
         void mpCreatePhysicsBody(Instance* part) {
             if (BodyByInstance.count(part)) return; // Защита от дубликатов
 
-            Vec3 size = std::get<Vec3>(part->getCorrectlyProperty("Size"));
-            CFrame cf = std::get<CFrame>(part->getCorrectlyProperty("CFrame"));
-            float Mass = std::get<float>(part->getCorrectlyProperty("Mass"));
-            bool anchored = std::get<bool>(part->getCorrectlyProperty("Anchored"));
-            Vec3 vel = std::get<Vec3>(part->getCorrectlyProperty("Velocity"));
-            Vec3 rotvel = std::get<Vec3>(part->getCorrectlyProperty("RotVelocity"));
-            int PrimitiveType = std::get<int>(part->getCorrectlyProperty("Shape"));
-            Vec3 af = std::get<Vec3>(part->getCorrectlyProperty("AngularFactor"));
+            Vec3 size = std::get<Vec3>(part->getCorrectlyProperty(PropertyID::Size));
+            CFrame cf = std::get<CFrame>(part->getCorrectlyProperty(PropertyID::CFrame));
+            float Mass = std::get<float>(part->getCorrectlyProperty(PropertyID::Mass));
+            bool anchored = std::get<bool>(part->getCorrectlyProperty(PropertyID::Anchored));
+            Vec3 vel = std::get<Vec3>(part->getCorrectlyProperty(PropertyID::Velocity));
+            Vec3 rotvel = std::get<Vec3>(part->getCorrectlyProperty(PropertyID::RotVelocity));
+            int PrimitiveType = std::get<int>(part->getCorrectlyProperty(PropertyID::Shape));
+            Vec3 af = std::get<Vec3>(part->getCorrectlyProperty(PropertyID::AngularFactor));
+            bool canCollide = std::get<bool>(part->getCorrectlyProperty(PropertyID::CanCollide));
             
             // Материал
             float Restitution = std::get<float>(part->getCorrectlyProperty(PropertyID::Restitution)); 
@@ -406,6 +407,10 @@ class mpJtWorld {
             ));
 
             JPH::BodyCreationSettings body_settings(shape, position, rotation, motion_type, object_layer);
+
+            // CanCollide по-моему равнозначен с mIsSensor(но правда наоборот)
+            // Но прочем тогда объект просто перестаёт принимать столкновения со всеми 
+            body_settings.mIsSensor = !canCollide;
 
             if (!isStaticOrKinematic) {
                 body_settings.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
@@ -582,6 +587,16 @@ class mpJtWorld {
                 this->mpRefreshCollisionShape(part);
             }
 
+            if (key == PropertyID::CanCollide) {
+                bool f = std::get<bool>(part->getCorrectlyProperty(PropertyID::CanCollide));
+                JPH::BodyLockWrite lock(PhysicsSystem.GetBodyLockInterface(), bodyID);
+    
+                if (lock.Succeeded()) {
+                    JPH::Body &body = lock.GetBody();
+                    body.SetIsSensor(!f); 
+                }
+            }
+
             if (key == PropertyID::Friction) {
                 float f = std::get<float>(part->getCorrectlyProperty(PropertyID::Friction));
                 body_interface.SetFriction(bodyID, f);
@@ -681,7 +696,7 @@ class mpJtWorld {
             JPH::BodyInterface& body_interface = PhysicsSystem.GetBodyInterface();
 
             for (auto const& [part, bodyID] : BodyByInstance) {
-                if (part->getOwner() != whoami) continue;
+                if (part->getOwner() != whoami && !part->local) continue;
                 if (!body_interface.IsActive(bodyID)) continue;
 
                 JPH::RVec3 position;

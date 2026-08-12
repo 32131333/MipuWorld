@@ -13,7 +13,7 @@ class CharacterManagerService : public Instance {
     public:
         CharacterManagerService() : Instance() {
             classNames.push_back("CharacterManagerService");
-            setProperty("Name", "CharacterManagerService");
+            setProperty(PropertyID::Name, "CharacterManagerService");
 
             destroyable = false;
             saveable = false;
@@ -22,7 +22,7 @@ class CharacterManagerService : public Instance {
         
         Instance* createRaw() {
             Instance* b = InstanceFactory::getInstance().create("Model");
-            b->setProperty("Name", "MipuWorldRawCharacter");
+            b->setProperty(PropertyID::Name, "MipuWorldRawCharacter");
 
             Instance* c = InstanceFactory::getInstance().create("Character");
             b->appendChild(*c);

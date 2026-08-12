@@ -13,9 +13,54 @@
 #include <set>
 #include <stdexcept>
 #include "../../packets.hpp"
+
+#include "../../utils/is_sub_path.hpp"
 //#include <future>
 
 namespace fs = std::filesystem;
+
+// Идея
+// упросить взаимодействие
+// можно ввести структуру AssetPointer,
+// которая может быть привязана к чему-либо
+/*
+
+struct AssetPointer {
+    std::string AssetName;
+    int type;
+
+    InstancePointer AssetManagerCached;
+
+    AssetPointer(std::string AssetName, int type) {
+        // Поиск AssetManager, что-то там
+        // InstancePointer::resolve возвращает Instance*, но гарантированно известно, что лежит AssetManager*
+        AssetManager* am = static_cast<AssetManager*>(AssetManagerCached.resolve());
+
+        // Претендуем на ассет
+        am->use(AssetName, type);
+    }
+    ~AssetPointer() {
+        // Автоматическая выгрузка
+    }
+
+    RawAsset* resolve() {
+        // Вообще, пока этот указатель существует, сырой ассет гарантированно существует, и никогда не станет висячей ссылкой
+        // хотя я неожиданно вспомнил, что в AssetManager RawAsset сохранена в std::unique_ptr
+        AssetManager* am = static_cast<AssetManager*>(AssetManagerCached.resolve());
+        
+        return am->getAsset(AssetName); // Если ассет отсутствует, вернётся nullptr
+    }
+
+    RawAsset* operator->() {
+        RawAsser* a = resolve();
+        if (!a) {
+            throw std::runtime_error("AssetPointer error");
+        }
+        return a;
+    }
+};
+
+*/
 
 #include "../../utils/get_executable_path.hpp"
 
@@ -37,6 +82,8 @@ class AssetManager : public Instance {
         std::mutex mtx1;
         std::queue<std::string> queue;
         fs::path _p;
+
+        std::unordered_map<std::string, uint8_t> assetsReadyToRemove;
     public:
         std::unordered_map<std::string, std::unique_ptr<RawAsset>> assets;
         std::unordered_map<std::string, std::set<Instance*>> usingd;
@@ -55,7 +102,16 @@ class AssetManager : public Instance {
             if (name.starts_with("asset://")) {
                 // Читаем локальный ассет
                 fs::path path = _p / "assets" / name.substr(8); // Обрезаем asset://
-                std::cout << "[System] We're got local asset so we're trying to read " << fs::absolute(path) << std::endl;
+
+                // Проверка от того, чтобы не присутствовали перескоки вне директории
+                auto absolutePath = fs::absolute(path);
+
+                if (!is_sub_path(_p, path)) {
+                    std::cerr << "[System] !!! Tried to enter under root directory. Asset parsing is cancelled (" << absolutePath << ") !!!";
+                    return false;
+                };
+
+                std::cout << "[System] We're got local asset so we're trying to read " << absolutePath << std::endl;
                 std::ifstream file(path, std::ios::binary | std::ios::ate);
 
                 bool r = false;
@@ -127,7 +183,15 @@ class AssetManager : public Instance {
             std::lock_guard lock(mtx);
             usingd[name].insert(whoami);
             if (usingd[name].size() == 1) {
-                loadAsync(name, type);
+                auto it = assetsReadyToRemove.find(name);
+                if (it == assetsReadyToRemove.end()) {
+                    // Новый ассет
+                    loadAsync(name, type);
+                } else {
+                    // Похоже, ассет ранее был использован и к готовился удалиться
+                    // Восстанавливаем
+                    assetsReadyToRemove.erase(it);
+                }
             }
         }
         void unuse(Instance* whoami, const std::string& name) {
@@ -138,20 +202,46 @@ class AssetManager : public Instance {
             usingd[name].erase(whoami);
             if (usingd[name].empty()) {
                 usingd.erase(name);
-                unload(name);
+                // Готовим к удалению
+                assetsReadyToRemove[name] = 255;
             }
         }
 
         void update(float dt) override {
             Instance::update(dt);
+            static float s = 1.0f;
 
             {
+                // Из асинхронного парса
                 std::lock_guard<std::mutex> lock(mtx1);
                 while (!queue.empty()) {
                     onAssetUse.fire(queue.front(), true);
                     std::cout << "[System] Loaded asset " << queue.front() << "!"  << std::endl;
                     queue.pop();
                 }
+            }
+
+
+            s -= dt;
+            if (s<=0) {
+                s = 1.0f;
+                // Итерируемся по всем ассетам, которые готовятся быть удаленными
+                // эта штуковина вроде называется отложенным удалением
+                auto it = assetsReadyToRemove.begin();
+                while (it != assetsReadyToRemove.end()) {
+                    auto& seconds = it->second;
+                    auto& name = it->first;
+                    seconds -= 1;
+                    if (seconds == 0) {
+                        unload(name);
+                        it = assetsReadyToRemove.erase(it);
+                    } else {
+                        it++;
+                    }
+                }
+
+                // Важно: надо проверить, обращается ли этот цикл к чему-то, откуда приходит из других потоков
+                // Просто елси оно используется, тогда мне надо использовать мьютекс
             }
         }
 };

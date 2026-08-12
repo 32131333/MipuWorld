@@ -13,17 +13,17 @@ class Character : public Instance {
         bool dead = false;
         Character() : Instance() {
             classNames.push_back("Character");
-            setProperty("Name", "Character");
+            setProperty(PropertyID::Name, "Character");
 
-            registerProperty("Health", 100.0f);
-            registerProperty("MaxHealth", 100.0f);
+            registerProperty(PropertyID::Health, 100.0f);
+            registerProperty(PropertyID::MaxHealth, 100.0f);
 
-            registerProperty("RegenerationSpeed", 0.1f);
+            registerProperty(PropertyID::RegenerationSpeed, 0.1f);
             
-            registerProperty("WalkSpeed", 16.0f);
-            registerProperty("RunSpeedMultipler", 10.0f);
+            registerProperty(PropertyID::WalkSpeed, 16.0f);
+            registerProperty(PropertyID::RunSpeedMultipler, 10.0f);
 
-            registerProperty("JumpPower", 16.0f);
+            registerProperty(PropertyID::JumpPower, 16.0f);
         }
         void walk(Vec3 dir, bool jumping = false) {
             Instance* RawModel = this->getParentUntilIsA("Model");

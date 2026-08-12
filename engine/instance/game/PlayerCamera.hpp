@@ -27,25 +27,19 @@ class PlayerCamera : public Instance {
         PlayerCamera() : Instance() {
             //className = "Camera";
 		    classNames.push_back("PlayerCamera");
-            setProperty("Name", "PlayerCamera");
+            setProperty(PropertyID::Name, "PlayerCamera");
 
             destroyable = false;
             saveable = false;
 
-            registerProperty("CFrame", CFrame::zero());
-            registerProperty("FOV", 90.0f, {true});
-            registerProperty("Sensitivity", 0.5f);
-            registerProperty("Mode", "freecam");
-            registerProperty("FreecamSpeed", 10.0f);
-            registerProperty("Distance", 25.0f, {true});
-            /*
-            registerProperty("PinnedTo", nullptr); 
+            registerProperty(PropertyID::CFrame, CFrame::zero());
+            registerProperty(PropertyID::FOV, 90.0f, {true});
+            registerProperty(PropertyID::Sensitivity, 0.5f);
+            registerProperty(PropertyID::Mode, "freecam");
+            registerProperty(PropertyID::FreecamSpeed, 10.0f);
+            registerProperty(PropertyID::Distance, 25.0f, {true});
 
-            Instance в качестве свойства нельзя указать 
-            т.к. PropertyValue появляется значительно раньше, чем сам Instance
-
-            */
-            registerProperty("PinnedTo", InstancePointer::zero());
+            registerProperty(PropertyID::PinnedTo, InstancePointer::zero());
 
             /*this->onPropertyChanged.connect([this](const std::string& key, const std::string& whoami) {
                 if (key == "PinnedTo") {

@@ -28,7 +28,7 @@ enum class PropertyID : uint8_t {
     Name,
     CFrame, Position, Direction,
     Size, Anchored, Color, Velocity, RotVelocity, AngularFactor, Mass, Shape, Emissive,
-    Roughness, Specular, Metalness, Friction, Restitution,
+    Roughness, Specular, Metalness, Friction, Restitution, CanCollide,
     Asset, ForcePhysicsBodyToPrimitive,
     PrimaryPart,
     Gravity, Time, Brightness, SkyColor, FogEnabled, FogColor, FogStart, FogEnd, OutdoorAmbient,
@@ -40,7 +40,7 @@ enum class PropertyID : uint8_t {
     Intensity, Radius, EnableWorldLight, WorldLightColor, WorldLightHeadingDegrees,
     AmbientOcclusion, InnerCutoff, OuterCutoff, CollisionShapeType,
     Content, Enabled, Side,
-    DayCycle, SunEnabled, MorningOrMidnightHorizonColor
+    DayCycle, SunEnabled, MorningOrMidnightHorizonColor, Shadows
 };
 
 enum class StrictPropertyType : uint8_t {

@@ -41,6 +41,7 @@ bgfx::ProgramHandle shaderProgram = BGFX_INVALID_HANDLE;
 bgfx::ProgramHandle lightProgram = BGFX_INVALID_HANDLE;
 bgfx::ProgramHandle postProgram = BGFX_INVALID_HANDLE;
 bgfx::ProgramHandle transparencyProgram = BGFX_INVALID_HANDLE;
+bgfx::ProgramHandle shadowMapProgram = BGFX_INVALID_HANDLE;
 
 #include "idk/rootDrawer.hpp"
 #include "idk/handleEvent.hpp"
@@ -110,6 +111,7 @@ int main(int argc, char* argv[]) {
     lightProgram = loadShaderProgram("shaders/vs_3d_simple.bin", "shaders/fs_3d_light.bin");
     postProgram = loadShaderProgram("shaders/vs_2d_simple.bin", "shaders/fs_post.bin");
     transparencyProgram = loadShaderProgram("shaders/vs_simple.bin", "shaders/fs_transparency.bin");
+    shadowMapProgram = loadShaderProgram("shaders/vs_3d_simple1.bin", "shaders/fs_depth_only.bin");
     initializeUniformHandle();
 
     //bgfx::setState(BGFX_STATE_DEFAULT);
@@ -205,36 +207,13 @@ int main(int argc, char* argv[]) {
             }
         }
 
-        // Преобразуем в данные glm::mat4(вроде матрица4 из opengl math для bgfx)
-        
-        glm::mat4 CameraMatrix = CameraCF.toMat4();
-        glm::mat4 CameraViewMatrix = glm::inverse(CameraMatrix);
-
-        glm::mat4 CameraProjMatrix = glm::perspective(
-            glm::radians(CameraFOV),
-            (float)drawableWidth / drawableHeight,
-            0.1f, 1000.0f // Что они значат?
-            // Окей, это нижняя и дальняя плоскость
-        );
-
-        bgfx::setViewTransform(0, glm::value_ptr(CameraViewMatrix), glm::value_ptr(CameraProjMatrix));
-        bgfx::setViewTransform(1, glm::value_ptr(CameraViewMatrix), glm::value_ptr(CameraProjMatrix));
-        bgfx::setViewTransform(2, glm::value_ptr(CameraViewMatrix), glm::value_ptr(CameraProjMatrix));
-        bgfx::setViewTransform(3, glm::value_ptr(CameraViewMatrix), glm::value_ptr(CameraProjMatrix));
-        
-        bgfx::touch(0);
-        bgfx::touch(1);
-        bgfx::touch(2);
-        bgfx::touch(3);
-
         // А здесь будет типо рендер всего дерева
         if (client.Root) {
             //std::cout << "[Client] Drawing root: "; 
-            drawRoot(client.Root);
+            drawRoot(client.Root, CameraCF, CameraFOV);
+            bgfx::frame();
             //std::cout << "YUP ^.^" << std::endl;
         }
-
-        bgfx::frame();
     }
 
     client.disconnect();
