@@ -573,7 +573,13 @@ static void processNode(
     std::vector<Mesh>& loadedMeshes) 
 {
     if (nodeIdx < 0 || nodeIdx >= static_cast<int>(model.nodes.size())) return;
-    std::unordered_map<int, bgfx::TextureHandle> texturesByIndex;
+    std::unordered_map<int, bgfx::TextureHandle> texturesByIndex; // Кэш при использовании одинаковых индексов
+
+    // Включает режим sRGB для альбедо-текстур
+    // Однако она ведёт себя довольно странно в bgfx
+    // Может и не пирвык
+    // Включайте для проверки , если оно вам нужно
+    static bool enableSRGBMode = false;
 
     const auto& node = model.nodes[nodeIdx];
     
@@ -677,7 +683,7 @@ static void processNode(
                         newMesh.texture = it->second;
                     } 
                     else {
-                        newMesh.texture = loadTexture(model, baseColorTexIdx, true);
+                        newMesh.texture = loadTexture(model, baseColorTexIdx, enableSRGBMode);
                         texturesByIndex[baseColorTexIdx] = newMesh.texture;
                     }
                 }
@@ -720,7 +726,7 @@ static void processNode(
                         newMesh.emissiveMap = it->second;
                     } 
                     else {
-                        newMesh.emissiveMap = loadTexture(model, emissiveTexIndex, true);
+                        newMesh.emissiveMap = loadTexture(model, emissiveTexIndex, enableSRGBMode);
                         texturesByIndex[emissiveTexIndex] = newMesh.emissiveMap;
                     }
                 }

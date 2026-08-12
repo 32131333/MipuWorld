@@ -396,6 +396,8 @@ class mpJtWorld {
 
             if (isStaticOrKinematic) {
                 motion_type = JPH::EMotionType::Kinematic;
+            }
+            if (anchored) {
                 object_layer = Layers::NON_MOVING;
             }
 
@@ -449,7 +451,7 @@ class mpJtWorld {
             JPH::EMotionType target_motion_type = shouldBeStaticOrKinematic ? JPH::EMotionType::Kinematic : JPH::EMotionType::Dynamic;
 
             if (current_motion_type != target_motion_type) {
-                JPH::ObjectLayer target_layer = shouldBeStaticOrKinematic ? Layers::NON_MOVING : Layers::MOVING;
+                JPH::ObjectLayer target_layer = isAnchored ? Layers::NON_MOVING : Layers::MOVING;
                 body_interface.SetMotionType(bodyID, target_motion_type, JPH::EActivation::Activate);
                 body_interface.SetObjectLayer(bodyID, target_layer);
             }

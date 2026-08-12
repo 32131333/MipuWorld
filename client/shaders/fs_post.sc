@@ -81,6 +81,10 @@ vec3 getWorldLightColor() {
 }
 
 vec3 getSkyColor(vec2 v, vec3 cameraPos) {
+    // u_lightPos высчитывается на базе данных цикла и тригонометрических функций
+    // значение уже и так полностью нормализовано
+    // Поэтому нормализовать необязательно
+
     float horizontFactor = u_skyHorizonColor.w;
     if (horizontFactor == 0.0) return u_skyColor.rgb;
 
@@ -107,10 +111,15 @@ vec3 getSkyColor(vec2 v, vec3 cameraPos) {
 
     if (u_Brightness.z) {
         // 3D dot product учтёт оси X, Y и Z
-        float dotNL = max(dot(pixelDir, normalize(u_lightPos.xyz)), 0.0);
+        float dotNL = max(dot(pixelDir, u_lightPos.xyz), 0.0);
     
         // Рассчитываем яркое пятно солнца
         float sunDisc = pow(dotNL, 100.0);
+
+        // Кароч я пишу для себя
+        // Чтобы солнце не занимало весь экран, я возвёл в 100-ую степень фактор(но здесь назван как диск)
+        // изза проблем с цветом, при котором разный цвет создаёт разный размер солнца, я не могу как-нибудь дать уникальный цвет
+        // но и возведение в 100-ую степень делает диск каким-то размытым
     
         // Плавное затухание солнца при погружении за горизонт
         float horizonFade = clamp(pow(1.0 + u_lightPos.y, 3.0), 0.0, 1.0);
