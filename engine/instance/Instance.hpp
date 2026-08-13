@@ -223,21 +223,21 @@ class Instance {
 		}
 
 		static inline std::unordered_map<uint64_t, Instance*> InstancesByID;
+
+		static std::vector<Instance*>& getGarbage() {
+        	static std::vector<Instance*> garbage;
+        	return garbage;
+    	}
 	public:
 		// Отложенное удаление
-		/*static std::queue<Instance*>& getGarbage() {
-			static std::queue<Instance*> Garbage;
-			return Garbage;
-		}
 		static void ClearGarbage() {
 			auto& Garbage = getGarbage();
-			while (!Garbage.empty()) {
-				auto* addr = Garbage.front();
-				Garbage.pop();
-				delete addr; // Освобождаем память
-
-			} 
-		};*/
+			if (Garbage.empty()) return;
+			for (auto g : Garbage) {
+				delete g;
+			}
+			Garbage.clear();
+		};
 
 
 
@@ -291,6 +291,11 @@ class Instance {
 			registerSignal("onDestroy", static_cast<SoRawSignal*>(&onDestroy));
 			registerSignal("onOwnerChanged", static_cast<SoRawSignal*>(&onOwnerChanged));
 
+			registerSignal("onDescendantPropertyChanged", static_cast<SoRawSignal*>(&_onPropertyChanged));
+			registerSignal("onDescendantMoved", static_cast<SoRawSignal*>(&_onChildMoved));
+			registerSignal("onDescendantOwnerChanged", static_cast<SoRawSignal*>(&_onOwnerChanged));
+			
+
 			//registerMethod("___hllo", &Instance::hllo);
 		}
 		void born() {
@@ -321,10 +326,6 @@ class Instance {
 		const auto& getTypeErasedFunctions() {
 			return anyRegisteredMethods;
 		}
-		
-		/*const auto& getMethodRegistry() {
-			return MethodRegistry;
-		}*/
 
 		void setNewOwner(std::optional<Instance*> i = std::nullopt, bool e = false) {
 			this->Owner = i.value_or(nullptr);
@@ -349,7 +350,6 @@ class Instance {
 				if (root->Parent != nullptr) root = this->getRoot();
 				try {
 					Instance& maybeOwner = root->getInstanceByID(this->OwnerID);
-					//this->Owner = &maybeOwner;
 					setNewOwner(&maybeOwner, true);
 					return this->Owner;
 				} catch(...) {
@@ -494,9 +494,14 @@ class Instance {
 		}
 
         static Instance* findInstanceByID(uint64_t id) {
-            if (Instance::InstancesByID.count(id)) {
+            /*if (Instance::InstancesByID.count(id)) {
                 return Instance::InstancesByID[id];
-            }
+            }*/
+			auto it = Instance::InstancesByID.find(id);
+			if (it != Instance::InstancesByID.end()) {
+				return it->second;
+			}
+
 			return nullptr;
         }
         Instance& getInstanceByID(uint64_t id) {
@@ -679,7 +684,7 @@ class Instance {
 			getGarbage().push(this);
 		}*/
 
-		void destroy(bool d = false) {
+		void destroy() {
 			if (destroying) return;
 			
 			destroying = true;
@@ -690,16 +695,18 @@ class Instance {
 				Parent->removeChild(this);
 			}
 
-			for (Instance* child : children) {
-				/*if (!d) {
-					// Объект не полностью удален
-					child->Parent = nullptr;
-					child->ParentID = 0;
-				}*/
-				child->destroy(d);
-			}
-			if (d) delete this;
-			//if (d) _trash();
+			auto childrenCopy = children;
+	        for (Instance* child : childrenCopy) {
+    	        child->destroy();
+        	}
+
+			//if (d) delete this;
+			getGarbage().push_back(this);
+		}
+		void destroy(bool d) {
+			// Фолбэк
+			// функция больше не содержит аргументов
+			return destroy();
 		}
 
 		virtual void update(float dt) {
@@ -748,10 +755,12 @@ class Instance {
 		virtual ~Instance() {
 			// Окончательное удаление
 			InstancesByID.erase(this->InstanceID);
-			//destroy(false); // Повторное удаление не нужно
-			/*for (Instance* child : children) {
-				delete child;
-			}*/
+
+			for (auto child : children) {
+        		child->Parent = nullptr; 
+        		delete child; 
+    		}
+    		children.clear();
 		};
 };
 

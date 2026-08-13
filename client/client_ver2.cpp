@@ -107,12 +107,18 @@ int main(int argc, char* argv[]) {
     PosColorVertex::init();
     Meshes["Primitive"] = initiliazePrimitives();
     initQuad();
+    initializeUniformHandle();
+
+    // Загрузка шейдеров
+    // на будущее:
+    // Шейдеры скомпилированы только под DirectX 11/12
     shaderProgram = loadShaderProgram("shaders/vs_simple.bin", "shaders/fs_simple.bin");
     lightProgram = loadShaderProgram("shaders/vs_3d_simple.bin", "shaders/fs_3d_light.bin");
     postProgram = loadShaderProgram("shaders/vs_2d_simple.bin", "shaders/fs_post.bin");
     transparencyProgram = loadShaderProgram("shaders/vs_simple.bin", "shaders/fs_transparency.bin");
     shadowMapProgram = loadShaderProgram("shaders/vs_3d_simple1.bin", "shaders/fs_depth_only.bin");
-    initializeUniformHandle();
+
+    
 
     //bgfx::setState(BGFX_STATE_DEFAULT);
 

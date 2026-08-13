@@ -690,7 +690,7 @@ namespace {
                 auto* i = self.resolve();
                 if (!i) return;
                 
-                if (i->destroyable) i->destroy(true);
+                if (i->destroyable) i->destroy();
             },
 
             sol::meta_function::to_string, [](sol::this_state ts, InstancePointer& self) -> sol::object {
@@ -725,7 +725,9 @@ namespace {
                             for (const auto& arg : va) {
                                 // Хорошо, я посмотрел в гитхабе
                                 // видимо самый простой способ
-                                // это превратить в std::varitant
+                                // это превратить в std::variant
+                                // Которую библиотека очень нативно понимает
+                                // для методов класса я применяю стирание типов (std::any)
                                 args.push_back(
                                     std::visit([](auto&& val) -> std::any {
                                         return std::forward<decltype(val)>(val); 

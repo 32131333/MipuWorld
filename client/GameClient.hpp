@@ -77,9 +77,29 @@ class GameClient {
         std::set<std::pair<Instance*, PropertyID>> dirtyProperties;
         std::set<std::pair<Instance*, PropertyID>> reliableProperties;
 
-        void handleMyOwnInstanceServerMutation(Instance* i, PropertyID key, std::string whoami = "idk") {
-            if (whoami == "sync" || i->local) return;
-            //if (!(i->PropertiesData[key].ownableByPlayer)) return;
+        void handleMyOwnInstanceServerMutation(Instance* i, PropertyID key, const std::string& whoami = "idk") {
+            // Проблема:
+            // Клиент не верит серверу в синхронизации, даже если обновление произошло
+            // по условным причинам(перемещён скриптом)
+
+            // Возможное исправление:
+            // переход из whoami на нумерацию 
+            // и тогда нумерацию причины мутации можно отправлять байтом по сети, заместо нескольких для строк
+            // но тогда есть другая проблема
+            // клиент не поймёт, что обновление произошло сервером
+            // Только если жестоко не заставить его думать, что это не InstanceMutationReason::Sync, а
+            // InstanceMutationReason::Scripted
+
+            // Игнорирование:
+            // 1. Если это локальный объект
+            // 2. Если это не мой объект
+            // 3. Если обновление прислано сервером(чтобы не заставлять клиент отправлять его же мутацию)
+            bool isUpdatedByServerOrIsMine = whoami == "sync" || i->local;
+            bool isNotOwned = i->OwnerID != inf.PlayerID;
+            if (isUpdatedByServerOrIsMine || isNotOwned) return;
+
+            // Если свойство не может синхронизироваться от игрока
+            if (!(i->PropertiesData[key].ownableByPlayer)) return;
 
             long long now = std::chrono::duration_cast<std::chrono::milliseconds>(
 				std::chrono::system_clock::now().time_since_epoch()
@@ -133,7 +153,7 @@ class GameClient {
                 if (prop.valueless_by_exception()) continue;
 
                 // Записываем данные в буфер пакета
-                b.write(i->InstanceID);
+                b.write(i->InstanceID); // uint64_t
                 b.write((uint8_t)key);
                 writePropertyValue(b, prop, propdata.type);
 
@@ -205,7 +225,7 @@ class GameClient {
 
         void handleInstanceDelete(Instance& i) {
             clearDirtyRecursive(&i);
-            i.destroy(true);
+            i.destroy();
         }
 
         void handlePacket(ENetEvent& e) {
@@ -276,7 +296,7 @@ class GameClient {
                                 
                                 
                         bool canReplicate = true;
-                        if (i->PropertiesData[property].ownableByPlayer && i->getOwner() == LocalPlayer) {
+                        if (i->PropertiesData[property].ownableByPlayer && i->OwnerID == LocalPlayer->InstanceID) {
                             canReplicate = false;
                         }
 
@@ -305,7 +325,7 @@ class GameClient {
                         handleInstanceDelete(i);
                     }
                 } else if (state == 2) {
-                    i.destroy(true);
+                    i.destroy();
                 }
             }
             if (packetID == ServerPacketType::INSTANCE_CREATE) {
@@ -354,7 +374,7 @@ class GameClient {
             });
 
 
-            // Надо напомнить себе отключить, если она нерабочае
+            // Установка корневого элемента для скриптового ядра
             LuaSol_setInstanceRoot(Root);
         }
         void finalise_initialization_chase_two() {
@@ -530,9 +550,9 @@ class GameClient {
                     world->mpSimulationAndUpdate(clampedDt);
                 }
 
-                /*if (t % 7200 == 0) {
+                if (t % 7200 == 0) {
                     Instance::ClearGarbage();
-                }*/
+                }
                 if (t % 3600 == 0) {
                     this->processCooldowns();
                 }

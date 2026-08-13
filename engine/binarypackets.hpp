@@ -10,8 +10,6 @@
 #include <bit>
 #include <concepts>
 
-#pragma pack(push, 1)
-
 /*
 
 Простой пакет, например, изменение свойств:
@@ -73,6 +71,8 @@ CFrame unb = {
 */
 
 
+/*
+#pragma pack(push, 1)
 
 struct Vec3Binary {
     float x, y, z;
@@ -96,6 +96,9 @@ struct InstancePointerBinary {
 };
 
 #pragma pack(pop)
+
+Не используется
+*/
 
 template<typename B>
 static constexpr B _BinaryToNetwork(B value) noexcept {

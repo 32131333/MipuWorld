@@ -12,7 +12,7 @@ class World : public Instance {
 			//className = "World";
 			classNames.push_back("World");
 
-			registerProperty("Gravity", Vec3{0, -9.81f, 0});
+			registerProperty(PropertyID::Gravity, Vec3{0, -9.81f, 0});
 		}
 		
 };

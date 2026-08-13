@@ -9,15 +9,9 @@ set(CMAKE_CXX_STANDARD 23)
 # set(CMAKE_BUILD_TYPE Debug)
 
 # Задаём тип сборки по умолчанию в Debug, если он не был передан извне
-if(NOT CMAKE_BUILD_TYPE)
-    set(CMAKE_BUILD_TYPE Debug CACHE STRING "Choose the type of build." FORCE)
-endif()
-
-# Флаги только для Debug-сборки
-if (CMAKE_CXX_COMPILER_ID MATCHES "GNU")
-    set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -g -O0")
-endif()
-
+#if(NOT CMAKE_BUILD_TYPE)
+#    set(CMAKE_BUILD_TYPE Debug CACHE STRING "Choose the type of build." FORCE)
+#endif()
 
 set(CMAKE_PREFIX_PATH "C:/msys64/ucrt64")
 
@@ -176,3 +170,25 @@ target_link_libraries(mainserver PRIVATE
     PkgConfig::LUAJIT
 )
 target_compile_definitions(mainserver PRIVATE SERVER)
+
+
+
+
+if(NOT CMAKE_BUILD_TYPE)
+    message(STATUS "Warning: You didnt set a build type but if you want set a debug use the '-DCMAKE_BUILD_TYPE=Debug' flag")
+endif()
+
+#Дебаг
+if (CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    # Полностью должно отключить
+    # 1. Оптимизацию
+    # 2. fno-inline - убирает встраивание функций
+    
+    # А также:
+    # 1. Сборка включает лог всех возможных ошибок
+    # 2. А также должен помочь в дебаге(gdb, drmingw, или ещё что-то)
+
+    add_compile_options(-g -O0 -fno-inline -fno-omit-frame-pointer)
+    
+    add_link_options(-g)
+endif()

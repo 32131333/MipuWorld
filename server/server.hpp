@@ -149,35 +149,35 @@ class GameServer {
             BinaryPacket b;
             b.write(pl->InstanceID);
             sendPacketToPeer(peer, ServerPacketType::HEWWO_MY_CUTE_PLAYER, b.buffer);
-
-            /*std::string DreamCopy = DreamModel->toJSON().dump();
-            sendPacketToPeer(peer, ServerPacketType::WORLD_FULL_DATA, DreamCopy);
-
-            nlohmann::json d;
-            d["ID"] = pl->InstanceID;
-            sendPacketToPeer(peer, ServerPacketType::HEWWO_MY_CUTE_PLAYER, d.dump());*/
-            //sendPacketToPeer(peer, ServerPacketType::HEWWO_MY_CUTE_PLAYER, std::string('{"ID": "')+pl->InstanceID+std::string('"}'));
         }
+
         void handleReceive(ENetPeer* peer, ENetPacket* p) {
             /*
             
-            КРИТИЧЕСКАЯ ПРОБЛЕМА: ОБРАБОТКА ПАКЕТОВ ОЧЕНЬ МЕДЛЕННАЯ
-            Я не могу никак исправить эту проблему
-            Она настолько медленаня, что способна так долго затянуть ENet, что может
-            просто взять и отключить всех клиентов
+            КРИТИЧЕСКАЯ ПРОБЛЕМА:
+            1. Segmentation Fault в неизвестном месте(лог показал на метод update, одна из названных который ведёт на эту функцицю)
+            2. Клиент долбит обновлениями криво: очень частуется ошибка BinaryReader (Out of bounds read!)
+            3. Клиент почему-то присылал обновления объектов, которые принадлежат серверу
 
-            При этом на стороне клиента этот фрагмент кода нормально обрабатывается
+            Я постараюсь устарнить эти проблемы в сетевом общении, но я не особо то и гарантирую, что выйдет
+
+            udp: segfault никак не связан с handleReceive
 
             */
 
+            Instance* playerObj;
+            //if (connectedPlayers.count(peer)) playerObj = connectedPlayers[peer];
+            auto it = connectedPlayers.find(peer);
+            if (it != connectedPlayers.end()) {
+                playerObj = it->second;
+            } else {
+                // Похоже, пакет каким-то образом мог прийти ещё после выхода игрока
+                // (покидание игрока означает удаление инстанса)
+                // Но я переведу получение на более эффективный способ
 
-            // Тут будет логика обработки команд от клиента (например, ввод игрока)
-            
-            //std::cout << "[Server] Received: " << (char*)p->data << std::endl;
-
-            Instance* playerObj = nullptr;
-            if (connectedPlayers.count(peer)) playerObj = connectedPlayers[peer];
-            if (!playerObj) return;
+                // Но прочем игрока нету, поэтому обрабатывать его пакеты нету смысла
+                return;
+            }
 
             uint8_t packetID = p->data[0];
             BinaryReader b(p->data + 1, p->dataLength - 1);
@@ -185,17 +185,19 @@ class GameServer {
             
             
             // ВЗЯТО С КЛИЕНТА
-            if (packetID == ClientPacketType::REPLICATE_INSTANCE_MUTATION && playerObj != nullptr) {
+            if (packetID == ClientPacketType::REPLICATE_INSTANCE_MUTATION) {
                 uint64_t instanceID = 0;
                 PropertyID property = PropertyID::Name;
                 PropertyValue newValue = nullptr;
 
-                Instance* i = nullptr;
+                Instance* i;
 
                 while (!b.isEndedOrBroken()) {
                     try {
                         instanceID = b.read<uint64_t>();
                         i = Instance::findInstanceByID(instanceID);
+
+                        // Она вернёт nullptr, еслио объекта не существует или был удалён
                         if (!i) return;
 
                         property = (PropertyID)b.read<uint8_t>();
@@ -211,7 +213,7 @@ class GameServer {
                                 
                                 
                         bool canReplicate = false;
-                        if (i->PropertiesData[property].ownableByPlayer && i->getOwner() == playerObj) {
+                        if (i->PropertiesData[property].ownableByPlayer && i->OwnerID == playerObj->InstanceID) {
                             canReplicate = true;
                         }
 
@@ -262,14 +264,6 @@ class GameServer {
             }
         }
 
-        /*void sendPacketToPeer(ENetPeer* peer, ServerPacketType packet_type, std::string data, bool reliable = true) {
-            std::string d = std::string(1, packet_type) + data;
-
-            ENetPacket* pkt = enet_packet_create(
-                d.c_str(), d.size() + 1,
-                reliable ? ENET_PACKET_FLAG_RELIABLE : 0);
-            enet_peer_send(peer, 0, pkt);
-        }*/
         void sendPacketToPeer(ENetPeer* peer, ServerPacketType packet_type, const std::vector<uint8_t>& data, bool reliable = true) {
             std::vector<uint8_t> fullData;
             fullData.reserve(1 + data.size());
@@ -605,11 +599,17 @@ class GameServer {
                         try {
                             handleReceive(event.peer, event.packet);
                         } catch(const std::exception& err) {
-                            std::cerr
-                                << "[Server] Cannot resolve the "
-                                << magic_enum::enum_name((ServerPacketType)event.packet->data[0])
-                                << " packet: " << err.what();
-                            }
+                            uint8_t packetId = (event.packet && event.packet->dataLength > 0) 
+                                ? event.packet->data[0] 
+                                : 0;
+
+                            auto packetName = magic_enum::enum_name((ServerPacketType)packetId);
+        
+                            std::cerr << "[Server] Cannot resolve the " 
+                              << (!packetName.empty() ? packetName : "UNKNOWN")
+                              << " packet. Error: " << (err.what() ? err.what() : "No message") 
+                              << std::endl;
+                        }
                         enet_packet_destroy(event.packet);
                         break;
                     case ENET_EVENT_TYPE_DISCONNECT:
@@ -644,9 +644,9 @@ class GameServer {
                     world->mpSimulationAndUpdate(clampedDt);
                 }
 
-                /*if (t % 7200 == 0) {
+                if (t % 7200 == 0) {
                     Instance::ClearGarbage();
-                }*/
+                }
 
                 if (ms % 60 == 0) {
                     this->processCooldowns();

@@ -374,8 +374,8 @@ class mpJtWorld {
             std::string meshAsset = "";
             
             if (part->isA("MeshPart")) {
-                meshAsset = std::get<std::string>(part->getCorrectlyProperty("Asset"));
-                ForcePhysicsBodyToPrimitive = std::get<bool>(part->getCorrectlyProperty("ForcePhysicsBodyToPrimitive"));
+                meshAsset = std::get<std::string>(part->getCorrectlyProperty(PropertyID::Asset));
+                ForcePhysicsBodyToPrimitive = std::get<bool>(part->getCorrectlyProperty(PropertyID::ForcePhysicsBodyToPrimitive));
             }
             JPH::RefConst<JPH::Shape> shape = nullptr;
 
@@ -443,7 +443,7 @@ class mpJtWorld {
             JPH::BodyID bodyID = it->second;
             JPH::BodyInterface& body_interface = PhysicsSystem.GetBodyInterface();
 
-            bool isAnchored = std::get<bool>(i->getCorrectlyProperty("Anchored"));
+            bool isAnchored = std::get<bool>(i->getCorrectlyProperty(PropertyID::Anchored));
             bool isExternalOwner = !i->local && (i->getOwner() != this->whoami);
             bool shouldBeStaticOrKinematic = isAnchored || isExternalOwner;
 
@@ -457,7 +457,7 @@ class mpJtWorld {
             }
 
             if (target_motion_type == JPH::EMotionType::Dynamic) {
-                float newMass = std::get<float>(i->getCorrectlyProperty("Mass"));
+                float newMass = std::get<float>(i->getCorrectlyProperty(PropertyID::Mass));
         
                 JPH::BodyLockWrite lock(PhysicsSystem.GetBodyLockInterface(), bodyID);
                 if (lock.Succeeded() && lock.GetBody().GetMotionProperties()) {
@@ -525,15 +525,15 @@ class mpJtWorld {
             JPH::BodyID bodyID = it->second;
             JPH::BodyInterface& body_interface = PhysicsSystem.GetBodyInterface();
 
-            Vec3 size = std::get<Vec3>(part->getCorrectlyProperty("Size"));
-            int PrimitiveType = std::get<int>(part->getCorrectlyProperty("Shape"));
+            Vec3 size = std::get<Vec3>(part->getCorrectlyProperty(PropertyID::Size));
+            int PrimitiveType = std::get<int>(part->getCorrectlyProperty(PropertyID::Shape));
             bool ForcePhysicsBodyToPrimitive = false;
 
             std::string meshAsset = "";
             int CollisionShapeType = 0;
             if (part->isA("MeshPart")) {
-                meshAsset = std::get<std::string>(part->getCorrectlyProperty("Asset"));
-                ForcePhysicsBodyToPrimitive = std::get<bool>(part->getCorrectlyProperty("ForcePhysicsBodyToPrimitive"));
+                meshAsset = std::get<std::string>(part->getCorrectlyProperty(PropertyID::Asset));
+                ForcePhysicsBodyToPrimitive = std::get<bool>(part->getCorrectlyProperty(PropertyID::ForcePhysicsBodyToPrimitive));
                 CollisionShapeType = std::get<int>(part->getCorrectlyProperty(PropertyID::CollisionShapeType));
             }
 
@@ -610,7 +610,7 @@ class mpJtWorld {
             }
     
             if (key == PropertyID::AngularFactor) {
-                Vec3 af = std::get<Vec3>(part->getCorrectlyProperty("AngularFactor"));
+                Vec3 af = std::get<Vec3>(part->getCorrectlyProperty(PropertyID::AngularFactor));
                 updateBodyAllowedDOFs(body_interface, bodyID, af);
             }
 
@@ -645,7 +645,7 @@ class mpJtWorld {
 
                         for (auto const& [part, bodyID] : BodyByInstance) {
                             if (part->isA("MeshPart")) {
-                                std::string currentAsset = std::get<std::string>(part->getCorrectlyProperty("Asset"));
+                                std::string currentAsset = std::get<std::string>(part->getCorrectlyProperty(PropertyID::Asset));
                                 if (currentAsset == name) {
                                     mpRefreshCollisionShape(part);
                                 }
@@ -661,7 +661,7 @@ class mpJtWorld {
                     if (CollisionShapesByMipuAsset.count(name) || MeshCollisionShapesByMipuAsset.count(name)) {
                         for (auto const& [part, bodyID] : BodyByInstance) {
                             if (part->isA("MeshPart")) {
-                                std::string currentAsset = std::get<std::string>(part->getCorrectlyProperty("Asset"));
+                                std::string currentAsset = std::get<std::string>(part->getCorrectlyProperty(PropertyID::Asset));
                                 if (currentAsset == name) {
                                     mpRefreshCollisionShape(part);
                                 }
@@ -719,13 +719,13 @@ class mpJtWorld {
                     euler.GetZ() * rad2deg  
                 };
 
-                part->setProperty("CFrame", newCf, true, false, "phystick");
+                part->setProperty(PropertyID::CFrame, newCf, true, false, "phystick");
 
                 JPH::Vec3 vel = body_interface.GetLinearVelocity(bodyID);
-                part->setProperty("Velocity", Vec3{vel.GetX() * meters2my, vel.GetY() * meters2my, vel.GetZ() * meters2my}, true, false, "phystick");
+                part->setProperty(PropertyID::Velocity, Vec3{vel.GetX() * meters2my, vel.GetY() * meters2my, vel.GetZ() * meters2my}, true, false, "phystick");
 
                 JPH::Vec3 rotvel = body_interface.GetAngularVelocity(bodyID);
-                part->setProperty("RotVelocity", Vec3{rotvel.GetX() * meters2my, rotvel.GetY() * meters2my, rotvel.GetZ() * meters2my}, true, false, "phystick");
+                part->setProperty(PropertyID::RotVelocity, Vec3{rotvel.GetX() * meters2my, rotvel.GetY() * meters2my, rotvel.GetZ() * meters2my}, true, false, "phystick");
             }
 
             this->mpjtcontact->handleQueues();
