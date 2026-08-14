@@ -52,7 +52,7 @@ float getBrightness() {
 float getA() {
     float a = u_Ambient.x;
 
-    if (u_Brightness.y && u_lightPos.y < 0.1) {
+    if (u_Brightness.y > 0.0 && u_lightPos.y < 0.1) {
         a = mix(min(0.12, u_Ambient.x), a, clamp(pow(1.0+u_lightPos.y, 3), 0.0, 1.0));
     }
     return a;
@@ -66,7 +66,7 @@ vec3 getWorldLightColor() {
         lightColor = mix(u_skyColor.rgb, vec3(1.0, 1.0, 1.0), 0.35);
     }
 
-    if (u_Brightness.y) {  
+    if (u_Brightness.y > 0.0) {  
         vec3 lightPosition = u_lightPos.xyz;
         float h = abs(lightPosition.y);
 
@@ -109,7 +109,7 @@ vec3 getSkyColor(vec2 v, vec3 cameraPos) {
 
     //if (u_Brightness.z) sunBlend = mix(0.0, max(pow(pixelDir.y*u_lightPos.y+pixelDir.x*u_lightPos.x, 100), 0.0), clamp(pow(1.0+u_lightPos.y, 3), 0.0, 1.0));
 
-    if (u_Brightness.z) {
+    if (u_Brightness.z > 0.0) {
         // 3D dot product учтёт оси X, Y и Z
         float dotNL = max(dot(pixelDir, u_lightPos.xyz), 0.0);
     
@@ -127,7 +127,7 @@ vec3 getSkyColor(vec2 v, vec3 cameraPos) {
         sunBlend = mix(0.0, sunDisc, horizonFade);
     }
 
-    if (u_Brightness.y) {
+    if (u_Brightness.y > 0.0) {
         float h = abs(lightPosition.y);
 
         if (u_lightPos.y < 0.2) {
@@ -152,7 +152,7 @@ vec3 getSkyColor(vec2 v, vec3 cameraPos) {
 
 
 // Солнечный свет / AO
-static const vec3 samples[16] = {
+const vec3 samples[16] = {
     vec3( 0.5381,  0.1856,  0.4319),
     vec3( 0.1379,  0.5462,  0.3187),
     vec3(-0.2451, -0.3746,  0.6220),

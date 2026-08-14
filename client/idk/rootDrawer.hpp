@@ -21,9 +21,16 @@
 #include "../../engine/structures/color.hpp"
 #include "../../engine/structures/coords.hpp"
 
-extern MeshMap Meshes; 
+extern MeshMap Meshes;
+
+
 extern bgfx::ProgramHandle shaderProgram;
 extern bgfx::ProgramHandle lightProgram;
+extern bgfx::ProgramHandle postProgram;
+extern bgfx::ProgramHandle transparencyProgram;
+extern bgfx::ProgramHandle shadowMapProgram;
+
+
 
 extern bgfx::VertexBufferHandle s_quadVB;
 extern bgfx::IndexBufferHandle s_quadIB;

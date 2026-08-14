@@ -22,6 +22,7 @@
 #include "../engine/instance/Instance.hpp"
 #include "../engine/instance/game/Game.hpp"
 #include "../engine/instance/game/UserInputService.hpp"
+#include "../engine/instance/client/ClientOutputOptions.hpp"
 #include "../engine/instance/game/PlayerCamera.hpp"
 #include "../engine/instance/part/BasePart.hpp"
 #include "../engine/instance/model/Model.hpp"
@@ -408,6 +409,7 @@ class GameClient {
         Instance* uis = nullptr;
         Instance* asstsMngr = nullptr;
         Instance* LocalPlayer = nullptr;
+        Instance* OutputOptions = nullptr;
 
         
         std::unordered_map<Instance*, mpJtWorld*> Worlds;
@@ -471,6 +473,10 @@ class GameClient {
             this->uis->local = true;
             this->uis->setProperty(PropertyID::Camera, InstancePointer{ this->CameraInstance->InstanceID });
 
+            this->OutputOptions = InstanceFactory::getInstance().create(InstanceClassID::ClientOutputOptions);
+            this->OutputOptions->local = true;
+            this->OutputOptions->setProperty(PropertyID::Camera, InstancePointer{ this->CameraInstance->InstanceID });
+
             this->asstsMngr = InstanceFactory::getInstance().create(InstanceClassID::AssetManager);
             AssetManager* dddd = dynamic_cast<AssetManager*>(this->asstsMngr);
             /*dddd->onAssetUse.connect([this](const std::string& n, bool u) {
@@ -478,9 +484,22 @@ class GameClient {
             });*/
             //onAssetUse = &dddd->onAssetUse;
             // asstsMngr по-умолчаниб local
+            
+            this->OutputOptions->onPropertyChanged.connect([this](const PropertyID& type, const std::string& whoami) {
+                if (type == PropertyID::Camera) {
+                    auto a = std::get<InstancePointer>(this->OutputOptions->getCorrectlyProperty(PropertyID::Camera));
+                    Instance* resolved = a.resolve();
+                    if (resolved) {
+                        this->CameraInstance = static_cast<PlayerCamera*>(resolved);
+                    }
+                    else {
+                        std::cout << "[System] Invalid camera. Dont applying changes. :<" << std::endl;
+                    };
+                }
+            });
 
             // ВСЕ 3 ЛОКАЛЬНЫХ ЭЛЕМЕНТА ДОБАВЛЯЮТСЯ В handleParsedPacket
-            std::cout << "[Client] Ready to join :D" << std::endl;
+            //std::cout << "[Client] Ready to join :D" << std::endl;
             this->nth = std::thread(&GameClient::runENetEvent, this);
         }
 

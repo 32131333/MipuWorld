@@ -28,7 +28,7 @@ void main()
     /*uint packedBits = asuint(i_data3.w);
     uint packedBits1 = asuint(i_data2.w);*/
     
-    if (false /*u_ScreenSize.z == 0.0*/) {
+    if (u_ScreenSize.z == 0.0) {
         // Если без инстансинга(я записал параметр в u_ScreenSize.z)
         emissive   = u_Material.x;
         roughness  = u_Material.y;

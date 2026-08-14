@@ -260,7 +260,7 @@ class GameServer {
                     connectedPlayersByInstance.erase(playerObj);
                 }
 
-                playerObj->destroy(true);
+                playerObj->destroy();
             }
         }
 
@@ -644,7 +644,7 @@ class GameServer {
                     world->mpSimulationAndUpdate(clampedDt);
                 }
 
-                if (t % 7200 == 0) {
+                if (ms % 7200 == 0) {
                     Instance::ClearGarbage();
                 }
 

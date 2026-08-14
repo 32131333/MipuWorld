@@ -49,12 +49,24 @@ enum class StrictPropertyType : uint8_t {
 };
 
 
+/*
 // Причина мутации свойств инстанса
 enum class InstanceMutationReason : uint8_t {
     Idk, // Значение по умолчанию, если не дано
     PhysTick, // Изменено в результате тика физического движка
     Event, // Изменено в результате тика любого другого инстанса
     Scripted // Мутацция вызвана скриптом
+};
+*/
+
+enum class ClientOutputBackend : uint8_t {
+    Auto,
+    OpenGL,
+    DirectX11,
+    DirectX12,
+    Vulkan,
+    Metal,
+    OpenGLES
 };
 
 // Что тебе точно нужно знать?

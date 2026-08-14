@@ -4,23 +4,11 @@ project(MipuWorld)
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -msse4.2")
 set(CMAKE_CXX_STANDARD 23)
 
-# Используйте дебаг-билд в самый критический уж момент, когда ничего уже не спасает
-# код огромный, а баг один
-# set(CMAKE_BUILD_TYPE Debug)
-
-# Задаём тип сборки по умолчанию в Debug, если он не был передан извне
-#if(NOT CMAKE_BUILD_TYPE)
-#    set(CMAKE_BUILD_TYPE Debug CACHE STRING "Choose the type of build." FORCE)
-#endif()
-
 set(CMAKE_PREFIX_PATH "C:/msys64/ucrt64")
 
 set(CMAKE_CXX_COMPILER "C:/msys64/ucrt64/bin/c++.exe")
 set(CMAKE_C_COMPILER "C:/msys64/ucrt64/bin/cc.exe")
 
-
-# add_subdirectory(bgfx.cmake)
-# include("${CMAKE_CURRENT_SOURCE_DIR}/bgfx.cmake/cmake/bgfx-macros.cmake")
 
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(LUAJIT REQUIRED IMPORTED_TARGET luajit)
@@ -42,20 +30,73 @@ set(SHADER_BIN_DIR "${CMAKE_CURRENT_BINARY_DIR}/shaders")
 
 set(SHADERC_EXE "${CMAKE_CURRENT_SOURCE_DIR}/bgfx.cmake/cmake/bgfx/shaderc.exe") 
 
-function(compile_shader SHADER_NAME TYPE)
+
+function(__compile_shader SHADER_NAME TYPE PLATFORM PROFILE SHADERPFOEILEDIR)
+    # Создание директорий, если они отсутствуют
+    file(MAKE_DIRECTORY "${SHADER_BIN_DIR}")
+    file(MAKE_DIRECTORY "${SHADER_BIN_DIR}/${SHADERPFOEILEDIR}")
+
+    set(BIN_OUTPUT_PATH "${SHADER_BIN_DIR}/${SHADERPFOEILEDIR}/${SHADER_NAME}.bin")
+
     add_custom_command(
-        OUTPUT "${SHADER_BIN_DIR}/${SHADER_NAME}.bin"
+        OUTPUT "${BIN_OUTPUT_PATH}"
         COMMAND ${SHADERC_EXE} 
             -f "${SHADER_SRC_DIR}/${SHADER_NAME}.sc" 
-            -o "${SHADER_BIN_DIR}/${SHADER_NAME}.bin" 
+            -o "${BIN_OUTPUT_PATH}" 
             --type ${TYPE} 
-            --platform windows # или linux/osx
-            -p s_5_0 # профиль шейдеров (для DX11 это s_5_0)
+            --platform ${PLATFORM}
+            -p ${PROFILE}
             -i "${CMAKE_CURRENT_SOURCE_DIR}/bgfx.cmake/cmake/bgfx"
             -i "${CMAKE_CURRENT_SOURCE_DIR}/bgfx.cmake/bgfx/src"
         DEPENDS "${SHADER_SRC_DIR}/${SHADER_NAME}.sc"
-        COMMENT "Compiling shader ${SHADER_NAME}..."
+        COMMENT "Compiling shader ${SHADER_NAME} with ${PROFILE} (${SHADERPFOEILEDIR}) profile for ${PLATFORM} platform..."
     )
+
+    set_source_files_properties("${BIN_OUTPUT_PATH}" PROPERTIES GENERATED TRUE)
+    
+    set_property(GLOBAL APPEND PROPERTY GLOBAL_GENERATED_SHADERS "${BIN_OUTPUT_PATH}")
+
+endfunction()
+
+function (compile_shader_all_types SHADER_NAME TYPE PLATFORM)
+    # Разные примечания
+    # OpenGL и OpenGL ES - устаревшие графические библиотеки, поэтому я придержусь только последней версии
+
+    string(TOLOWER "${PLATFORM}" p)
+
+    # DirectX 11 и DirectX 12. Только для Windows
+    if (p STREQUAL "windows")
+        __compile_shader("${SHADER_NAME}" "${TYPE}" "${p}" s_5_0 dx11)
+
+        __compile_shader("${SHADER_NAME}" "${TYPE}" "${p}" s_6_0 dx12)
+    endif()
+
+    # Vulkan и WebGPU. Windows, Linux(и Android), а также AssemblyJS. Вообщем, везде
+    # Однако отсутствует только в WebGL и платофрмах Apple
+    if (NOT p STREQUAL "ios" AND NOT p STREQUAL "osx" AND NOT p STREQUAL "webgl")
+        __compile_shader("${SHADER_NAME}" "${TYPE}" "${p}" spirv vulkan)
+    endif()
+
+    # OpenGL. Тоже, что и с Vulkan, только кроме Android
+    if (NOT p STREQUAL "ios" AND NOT p STREQUAL "osx" AND NOT p STREQUAL "asmjs" AND NOT p STREQUAL "webgl" AND NOT p STREQUAL "android")
+        __compile_shader("${SHADER_NAME}" "${TYPE}" "${p}" 440 opengl)
+    endif()  
+
+    # OpenGL ES. Вроде только Android и вебе (WebGL)
+    if (p STREQUAL "android")
+        # А используется ли в iOS?
+        # Прочем вряд ли уже давно
+        __compile_shader("${SHADER_NAME}" "${TYPE}" "${p}" 310_es opengl_es)
+    endif()
+    # WebGL. Оно основано только на OpenGL ES 3
+    if (p STREQUAL "webgl" OR p STREQUAL "asmjs")
+        __compile_shader("${SHADER_NAME}" "${TYPE}" "${p}" 300_es opengl_es)
+    endif()
+
+    # Системы Apple. У них используется только metal
+    if (p STREQUAL "ios" OR p STREQUAL "osx")
+        __compile_shader("${SHADER_NAME}" "${TYPE}" "${p}" metal metal)
+    endif()
 endfunction()
 
 
@@ -90,41 +131,26 @@ find_package(glm REQUIRED)
 target_link_libraries(tinygltf INTERFACE nlohmann_json::nlohmann_json)
 
 
-compile_shader(vs_simple vertex)
-compile_shader(vs_2d_simple vertex)
-compile_shader(vs_3d_simple vertex)
-compile_shader(vs_3d_simple1 vertex)
-compile_shader(fs_simple fragment)
-compile_shader(fs_3d_light fragment)
-compile_shader(fs_post fragment)
-compile_shader(fs_transparency fragment)
-compile_shader(fs_depth_only fragment)
+compile_shader_all_types(vs_simple vertex "${CMAKE_SYSTEM_NAME}")
+compile_shader_all_types(vs_2d_simple vertex "${CMAKE_SYSTEM_NAME}")
+compile_shader_all_types(vs_3d_simple vertex "${CMAKE_SYSTEM_NAME}")
+compile_shader_all_types(vs_3d_simple1 vertex "${CMAKE_SYSTEM_NAME}")
+compile_shader_all_types(fs_simple fragment "${CMAKE_SYSTEM_NAME}")
+compile_shader_all_types(fs_3d_light fragment "${CMAKE_SYSTEM_NAME}")
+compile_shader_all_types(fs_post fragment "${CMAKE_SYSTEM_NAME}")
+compile_shader_all_types(fs_transparency fragment "${CMAKE_SYSTEM_NAME}")
+compile_shader_all_types(fs_depth_only fragment "${CMAKE_SYSTEM_NAME}")
+message(STATUS "Platform: ${CMAKE_SYSTEM_NAME}")
 
-set_source_files_properties("${SHADER_BIN_DIR}/vs_simple.bin" PROPERTIES GENERATED TRUE)
-set_source_files_properties("${SHADER_BIN_DIR}/fs_simple.bin" PROPERTIES GENERATED TRUE)
-
-set_source_files_properties("${SHADER_BIN_DIR}/vs_2d_simple.bin" PROPERTIES GENERATED TRUE)
-set_source_files_properties("${SHADER_BIN_DIR}/vs_3d_simple.bin" PROPERTIES GENERATED TRUE)
-set_source_files_properties("${SHADER_BIN_DIR}/vs_3d_simple1.bin" PROPERTIES GENERATED TRUE)
-set_source_files_properties("${SHADER_BIN_DIR}/fs_3d_light.bin" PROPERTIES GENERATED TRUE)
-set_source_files_properties("${SHADER_BIN_DIR}/fs_post.bin" PROPERTIES GENERATED TRUE)
-set_source_files_properties("${SHADER_BIN_DIR}/fs_transparency.bin" PROPERTIES GENERATED TRUE)
-set_source_files_properties("${SHADER_BIN_DIR}/fs_depth_only.bin" PROPERTIES GENERATED TRUE)
+get_property(GENERATED_SHADERS GLOBAL PROPERTY GLOBAL_GENERATED_SHADERS)
+add_custom_target(shaders DEPENDS ${GENERATED_SHADERS})
 
 link_directories("${CMAKE_CURRENT_SOURCE_DIR}/bgfx.cmake/cmake")
 
 add_executable(mainclient 
     client/client_ver2.cpp
-    "${SHADER_BIN_DIR}/vs_simple.bin"
-    "${SHADER_BIN_DIR}/fs_simple.bin"
-    "${SHADER_BIN_DIR}/vs_2d_simple.bin"
-    "${SHADER_BIN_DIR}/vs_3d_simple.bin"
-    "${SHADER_BIN_DIR}/vs_3d_simple1.bin"
-    "${SHADER_BIN_DIR}/fs_3d_light.bin"
-    "${SHADER_BIN_DIR}/fs_post.bin"
-    "${SHADER_BIN_DIR}/fs_transparency.bin"
-    "${SHADER_BIN_DIR}/fs_depth_only.bin"
 )
+add_dependencies(mainclient shaders)
 
 target_compile_definitions(mainclient PRIVATE 
     $<$<CONFIG:Debug>:BX_CONFIG_DEBUG=1>
@@ -174,21 +200,31 @@ target_compile_definitions(mainserver PRIVATE SERVER)
 
 
 
+
+
+
 if(NOT CMAKE_BUILD_TYPE)
     message(STATUS "Warning: You didnt set a build type but if you want set a debug use the '-DCMAKE_BUILD_TYPE=Debug' flag")
+else()
+    message(STATUS "Info: Build type is a ${CMAKE_BUILD_TYPE}")
 endif()
 
-#Дебаг
-if (CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-    # Полностью должно отключить
-    # 1. Оптимизацию
-    # 2. fno-inline - убирает встраивание функций
-    
-    # А также:
-    # 1. Сборка включает лог всех возможных ошибок
-    # 2. А также должен помочь в дебаге(gdb, drmingw, или ещё что-то)
+string(TOUPPER "${CMAKE_BUILD_TYPE}" uppercase_CMAKE_BUILD_TYPE)
 
-    add_compile_options(-g -O0 -fno-inline -fno-omit-frame-pointer)
-    
-    add_link_options(-g)
+#Дебаг
+if(uppercase_CMAKE_BUILD_TYPE STREQUAL "DEBUG")
+    if (CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+        # Полностью должно отключить
+        # 1. Оптимизацию
+        # 2. fno-inline - убирает встраивание функций
+
+        # А также:
+        # 1. Сборка включает лог всех возможных ошибок
+        # 2. А также должен помочь в дебаге(gdb, drmingw, или ещё что-то)
+
+        add_compile_options(-g -O0 -fno-inline -fno-omit-frame-pointer)
+        add_link_options(-g)
+
+        add_compile_options(-Wall -Wextra -Wpedantic)
+    endif()
 endif()

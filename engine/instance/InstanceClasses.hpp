@@ -22,6 +22,7 @@
 #include "character/CharacterManagerService.hpp"
 #include "light/BaseLight.hpp"
 #include "script/Script.hpp"
+#include "client/ClientOutputOptions.hpp"
 
 // Создаем используемые в системе список через X-макросы
 #define INSTANCE_LEGAL_CLASS_LIST \
@@ -42,7 +43,8 @@
 	X(CharacterManagerService) \
 	X(PointLight) \
 	X(SpotLight) \
-	X(Script)
+	X(Script) \
+	X(ClientOutputOptions)
 
 
 #define REGISTER_CLASS(T) \

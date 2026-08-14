@@ -2,13 +2,24 @@
 
 #include <bgfx/bgfx.h>
 #include <fstream>
+#include <string>
 
 // Будем отсчитывать позицию относительно позиции самого исполняемого файла
 // Фкнция есть внутри моего модуля
 #include "../../engine/utils/get_executable_path.hpp"
 
 
-bgfx::ShaderHandle loadShader(const char* _filename) {
+
+bgfx::ProgramHandle shaderProgram = BGFX_INVALID_HANDLE;
+bgfx::ProgramHandle lightProgram = BGFX_INVALID_HANDLE;
+bgfx::ProgramHandle postProgram = BGFX_INVALID_HANDLE;
+bgfx::ProgramHandle transparencyProgram = BGFX_INVALID_HANDLE;
+bgfx::ProgramHandle shadowMapProgram = BGFX_INVALID_HANDLE;
+
+
+
+// Загрузка шейдера
+inline bgfx::ShaderHandle loadShader(const char* _filename) {
     auto dir = get_executable_path() / _filename;
 
     std::ifstream file(dir.string(), std::ios::binary | std::ios::ate);
@@ -25,13 +36,47 @@ bgfx::ShaderHandle loadShader(const char* _filename) {
         return bgfx::createShader(mem);
     }
 
+    // Потенциальная утечка памяти
+    bgfx::makeRef(mem->data, mem->size); 
     return BGFX_INVALID_HANDLE;
 }
 
-bgfx::ProgramHandle loadShaderProgram(const char* _vsName, const char* _fsName) {
+
+
+inline const char* getShaderDir() {
+    switch (bgfx::getRendererType()) {
+        case bgfx::RendererType::Direct3D11: return "dx11";
+        case bgfx::RendererType::Direct3D12: return "dx12";
+        case bgfx::RendererType::Vulkan:     return "vulkan";
+        case bgfx::RendererType::OpenGLES:   return "opengl_es";
+        case bgfx::RendererType::OpenGL:     return "opengl";
+        case bgfx::RendererType::Metal:      return "metal";
+        default:                             return "vulkan"; // Аномальный случай
+    }
+}
+
+inline bgfx::ProgramHandle loadShaderProgram(const std::string& v, const std::string& f) {
+    const char* _vsName = v.c_str();
+    const char* _fsName = f.c_str();
+
     bgfx::ShaderHandle vsh = loadShader(_vsName);
     bgfx::ShaderHandle fsh = loadShader(_fsName);
     
     bgfx::ProgramHandle program = bgfx::createProgram(vsh, fsh, true);
     return program;
+}
+
+// Загрузка всех шейдеров
+// Перенесено в функцию
+inline void loadShaders() {
+    // Я не знаю, как склеивать C-строки
+    // поэтому возьму std::string
+    std::string path = "shaders/";
+    path += std::string(getShaderDir()) + "/";
+
+    shaderProgram = loadShaderProgram(path+"vs_simple.bin", path+"fs_simple.bin");
+    lightProgram = loadShaderProgram(path+"vs_3d_simple.bin", path+"fs_3d_light.bin");
+    postProgram = loadShaderProgram(path+"vs_2d_simple.bin", path+"fs_post.bin");
+    transparencyProgram = loadShaderProgram(path+"vs_simple.bin", path+"fs_transparency.bin");
+    shadowMapProgram = loadShaderProgram(path+"vs_3d_simple1.bin", path+"fs_depth_only.bin");
 }

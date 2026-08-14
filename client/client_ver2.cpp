@@ -14,10 +14,10 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 
+#include <magic_enum.hpp>
+
 #include "GameClient.hpp"
 #include "dump.hpp"
-
-
 
 #include "idk/some.hpp"
 #include "idk/values.hpp"
@@ -37,19 +37,101 @@ int drawableWidth, drawableHeight;
 
 MeshMap Meshes;
 
-bgfx::ProgramHandle shaderProgram = BGFX_INVALID_HANDLE;
-bgfx::ProgramHandle lightProgram = BGFX_INVALID_HANDLE;
-bgfx::ProgramHandle postProgram = BGFX_INVALID_HANDLE;
-bgfx::ProgramHandle transparencyProgram = BGFX_INVALID_HANDLE;
-bgfx::ProgramHandle shadowMapProgram = BGFX_INVALID_HANDLE;
+#include "idk/shaderloader.hpp"
+
+extern bgfx::ProgramHandle shaderProgram;
+extern bgfx::ProgramHandle lightProgram;
+extern bgfx::ProgramHandle postProgram;
+extern bgfx::ProgramHandle transparencyProgram;
+extern bgfx::ProgramHandle shadowMapProgram;
 
 #include "idk/rootDrawer.hpp"
 #include "idk/handleEvent.hpp"
-#include "idk/shaderloader.hpp"
 
 
 int main(int argc, char* argv[]) {
     std::set_terminate(crash_handler);
+
+    // Чтение аргументов
+    std::optional<std::string> addr = std::nullopt;
+
+    ClientOutputBackend selectedBackend = ClientOutputBackend::Auto;
+    if (argc > 1) {
+        addr = std::string(argv[1]);
+        if (addr.value() == "default") addr = std::nullopt;
+    }
+    if (argc > 2) {
+        std::string backend = std::string(argv[2]);
+        if (backend != "default") {
+            auto result = magic_enum::enum_cast<ClientOutputBackend>(backend);
+			if (result.has_value()) {
+                selectedBackend = result.value();
+            } else {
+                auto entr = magic_enum::enum_entries<ClientOutputBackend>();
+                std::cerr << "[Client] Missing backend '" << backend << "'" << ". Select one from this: ";
+                for (const auto& [value, name] : entr) {
+                    std::cerr << name.data() << " ";
+                }
+                std::cerr << std::endl;
+                return 1;
+            }
+        };
+    }
+
+
+    // Инициализация SDL2 и bgfx
+    // По умолчанию ставим автоматический выбор
+    bgfx::RendererType::Enum rendererType = bgfx::RendererType::Count;
+
+    // Но мы можем переопределить его в зависимости от ОС, чтобы выбрать самый современный API
+#if defined(_WIN32)
+        // В windows обычно bgfx работает предпочтительнее на DirectX
+        rendererType = bgfx::RendererType::Direct3D11;
+ 
+        switch(selectedBackend) {
+            case(ClientOutputBackend::Auto):
+            case(ClientOutputBackend::DirectX11):
+                break;
+            case(ClientOutputBackend::Vulkan):
+                rendererType = bgfx::RendererType::Vulkan;
+                break;
+            case(ClientOutputBackend::DirectX12):
+                std::cout << "[System] You're used DirectX12, but I dont recommend it to use. Use DirectX11 or Vulkan istead" << std::endl;
+                rendererType = bgfx::RendererType::Direct3D12;
+                break;
+            case(ClientOutputBackend::OpenGL):
+                rendererType = bgfx::RendererType::OpenGL;
+                break;
+            default:
+                std::cout << "[System] WARNING!!!!! This backend is not supported for this platform(windows). Using DirectX11" << std::endl;
+                break;
+        }
+#elif defined(__APPLE__)
+        // У Apple только один Metal
+        rendererType = bgfx::RendererType::Metal;
+
+        if (selectedBackend != ClientOutputBackend::Auto) {
+            std::cout << "[System] Unfortunality, Apple devices doesnt support any backends except Metal. Using Metal" << std::endl;
+        }
+#elif defined(__linux__)
+        // На Linux лучше по умолчанию запускать Vulkan
+        rendererType = bgfx::RendererType::Vulkan;
+
+        if (selectedBackend == ClientOutputBackend::OpenGL) {
+            rendererType = bgfx::RendererType::OpenGL;
+        } else if (selectedBackend != ClientOutputBackend::Auto) {
+            std::cout << "[System] WARNING!!!!! This backend is not supported for this platform(linux). Using Vulkan" << std::endl;
+        }
+#elif defined(__ANDROID__)
+        // Ситуация такая же, что и с Android
+        rendererType = bgfx::RendererType::Vulkan;
+
+        if (selectedBackend == ClientOutputBackend::OpenGLES) {
+            rendererType = bgfx::RendererType::OpenGLES;
+        } else if (selectedBackend != ClientOutputBackend::Auto) {
+            std::cout << "[System] WARNING!!!!! This backend is not supported for this platform(android). Using Vulkan" << std::endl;
+        }
+#endif
 
     SDL_SetMainReady();
 
@@ -58,12 +140,20 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
+
+    // Если для bgfx выпал OpenGL, нужно его включить и для SDL2
+    auto SDL_Flags = SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI;
+    if (rendererType == bgfx::RendererType::OpenGL) {
+        SDL_Flags |= SDL_WINDOW_OPENGL;
+    }
+
     SDL_Window* window = SDL_CreateWindow(
         "MipuWorld",
         SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED,
         WIDTH, HEIGHT,
-        SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI
+        SDL_Flags
     );
+
 
     SDL_SysWMinfo wminfo;
     SDL_VERSION(&wminfo.version);
@@ -74,8 +164,19 @@ int main(int argc, char* argv[]) {
 
     SDL_GL_GetDrawableSize(window, &drawableWidth, &drawableHeight);
 
+    if (rendererType == bgfx::RendererType::OpenGL) {
+        // Создаем контекст OpenGL через SDL2
+        SDL_GLContext glContext = SDL_GL_CreateContext(window);
+        
+        if (!glContext) {
+            std::cerr << "[Client] SDL Could not create OpenGL context: " << SDL_GetError() << std::endl;
+            return 1;
+        }
+    }
+
+
     bgfx::Init init;
-    init.type     = bgfx::RendererType::Count;
+    init.type              = rendererType;
     init.resolution.width  = static_cast<uint32_t>(drawableWidth);
     init.resolution.height = static_cast<uint32_t>(drawableHeight);
     init.resolution.reset  = BGFX_RESET_VSYNC;
@@ -110,13 +211,8 @@ int main(int argc, char* argv[]) {
     initializeUniformHandle();
 
     // Загрузка шейдеров
-    // на будущее:
-    // Шейдеры скомпилированы только под DirectX 11/12
-    shaderProgram = loadShaderProgram("shaders/vs_simple.bin", "shaders/fs_simple.bin");
-    lightProgram = loadShaderProgram("shaders/vs_3d_simple.bin", "shaders/fs_3d_light.bin");
-    postProgram = loadShaderProgram("shaders/vs_2d_simple.bin", "shaders/fs_post.bin");
-    transparencyProgram = loadShaderProgram("shaders/vs_simple.bin", "shaders/fs_transparency.bin");
-    shadowMapProgram = loadShaderProgram("shaders/vs_3d_simple1.bin", "shaders/fs_depth_only.bin");
+    // платформа автоматически определится
+    loadShaders();
 
     
 
@@ -128,10 +224,6 @@ int main(int argc, char* argv[]) {
     bool quit = false;
     SDL_Event e;
 
-    std::optional<std::string> addr = std::nullopt;
-    if (argc > 1) {
-        addr = std::string(argv[1]);
-    }
 
     GameClient client(addr); // Инициализаия клиента
 
