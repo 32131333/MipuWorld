@@ -201,7 +201,13 @@ namespace {
 
         state.new_usertype<Color4>(
             "Color4",
-            sol::constructors<Color4(uint8_t, uint8_t, uint8_t), Color4(uint8_t, uint8_t, uint8_t, uint8_t), Color4()>(),
+            sol::constructors<
+                Color4(uint8_t, uint8_t, uint8_t),
+                Color4(uint8_t, uint8_t, uint8_t, uint8_t),
+                Color4()
+            >(),
+
+            "fromBytes", &Color4::fromBytes,
 
             "r", &Color4::r,
             "g", &Color4::g,
@@ -212,8 +218,19 @@ namespace {
             sol::meta_function::subtraction, &Color4::operator-,
             sol::meta_function::multiplication, &Color4::operator*,
             sol::meta_function::equal_to, &Color4::operator==,
-            sol::meta_function::to_string, &Color4::toHEXString,
-            "toHEXString", &Color4::toHEXString
+            "toHEXString", &Color4::toHEXString,
+            "toFloatTypeString", &Color4::toFloatTypeString,
+
+            sol::meta_function::to_string, [](const Color4& self) -> std::string {
+                if (self.fromBytes) {
+                    return "Color from web/hex/bytes (" + self.toHEXString() + ")";
+                }
+                return "A float-type color (" + self.toFloatTypeString() + ")";
+            },
+
+
+            "fromHEXString", &Color4::fromHEXString,
+            "fromFloats", &Color4::fromFloats
         );
 
 

@@ -83,7 +83,8 @@ nlohmann::json property_to_json(const PropertyValue& prop) {
 			return arg.toString();
 		}
 		else if constexpr (std::is_same_v<T, Color4>) {
-			return arg.toHEXString();
+			if (arg.fromBytes) return arg.toHEXString();
+			else return arg.toFloatTypeString();
 		}
 		else if constexpr (std::is_same_v<T, Vec3>) {
 			//return {{"x", arg.x}, {"y", arg.y}, {"z", arg.z}};
@@ -114,6 +115,7 @@ PropertyValue string_to_property(const nlohmann::json& val) {
         if (s.starts_with("r:")) return Rotation::fromString(s);
         if (s.starts_with("cf:")) return CFrame::fromString(s);
         if (s.starts_with("#")) return Color4::fromHEXString(s);
+        if (s.starts_with("colfloat:")) return Color4::fromFloatTypeString(s);
 		if (s.starts_with("inst:")) return InstancePointer::fromString(s); // Я не знаю, как это прочитывать
         if (s.starts_with("binaryortext:")) return BinaryOrText::fromString(s);
 		return s;
@@ -625,8 +627,9 @@ class Instance {
 			return v;
 		}
 
-		template<typename A>
+		
 		// C++ онли апи
+		template<typename A>
 		A& getProperty(PropertyID key, bool getIfLerping = true) {
 			auto* v = getVariantProperty(key, getIfLerping, true);
 

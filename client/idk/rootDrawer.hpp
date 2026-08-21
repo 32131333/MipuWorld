@@ -94,7 +94,7 @@ void DrawPart(Instance* Part, bool t = false, int vid = 0, bgfx::ProgramHandle* 
     Color4 color = std::get<Color4>(Part->getCorrectlyProperty(PropertyID::Color));
     int primitiveType = std::get<int>(Part->getCorrectlyProperty(PropertyID::Shape));
 
-    if (color.a < 255 && !t) {
+    if (color.transparent() && !t) {
         if (!shdrPtr) transparency.push_back(Part);
         return;
     }
@@ -108,12 +108,10 @@ void DrawPart(Instance* Part, bool t = false, int vid = 0, bgfx::ProgramHandle* 
     glm::mat4 m = cf.toMat4();
     m = glm::scale(m, glm::vec3(scale.x/2, scale.y/2, scale.z/2));
 
-    float rawColor[4] = {
-        color.r/255.0f,
-        color.g/255.0f,
-        color.b/255.0f,
-        t ? color.a/255.0f : 255.0f
-    };
+    float rawColor[4];
+    color.copy(rawColor);
+    // Функция автоматически перенесёт цвета в массив
+
     bgfx::setUniform(u_color, rawColor);
 
     float materialData[4] = {
@@ -158,7 +156,7 @@ void InstancePart(Instance* Part) {
     std::vector<Mesh*> usingMeshes;
     Color4 color = std::get<Color4>(Part->getCorrectlyProperty(PropertyID::Color));
 
-    bool t = color.a < 255;
+    bool t = color.transparent();
     
     if (Part->isA("MeshPart") && Meshes.count(std::get<std::string>(Part->getCorrectlyProperty(PropertyID::Asset)))) {
         std::string assetName = std::get<std::string>(Part->getCorrectlyProperty(PropertyID::Asset));
@@ -237,10 +235,11 @@ void DrawInstancing(Mesh* m, bool t, int vid = 0, bgfx::ProgramHandle* shdrPtr =
             
             std::memcpy(inst[i].transform, glm::value_ptr(matrix), sizeof(float) * 16);
 
-            inst[i].color[0] = color.r / 255.0f;
+            /*inst[i].color[0] = color.r / 255.0f;
             inst[i].color[1] = color.g / 255.0f;
             inst[i].color[2] = color.b / 255.0f;
-            inst[i].color[3] = t ? color.a/255.0f : 255.0f;
+            inst[i].color[3] = t ? color.a/255.0f : 255.0f;*/
+            color.copy(inst[i].color);
 
 
             /*float packed = packFloats(
@@ -313,34 +312,23 @@ void DrawLighting(Instance* Lighting) {
         AmbientOcclusion ? 1.0f : 0.0f,
         0.0f, 0.0f
     };
-    float skyColorData[4] = { 
-        color.r/255.0f,
-        color.g/255.0f,
-        color.b/255.0f,
-        color.a/255.0f
-    };
-    float horizonColorData[4] = {
-        horizonColor.r/255.0f,
-        horizonColor.g/255.0f,
-        horizonColor.b/255.0f,
-        horizonColor.a/255.0f
-    };
-    float horizon1ColorData[4] = {
-        MorningOrMidnightHorizonColor.r/255.0f,
-        MorningOrMidnightHorizonColor.g/255.0f,
-        MorningOrMidnightHorizonColor.b/255.0f,
-        MorningOrMidnightHorizonColor.a/255.0f
-    };
     float fogData[4] = {
         fogEnabled ? 1.0f : 0.0f,
         fogStart, fogEnd, 0.0
     };
-    float fogColorData[4] = {
-        fogGolor.r/255.0f,
-        fogGolor.g/255.0f,
-        fogGolor.b/255.0f,
-        fogGolor.a/255.0f
-    };
+
+
+    
+    float skyColorData[4];
+    float horizonColorData[4];
+    float horizon1ColorData[4];
+    float fogColorData[4];
+
+    color.copy(skyColorData);
+    horizonColor.copy(horizonColorData);
+    MorningOrMidnightHorizonColor.copy(horizon1ColorData);
+    fogGolor.copy(fogColorData);
+    
     
     bgfx::setUniform(u_Brightness, brightnessData);
     bgfx::setUniform(u_Ambient, ambientData);
@@ -563,7 +551,8 @@ void drawRoot(Instance* Root, CFrame& CameraCF, const float& CameraFOV) {
         float lightPos[4] = { cf.position.x, cf.position.y, cf.position.z, Intensity };
         bgfx::setUniform(u_lightPos, lightPos);
     
-        float lightColor[4] = { color.r/255.0f, color.g/255.0f, color.b/255.0f, color.a/255.0f };
+        float lightColor[4];
+        color.copy(lightColor);
         bgfx::setUniform(u_lightColor, lightColor);
     
 
@@ -608,12 +597,8 @@ void drawRoot(Instance* Root, CFrame& CameraCF, const float& CameraFOV) {
         };
         bgfx::setUniform(u_lightPos, lightPos);
     
-        float lightColor[4] = { 
-            SunColor.r/255.0f, 
-            SunColor.g/255.0f, 
-            SunColor.b/255.0f, 
-            SunColor.a/255.0f
-        };
+        float lightColor[4];
+        SunColor.copy(lightColor);
         
         bgfx::setUniform(u_lightColor, lightColor);
         //bgfx::setState(BGFX_STATE_WRITE_RGB | BGFX_STATE_BLEND_ADD);

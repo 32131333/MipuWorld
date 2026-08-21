@@ -75,11 +75,20 @@ PropertyValue readPropertyValue(BinaryReader& reader, StrictPropertyType type) {
         }
 
         case StrictPropertyType::Color: {
-            uint8_t r = reader.read<uint8_t>();
-            uint8_t g = reader.read<uint8_t>();
-            uint8_t b = reader.read<uint8_t>();
-            uint8_t a = reader.read<uint8_t>();
-            return Color4{r, g, b, a};
+            uint8_t fromBytes = reader.read<uint8_t>();
+            if (fromBytes) {
+                uint8_t r = reader.read<uint8_t>();
+                uint8_t g = reader.read<uint8_t>();
+                uint8_t b = reader.read<uint8_t>();
+                uint8_t a = reader.read<uint8_t>();
+                return Color4{r, g, b, a};
+            } else {
+                float r = reader.read<float>();
+                float g = reader.read<float>();
+                float b = reader.read<float>();
+                float a = reader.read<float>();
+                return Color4::fromFloats(r, g, b, a);
+            }
         }
 
         default:
@@ -154,7 +163,20 @@ void writePropertyValue(BinaryPacket& b, const PropertyValue& prop, StrictProper
 
         case StrictPropertyType::Color: {
             auto& d = std::get<Color4>(prop);
-			b.write(d.r);b.write(d.g);b.write(d.b);b.write(d.a);
+			//b.write(d.r);b.write(d.g);b.write(d.b);b.write(d.a);
+
+            b.write<uint8_t>(d.fromBytes ? 1 : 0);
+
+            if (d.fromBytes) {
+                // Если инициализация пришла из байтов
+                // Ради экономии можно отправить просто байтами числа от 0 до 256
+                uint8_t _r,_g,_b,_a;
+                d.toBytes(_r,_g,_b,_a);
+                b.write(_r);b.write(_g);b.write(_b);b.write(_a);
+            } else {
+                b.write(d.r);b.write(d.g);b.write(d.b);b.write(d.a);
+            };
+
 			break;
 		}
     }

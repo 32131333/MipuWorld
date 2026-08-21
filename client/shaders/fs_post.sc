@@ -44,7 +44,8 @@ float getBrightness() {
 
     if (u_Brightness.y) {
         if (u_lightPos.y < 0.1) {
-            b = mix(0.0, b, clamp(pow(1.0+u_lightPos.y, 3), 0.0, 1.0));
+            float nightFactor = clamp(pow(1.0+u_lightPos.y, 3), 0.0, 1.0);
+            b = mix(0.0, b, nightFactor);
         }
     }
     return b;
@@ -53,7 +54,8 @@ float getA() {
     float a = u_Ambient.x;
 
     if (u_Brightness.y > 0.0 && u_lightPos.y < 0.1) {
-        a = mix(min(0.12, u_Ambient.x), a, clamp(pow(1.0+u_lightPos.y, 3), 0.0, 1.0));
+        float nightFactor = clamp(pow(1.0+u_lightPos.y, 3), 0.0, 1.0);
+        a = mix(min(0.12, u_Ambient.x), a, nightFactor);
     }
     return a;
 }
@@ -111,10 +113,15 @@ vec3 getSkyColor(vec2 v, vec3 cameraPos) {
 
     if (u_Brightness.z > 0.0) {
         // 3D dot product учтёт оси X, Y и Z
+        // Направление к солнечному свету по камере, как-то так
         float dotNL = max(dot(pixelDir, u_lightPos.xyz), 0.0);
     
         // Рассчитываем яркое пятно солнца
-        float sunDisc = pow(dotNL, 100.0);
+        float sunDisc = 0.0;//pow(dotNL, 100.0);
+        if (dotNL >= 0.5) {
+            sunDisc = pow(dotNL, 10.0) * 0.5;
+        }
+        sunDisc += pow(dotNL, 100.0);
 
         // Кароч я пишу для себя
         // Чтобы солнце не занимало весь экран, я возвёл в 100-ую степень фактор(но здесь назван как диск)
@@ -128,17 +135,26 @@ vec3 getSkyColor(vec2 v, vec3 cameraPos) {
     }
 
     if (u_Brightness.y > 0.0) {
+        // Фаза заката, где горизонт окрашивается в заданный цвет
         float h = abs(lightPosition.y);
 
         if (u_lightPos.y < 0.2) {
-            //b = mix(0.0, b, 1.0+u_lightPos.y);
-            sky = mix(sky*0.1, sky, clamp(pow(1.0+u_lightPos.y, 3), 0.0, 1.0));
-            hor = mix(hor*0.1, hor, clamp(pow(1.0+u_lightPos.y, 3), 0.0, 1.0));
+            float nightFactor = clamp(pow(1.0+u_lightPos.y, 3), 0.0, 1.0);
+            
+            sky = mix(sky*0.1, sky, nightFactor);
+            hor = mix(hor*0.1, hor, nightFactor);
         }
 
         float phase = 0.8; // Фаза утра / заката
         if (phase > h) {
             float d = clamp(phase - h, 0.0, 1.0);
+
+            if (u_Brightness.z > 0.0) {
+                // Сжимаем диапазон [-1, 1] в [0, 1]
+                float dotNL = dot(pixelDir.xz, u_lightPos.xz) * 0.5 + 0.5;
+                d *= dotNL;
+            }
+
             hor = mix(hor, u_morningMidnightCol.rgb, d);
         }
     }

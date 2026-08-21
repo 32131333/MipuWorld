@@ -147,27 +147,27 @@ add_custom_target(shaders DEPENDS ${GENERATED_SHADERS})
 
 link_directories("${CMAKE_CURRENT_SOURCE_DIR}/bgfx.cmake/cmake")
 
-add_executable(mainclient 
+add_executable(mpclient 
     client/client_ver2.cpp
 )
-add_dependencies(mainclient shaders)
+add_dependencies(mpclient shaders)
 
-target_compile_definitions(mainclient PRIVATE 
+target_compile_definitions(mpclient PRIVATE 
     $<$<CONFIG:Debug>:BX_CONFIG_DEBUG=1>
     $<$<NOT:$<CONFIG:Debug>>:BX_CONFIG_DEBUG=0>
     CLIENT
 )
 
-target_include_directories(mainclient PRIVATE client engine
+target_include_directories(mpclient PRIVATE client engine
     "${CMAKE_CURRENT_SOURCE_DIR}/bgfx.cmake/bgfx/include"
     "${CMAKE_CURRENT_SOURCE_DIR}/bgfx.cmake/bx/include"
     "${CMAKE_CURRENT_SOURCE_DIR}/bgfx.cmake/bimg/include"
 )
 
 # Эта инструкция полностью снимает все ограничения компилятора, что очень важно для sol2
-target_compile_options(mainclient PRIVATE -Wa,-mbig-obj)
+target_compile_options(mpclient PRIVATE -Wa,-mbig-obj)
 
-target_link_libraries(mainclient PRIVATE
+target_link_libraries(mpclient PRIVATE
     stdc++exp
     glm::glm
     SDL2main
@@ -182,10 +182,10 @@ target_link_libraries(mainclient PRIVATE
     PkgConfig::LUAJIT
 )
 
-add_executable(mainserver server/main.cpp)
-target_include_directories(mainserver PRIVATE)
-target_compile_options(mainserver PRIVATE -Wa,-mbig-obj)
-target_link_libraries(mainserver PRIVATE
+add_executable(mpserver server/main.cpp)
+target_include_directories(mpserver PRIVATE)
+target_compile_options(mpserver PRIVATE -Wa,-mbig-obj)
+target_link_libraries(mpserver PRIVATE
     stdc++exp
     enet ws2_32 winmm
     glm::glm
@@ -195,7 +195,7 @@ target_link_libraries(mainserver PRIVATE
     sol2::sol2
     PkgConfig::LUAJIT
 )
-target_compile_definitions(mainserver PRIVATE SERVER)
+target_compile_definitions(mpserver PRIVATE SERVER)
 
 
 
