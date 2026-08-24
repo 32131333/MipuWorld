@@ -12,10 +12,23 @@
 
 #include "../../engine/tinygltf.hpp"
 
+#include "values.hpp"
+extern bgfx::UniformHandle u_MeshGlobalTransform;
+
+// Старое название структуры
+// Надо потом перемеиновать
+// PosNormalUVIndicesWeightVertex
 struct PosColorVertex {
     float x, y, z;
     float nx, ny, nz;
-    float u, v; 
+    float u, v;
+
+    float i1, i2, i3, i4;
+    // Индексы костей (скиннинг)
+    // Вроде бы должно хватать, но на случай можно больше
+    float w1, w2, w3, w4;
+    // Веса (скиннинг)
+
     
     static void init() {
         ms_layout
@@ -23,6 +36,12 @@ struct PosColorVertex {
             .add(bgfx::Attrib::Position, 3, bgfx::AttribType::Float)
             .add(bgfx::Attrib::Normal,    3, bgfx::AttribType::Float)
             .add(bgfx::Attrib::TexCoord0, 2, bgfx::AttribType::Float)
+            // Проблема
+            // Vulkan спокойно впитывает любые данные
+            // А вот DirectX, который по-умолчанию для Windows, не хочет
+            // Поэтому воли здесь меньше
+            .add(bgfx::Attrib::Indices,   4, bgfx::AttribType::Float) 
+            .add(bgfx::Attrib::Weight, 4, bgfx::AttribType::Float)
             .end();
     }
     
@@ -54,6 +73,9 @@ struct Mesh {
     bgfx::TextureHandle emissiveMap = BGFX_INVALID_HANDLE; // карта самосвечения/излучения
     float emissiveFactor[4] = {0.0f, 0.0f, 0.0f, 0.0f};    // фактор самоизлучения. Я не знаю, используется ли четвертый канал, но bgfx в юниформах обычно принимает тоьлко vec4 или sampler
 
+    bool hasSkinning = false;
+    glm::mat4 globalTransform = glm::mat4(1.0f);
+
     template <size_t N, size_t M>
     static Mesh create(const PosColorVertex (&vertices)[N], const uint16_t (&indices)[M]) {
         Mesh m;
@@ -81,9 +103,16 @@ struct Mesh {
         return m;
     }
 
-    void draw(bgfx::UniformHandle s_texture, bgfx::UniformHandle u_meshData, bgfx::UniformHandle s_normaltexture, bgfx::UniformHandle s_materialtexture, bgfx::UniformHandle s_emissivetexture, bgfx::UniformHandle u_meshemissive) const {
+    void set(bool setUniforms = true) const {
         bgfx::setVertexBuffer(0, vert);
         bgfx::setIndexBuffer(indx);
+        
+        if (!setUniforms) return;
+
+        // На всякий случай автоматически буду устанавливать матрицу
+        // Но для геометрических примитивов он не нужен(ну или трансформация просто будет нулевой, не критично)
+        // а в примитивных шейдерах юниформа глобальной трансформацции более не используется
+        bgfx::setUniform(u_MeshGlobalTransform, glm::value_ptr(globalTransform));
 
         float meshData[4] = {
             bgfx::isValid(texture) ? 1.0f : 0.0f,
@@ -91,25 +120,21 @@ struct Mesh {
             bgfx::isValid(normalMap) ? 1.0f : 0.0f,
             (bgfx::isValid(emissiveMap) || (emissiveFactor[0] > 0.0f || emissiveFactor[1] > 0.0f || emissiveFactor[2] > 0.0f || emissiveFactor[3] > 0.0f)) ? 1.0f : 0.0f
         };
-        bgfx::setUniform(u_meshData, meshData);
+        bgfx::setUniform(u_MeshParams, meshData);
 
         if (bgfx::isValid(texture)) {
-            bgfx::setTexture(0, s_texture, texture);
+            bgfx::setTexture(0, s_MeshTexture, texture);
         }
         if (bgfx::isValid(materialMap)) {
-            bgfx::setTexture(1, s_materialtexture, materialMap);
+            bgfx::setTexture(1, s_MeshMaterialMap, materialMap);
         }
         if (bgfx::isValid(normalMap)) {
-            bgfx::setTexture(2, s_normaltexture, normalMap);
+            bgfx::setTexture(2, s_MeshNormalMap, normalMap);
         }
         if (bgfx::isValid(emissiveMap)) {
-            bgfx::setTexture(3, s_emissivetexture, normalMap);
-            bgfx::setUniform(u_meshemissive, emissiveFactor);
+            bgfx::setTexture(3, s_MeshEmissiveMap, emissiveMap);
+            bgfx::setUniform(u_MeshEmissiveFactor, emissiveFactor);
         }
-    }
-    void set() {
-        bgfx::setVertexBuffer(0, vert);
-        bgfx::setIndexBuffer(indx);
     }
 };
 
@@ -152,40 +177,40 @@ std::vector<Mesh> initiliazePrimitives() {
     // Куб
     std::vector<PosColorVertex> cubeVerts = {
         // Передняя грань (Нормаль Z+)
-        {-1.0f,  1.0f,  1.0f,  0.0f,  0.0f,  1.0f, 0.0f, 0.0f}, // 0
-        { 1.0f,  1.0f,  1.0f,  0.0f,  0.0f,  1.0f, 0.0f, 0.0f}, // 1
-        {-1.0f, -1.0f,  1.0f,  0.0f,  0.0f,  1.0f, 0.0f, 0.0f}, // 2
-        { 1.0f, -1.0f,  1.0f,  0.0f,  0.0f,  1.0f, 0.0f, 0.0f}, // 3
+        {-1.0f,  1.0f,  1.0f,  0.0f,  0.0f,  1.0f, 0.0f, 0.0f,  0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}, // 0
+        { 1.0f,  1.0f,  1.0f,  0.0f,  0.0f,  1.0f, 0.0f, 0.0f,  0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}, // 1
+        {-1.0f, -1.0f,  1.0f,  0.0f,  0.0f,  1.0f, 0.0f, 0.0f,  0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}, // 2
+        { 1.0f, -1.0f,  1.0f,  0.0f,  0.0f,  1.0f, 0.0f, 0.0f,  0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}, // 3
 
         // Задняя грань (Нормаль Z-)
-        { 1.0f,  1.0f, -1.0f,  0.0f,  0.0f, -1.0f, 0.0f, 0.0f}, // 4
-        {-1.0f,  1.0f, -1.0f,  0.0f,  0.0f, -1.0f, 0.0f, 0.0f}, // 5
-        { 1.0f, -1.0f, -1.0f,  0.0f,  0.0f, -1.0f, 0.0f, 0.0f}, // 6
-        {-1.0f, -1.0f, -1.0f,  0.0f,  0.0f, -1.0f, 0.0f, 0.0f}, // 7
+        { 1.0f,  1.0f, -1.0f,  0.0f,  0.0f, -1.0f, 0.0f, 0.0f,  0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}, // 4
+        {-1.0f,  1.0f, -1.0f,  0.0f,  0.0f, -1.0f, 0.0f, 0.0f,  0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}, // 5
+        { 1.0f, -1.0f, -1.0f,  0.0f,  0.0f, -1.0f, 0.0f, 0.0f,  0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}, // 6
+        {-1.0f, -1.0f, -1.0f,  0.0f,  0.0f, -1.0f, 0.0f, 0.0f,  0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}, // 7
 
         // Верхняя грань (Нормаль Y+)
-        {-1.0f,  1.0f, -1.0f,  0.0f,  1.0f,  0.0f, 0.0f, 0.0f}, // 8
-        { 1.0f,  1.0f, -1.0f,  0.0f,  1.0f,  0.0f, 0.0f, 0.0f}, // 9
-        {-1.0f,  1.0f,  1.0f,  0.0f,  1.0f,  0.0f, 0.0f, 0.0f}, // 10
-        { 1.0f,  1.0f,  1.0f,  0.0f,  1.0f,  0.0f, 0.0f, 0.0f}, // 11
+        {-1.0f,  1.0f, -1.0f,  0.0f,  1.0f,  0.0f, 0.0f, 0.0f,  0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}, // 8
+        { 1.0f,  1.0f, -1.0f,  0.0f,  1.0f,  0.0f, 0.0f, 0.0f,  0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}, // 9
+        {-1.0f,  1.0f,  1.0f,  0.0f,  1.0f,  0.0f, 0.0f, 0.0f,  0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}, // 10
+        { 1.0f,  1.0f,  1.0f,  0.0f,  1.0f,  0.0f, 0.0f, 0.0f,  0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}, // 11
 
         // Нижняя грань (Нормаль Y-)
-        {-1.0f, -1.0f,  1.0f,  0.0f, -1.0f,  0.0f, 0.0f, 0.0f}, // 12
-        { 1.0f, -1.0f,  1.0f,  0.0f, -1.0f,  0.0f, 0.0f, 0.0f}, // 13
-        {-1.0f, -1.0f, -1.0f,  0.0f, -1.0f,  0.0f, 0.0f, 0.0f}, // 14
-        { 1.0f, -1.0f, -1.0f,  0.0f, -1.0f,  0.0f, 0.0f, 0.0f}, // 15
+        {-1.0f, -1.0f,  1.0f,  0.0f, -1.0f,  0.0f, 0.0f, 0.0f,  0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}, // 12
+        { 1.0f, -1.0f,  1.0f,  0.0f, -1.0f,  0.0f, 0.0f, 0.0f,  0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}, // 13
+        {-1.0f, -1.0f, -1.0f,  0.0f, -1.0f,  0.0f, 0.0f, 0.0f,  0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}, // 14
+        { 1.0f, -1.0f, -1.0f,  0.0f, -1.0f,  0.0f, 0.0f, 0.0f,  0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}, // 15
 
         // Правая грань (Нормаль X+)
-        { 1.0f,  1.0f,  1.0f,  1.0f,  0.0f,  0.0f, 0.0f, 0.0f}, // 16
-        { 1.0f,  1.0f, -1.0f,  1.0f,  0.0f,  0.0f, 0.0f, 0.0f}, // 17
-        { 1.0f, -1.0f,  1.0f,  1.0f,  0.0f,  0.0f, 0.0f, 0.0f}, // 18
-        { 1.0f, -1.0f, -1.0f,  1.0f,  0.0f,  0.0f, 0.0f, 0.0f}, // 19
+        { 1.0f,  1.0f,  1.0f,  1.0f,  0.0f,  0.0f, 0.0f, 0.0f,  0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}, // 16
+        { 1.0f,  1.0f, -1.0f,  1.0f,  0.0f,  0.0f, 0.0f, 0.0f,  0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}, // 17
+        { 1.0f, -1.0f,  1.0f,  1.0f,  0.0f,  0.0f, 0.0f, 0.0f,  0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}, // 18
+        { 1.0f, -1.0f, -1.0f,  1.0f,  0.0f,  0.0f, 0.0f, 0.0f,  0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}, // 19
 
         // Левая грань (Нормаль X-)
-        {-1.0f,  1.0f, -1.0f, -1.0f,  0.0f,  0.0f, 0.0f, 0.0f}, // 20
-        {-1.0f,  1.0f,  1.0f, -1.0f,  0.0f,  0.0f, 0.0f, 0.0f}, // 21
-        {-1.0f, -1.0f, -1.0f, -1.0f,  0.0f,  0.0f, 0.0f, 0.0f}, // 22
-        {-1.0f, -1.0f,  1.0f, -1.0f,  0.0f,  0.0f, 0.0f, 0.0f}  // 23
+        {-1.0f,  1.0f, -1.0f, -1.0f,  0.0f,  0.0f, 0.0f, 0.0f,  0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}, // 20
+        {-1.0f,  1.0f,  1.0f, -1.0f,  0.0f,  0.0f, 0.0f, 0.0f,  0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}, // 21
+        {-1.0f, -1.0f, -1.0f, -1.0f,  0.0f,  0.0f, 0.0f, 0.0f,  0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}, // 22
+        {-1.0f, -1.0f,  1.0f, -1.0f,  0.0f,  0.0f, 0.0f, 0.0f,  0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}  // 23
     };
 
     std::vector<uint16_t> cubeIndices = {
@@ -218,7 +243,7 @@ std::vector<Mesh> initiliazePrimitives() {
             float y = cosf(phi);
             float z = sinf(phi) * sinf(theta);
             
-            sphereVerts.push_back({x, y, z, x, y, z, 0.0f, 0.0f});
+            sphereVerts.push_back({x, y, z, x, y, z, 0.0f, 0.0f,  0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f});
         }
     }
     for (int r = 0; r < sphereRings; ++r) {
@@ -250,8 +275,8 @@ std::vector<Mesh> initiliazePrimitives() {
         float z = sinf(angle);
         
         // Нормаль строго горизонтальна
-        cylVerts.push_back({x,  halfH, z, x, 0.0f, z, 0.0f, 0.0f}); // Верх боковины
-        cylVerts.push_back({x, -halfH, z, x, 0.0f, z, 0.0f, 0.0f}); // Ниж боковины
+        cylVerts.push_back({x,  halfH, z, x, 0.0f, z, 0.0f, 0.0f,  0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}); // Верх боковины
+        cylVerts.push_back({x, -halfH, z, x, 0.0f, z, 0.0f, 0.0f,  0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}); // Ниж боковины
     }
     for (int i = 0; i < cylSegments; ++i) {
         int start = i * 2;
@@ -261,7 +286,7 @@ std::vector<Mesh> initiliazePrimitives() {
 
     // 2.2 Верхняя плоская крышка (Нормали строго вверх Y+)
     int topCapStartIdx = cylVerts.size();
-    cylVerts.push_back({0.0f, halfH, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f}); // Центр верха
+    cylVerts.push_back({0.0f, halfH, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f,  0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}); // Центр верха
     for (int i = 0; i <= cylSegments; ++i) {
         float angle = 2.0f * PI * i / cylSegments;
         cylVerts.push_back({cosf(angle), halfH, sinf(angle), 0.0f, 1.0f, 0.0f, 0.0f, 0.0f});
@@ -274,10 +299,10 @@ std::vector<Mesh> initiliazePrimitives() {
 
     // 2.3 Нижняя плоская крышка (Нормали строго вниз Y-)
     int bottomCapStartIdx = cylVerts.size();
-    cylVerts.push_back({0.0f, -halfH, 0.0f, 0.0f, -1.0f, 0.0f, 0.0f, 0.0f}); // Центр низа
+    cylVerts.push_back({0.0f, -halfH, 0.0f, 0.0f, -1.0f, 0.0f, 0.0f, 0.0f,  0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}); // Центр низа
     for (int i = 0; i <= cylSegments; ++i) {
         float angle = 2.0f * PI * i / cylSegments;
-        cylVerts.push_back({cosf(angle), -halfH, sinf(angle), 0.0f, -1.0f, 0.0f, 0.0f, 0.0f});
+        cylVerts.push_back({cosf(angle), -halfH, sinf(angle), 0.0f, -1.0f, 0.0f, 0.0f, 0.0f,  0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f});
     }
     for (int i = 1; i <= cylSegments; ++i) {
         cylIndices.push_back(bottomCapStartIdx);
@@ -314,7 +339,7 @@ std::vector<Mesh> initiliazePrimitives() {
             float y = ny + yOffset;
             float z = nz;
             
-            capVerts.push_back({x, y, z, nx, ny, nz, 0.0f, 0.0f});
+            capVerts.push_back({x, y, z, nx, ny, nz, 0.0f, 0.0f,  0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f});
         }
     }
     for (int r = 0; r < capRings * 2; ++r) {
@@ -347,7 +372,7 @@ std::vector<Mesh> initiliazePrimitives() {
     // 4.1 Боковая поверхность конуса
     int sideTipIdx = coneVerts.size();
     // Острие конуса (нормаль смотрит вверх)
-    coneVerts.push_back({0.0f, coneHeight * 0.5f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f}); 
+    coneVerts.push_back({0.0f, coneHeight * 0.5f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f,  0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}); 
     
     for (int i = 0; i <= coneSegments; ++i) {
         float angle = 2.0f * PI * i / coneSegments;
@@ -356,7 +381,7 @@ std::vector<Mesh> initiliazePrimitives() {
         
         float nx = c * n_radial;
         float nz = s * n_radial;
-        coneVerts.push_back({c * coneRadius, -coneHeight * 0.5f, s * coneRadius, nx, ny_side, nz, 0.0f, 0.0f});
+        coneVerts.push_back({c * coneRadius, -coneHeight * 0.5f, s * coneRadius, nx, ny_side, nz, 0.0f, 0.0f,  0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f});
     }
     for (int i = 1; i <= coneSegments; ++i) {
         coneIndices.push_back(sideTipIdx);
@@ -364,10 +389,10 @@ std::vector<Mesh> initiliazePrimitives() {
         coneIndices.push_back(sideTipIdx + i + 1);
     }
     int baseCenterIdx = coneVerts.size();
-    coneVerts.push_back({0.0f, -coneHeight * 0.5f, 0.0f, 0.0f, -1.0f, 0.0f, 0.0f, 0.0f});
+    coneVerts.push_back({0.0f, -coneHeight * 0.5f, 0.0f, 0.0f, -1.0f, 0.0f, 0.0f, 0.0f,  0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f});
     for (int i = 0; i <= coneSegments; ++i) {
         float angle = 2.0f * PI * i / coneSegments;
-        coneVerts.push_back({cosf(angle) * coneRadius, -coneHeight * 0.5f, sinf(angle) * coneRadius, 0.0f, -1.0f, 0.0f, 0.0f, 0.0f});
+        coneVerts.push_back({cosf(angle) * coneRadius, -coneHeight * 0.5f, sinf(angle) * coneRadius, 0.0f, -1.0f, 0.0f, 0.0f, 0.0f,  0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f});
     }
     for (int i = 1; i <= coneSegments; ++i) {
         coneIndices.push_back(baseCenterIdx);
@@ -565,6 +590,12 @@ static bgfx::TextureHandle loadTexture(const tinygltf::Model& model, int texture
     return BGFX_INVALID_HANDLE;
 }
 
+
+struct SkinningVertex {
+    unsigned int joints[4]; // ID костей
+    float weights[4];       // Веса костей
+};
+
 // Рекурсивная функция обхода дерева нод
 static void processNode(
     const tinygltf::Model& model,
@@ -621,37 +652,141 @@ static void processNode(
                 texcoords.resize(vertexCount * 2, 0.0f);
             }
 
-            // Собираем вершины и ТРАНСФОРМИРУЕМ их прямо здесь
+
+            // Скиннинг
+            bool hasSkinning = true;
+
+            auto joints = primitive.attributes.find("JOINTS_0");
+            auto weights = primitive.attributes.find("WEIGHTS_0");
+
+            const unsigned char* jointDataPtr = nullptr;
+            const unsigned char* weightDataPtr = nullptr;
+            size_t jointStride = 0;
+            size_t weightStride = 0;
+            int jointComponentType = 0;
+            int weightComponentType = 0;
+            bool weightNormalized = false;
+
+            if (joints != primitive.attributes.end() && weights != primitive.attributes.end()) {
+                const tinygltf::Accessor& jointAccessor = model.accessors[joints->second];
+                const tinygltf::Accessor& weightAccessor = model.accessors[weights->second];
+
+                const tinygltf::BufferView& jointView = model.bufferViews[jointAccessor.bufferView];
+                const tinygltf::BufferView& weightView = model.bufferViews[weightAccessor.bufferView];
+
+                const tinygltf::Buffer& jointBuffer = model.buffers[jointView.buffer];
+                const tinygltf::Buffer& weightBuffer = model.buffers[weightView.buffer];
+
+                jointDataPtr = jointBuffer.data.data() + jointView.byteOffset + jointAccessor.byteOffset;
+                weightDataPtr = weightBuffer.data.data() + weightView.byteOffset + weightAccessor.byteOffset;
+
+                jointStride = jointAccessor.ByteStride(jointView);
+                weightStride = weightAccessor.ByteStride(weightView);
+    
+                jointComponentType = jointAccessor.componentType;
+                weightComponentType = weightAccessor.componentType;
+                weightNormalized = weightAccessor.normalized;
+            } else {
+                hasSkinning = false;
+            }
+
             std::vector<PosColorVertex> vertices;
             vertices.reserve(vertexCount);
+
             for (size_t i = 0; i < vertexCount; ++i) {
                 PosColorVertex v;
 
-                // Локальная позиция -> Мировая позиция
-                glm::vec4 localPos(positions[3*i + 0], positions[3*i + 1], positions[3*i + 2], 1.0f);
-                glm::vec4 worldPos = globalTransform * localPos;
+                /*if (!hasSkinning) {
+                    glm::vec4 worldPos = globalTransform * glm::vec4(positions[3*i + 0], positions[3*i + 1], positions[3*i + 2], 1.0f);
+                    v.x = worldPos.x; v.y = worldPos.y; v.z = worldPos.z;
 
-                v.x = worldPos.x;
-                v.y = worldPos.y;
-                v.z = worldPos.z;
-
-                // Локальная нормаль -> Мировая нормаль
-                glm::vec3 localNormal(normals[3*i + 0], normals[3*i + 1], normals[3*i + 2]);
-                // Если нормаль нулевая (заполнили заглушкой), не трансформируем её
-                if (glm::length(localNormal) > 0.0001f) {
-                    glm::vec3 worldNormal = glm::normalize(normalMatrix * localNormal);
-                    v.nx = worldNormal.x;
-                    v.ny = worldNormal.y;
-                    v.nz = worldNormal.z;
+                    glm::vec3 localNormal(normals[3*i + 0], normals[3*i + 1], normals[3*i + 2]);
+                    if (glm::length(localNormal) > 0.0001f) {
+                        glm::vec3 worldNormal = glm::normalize(normalMatrix * localNormal);
+                        v.nx = worldNormal.x; v.ny = worldNormal.y; v.nz = worldNormal.z;
+                    } else {
+                        v.nx = 0.0f; v.ny = 0.0f; v.nz = 0.0f;
+                    }
                 } else {
-                    v.nx = 0.0f; v.ny = 0.0f; v.nz = 0.0f;
-                }
+                    // Проблема: Скинниинг требует только локальных координат
+                    v.x = positions[3*i + 0];
+                    v.y = positions[3*i + 1];
+                    v.z = positions[3*i + 2];
+
+                    v.nx = normals[3*i + 0];
+                    v.ny = normals[3*i + 1];
+                    v.nz = normals[3*i + 2];
+                }*/
+
+                // Я попробую дать эту задачу не CPU, а GPU
+
+                v.x = positions[3*i + 0];
+                v.y = positions[3*i + 1];
+                v.z = positions[3*i + 2];
+
+                v.nx = normals[3*i + 0];
+                v.ny = normals[3*i + 1];
+                v.nz = normals[3*i + 2];
 
                 v.u = texcoords[2*i + 0];
                 v.v = texcoords[2*i + 1];
-                
+
+                // Скиннинг
+                if (hasSkinning) {
+                    // Кости
+                    const unsigned char* currentJointPtr = jointDataPtr + (i * jointStride);
+                    if (jointComponentType == TINYGLTF_COMPONENT_TYPE_UNSIGNED_SHORT) {
+                        const uint16_t* buf = reinterpret_cast<const uint16_t*>(currentJointPtr);
+                        v.i1 = static_cast<float>(buf[0]);
+                        v.i2 = static_cast<float>(buf[1]);
+                        v.i3 = static_cast<float>(buf[2]);
+                        v.i4 = static_cast<float>(buf[3]);
+                    } else if (jointComponentType == TINYGLTF_COMPONENT_TYPE_UNSIGNED_BYTE) {
+                        const uint8_t* buf = reinterpret_cast<const uint8_t*>(currentJointPtr);
+                        v.i1 = static_cast<float>(buf[0]);
+                        v.i2 = static_cast<float>(buf[1]);
+                        v.i3 = static_cast<float>(buf[2]);
+                        v.i4 = static_cast<float>(buf[3]);
+                    }
+
+                    // Веса
+                    const unsigned char* currentWeightPtr = weightDataPtr + (i * weightStride);
+                    if (weightComponentType == TINYGLTF_COMPONENT_TYPE_FLOAT) {
+                        const float* buf = reinterpret_cast<const float*>(currentWeightPtr);
+                        v.w1 = buf[0]; v.w2 = buf[1]; v.w3 = buf[2]; v.w4 = buf[3];
+                    } 
+                    else if (weightComponentType == TINYGLTF_COMPONENT_TYPE_UNSIGNED_BYTE) {
+                        const uint8_t* buf = reinterpret_cast<const uint8_t*>(currentWeightPtr);
+                        float scale = weightNormalized ? 1.0f / 255.0f : 1.0f;
+                        v.w1 = static_cast<float>(buf[0]) * scale;
+                        v.w2 = static_cast<float>(buf[1]) * scale;
+                        v.w3 = static_cast<float>(buf[2]) * scale;
+                        v.w4 = static_cast<float>(buf[3]) * scale;
+                    } 
+                    else if (weightComponentType == TINYGLTF_COMPONENT_TYPE_UNSIGNED_SHORT) {
+                        const uint16_t* buf = reinterpret_cast<const uint16_t*>(currentWeightPtr);
+                        float scale = weightNormalized ? 1.0f / 65535.0f : 1.0f;
+                        v.w1 = static_cast<float>(buf[0]) * scale;
+                        v.w2 = static_cast<float>(buf[1]) * scale;
+                        v.w3 = static_cast<float>(buf[2]) * scale;
+                        v.w4 = static_cast<float>(buf[3]) * scale;
+                    } 
+                    else if (weightComponentType == TINYGLTF_COMPONENT_TYPE_SHORT) {
+                        const int16_t* buf = reinterpret_cast<const int16_t*>(currentWeightPtr);
+                        float scale = weightNormalized ? 1.0f / 32767.0f : 1.0f;
+                        v.w1 = static_cast<float>(buf[0]) * scale;
+                        v.w2 = static_cast<float>(buf[1]) * scale;
+                        v.w3 = static_cast<float>(buf[2]) * scale;
+                        v.w4 = static_cast<float>(buf[3]) * scale;
+                    }
+                } else {
+                    // Скиннинг отсутствует
+                    // Останется мусор, но программа впринципе всеравно не будет это использовать
+                }
+
                 vertices.push_back(v);
             }
+
 
             // Индексы (оставляем без изменений)
             std::vector<uint32_t> indices32 = getAccessorIndices(model, primitive.indices);
@@ -663,6 +798,9 @@ static void processNode(
             }
 
             Mesh newMesh;
+            newMesh.hasSkinning = hasSkinning;
+            newMesh.globalTransform = std::move(globalTransform);
+
             if (need32bit) {
                 newMesh = Mesh::create(vertices, indices32);
             } else {

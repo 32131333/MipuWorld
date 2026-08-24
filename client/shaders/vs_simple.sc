@@ -1,4 +1,4 @@
-$input a_position, a_normal, a_texcoord0, i_data0, i_data1, i_data2, i_data3, i_data4
+$input a_position, a_normal, a_texcoord0, a_indices, a_weight, i_data0, i_data1, i_data2, i_data3, i_data4
 $output v_color0, v_normal, v_texcoord0, v_material0
 
 #include <bgfx_shader.sh>
@@ -9,6 +9,33 @@ uniform vec4 u_color;
 uniform vec4 u_Material; 
 uniform vec4 u_ScreenSize;
 uniform vec4 u_MeshParams;
+uniform mat4 u_MeshGlobalTransform;
+
+
+
+// hlsl не поддерживает инверс
+mat3 inverseMat3(mat3 m) {
+    float det = m[0][0] * (m[1][1] * m[2][2] - m[2][1] * m[1][2])
+              - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
+              - m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+
+    float invdet = 1.0 / det;
+
+    mat3 res;
+    res[0][0] = (m[1][1] * m[2][2] - m[2][1] * m[1][2]) * invdet;
+    res[0][1] = (m[0][2] * m[2][1] - m[0][1] * m[2][2]) * invdet;
+    res[0][2] = (m[0][1] * m[1][2] - m[0][2] * m[1][1]) * invdet;
+    res[1][0] = (m[1][2] * m[2][0] - m[1][0] * m[2][2]) * invdet;
+    res[1][1] = (m[0][0] * m[2][2] - m[0][2] * m[2][0]) * invdet;
+    res[1][2] = (m[0][2] * m[1][0] - m[0][0] * m[1][2]) * invdet;
+    res[2][0] = (m[1][0] * m[2][1] - m[1][1] * m[2][0]) * invdet;
+    res[2][1] = (m[0][1] * m[2][0] - m[0][0] * m[2][1]) * invdet;
+    res[2][2] = (m[0][0] * m[1][1] - m[0][1] * m[1][0]) * invdet;
+    return res;
+}
+
+
+
 
 void main()
 {
@@ -18,6 +45,7 @@ void main()
         vec4(i_data2.xyz, 0.0), //  8,  9, 10, 11
         vec4(i_data3.xyz, 1.0)  // 12, 13, 14, 15
     );
+    mat4 finalModelMatrix = mul(modelMatrix, u_MeshGlobalTransform);
 
     float emissive;
     float roughness;
@@ -58,12 +86,26 @@ void main()
         finalColor = i_data4;
     }
 
-    gl_Position = mul(u_viewProj, mul(modelMatrix, vec4(a_position, 1.0)));
+    gl_Position = mul(u_viewProj, mul(finalModelMatrix, vec4(a_position, 1.0)));
+
+
+    /*
+    mat3 normalMatrix = mat3(
+        finalModelMatrix[0].xyz,
+        finalModelMatrix[1].xyz,
+        finalModelMatrix[2].xyz
+    ); // bgsl не может в hlsl достать матрицу3x3 из матрицы4x4
+    mat3 inverseTransposeNormal = transpose(inverseMat3(normalMatrix));
+
+    Нестабильно. Похоже, оно портит нормали и разворачивает их при слишком интересных разворотах
+
+    */
     
     if (u_MeshParams.z == 0.0) {
-        v_normal = mul(modelMatrix, vec4(a_normal, 0.0)).xyz;
+        v_normal = normalize(mul(finalModelMatrix, a_normal));
     } else {
-        v_normal = mul(modelMatrix, vec4(texture2DLod(s_MeshNormalMap, a_texcoord0, 0.0).xyz * 2.0 - 1.0, 0.0)).xyz;
+        vec3 normalFromMap = texture2DLod(s_MeshNormalMap, a_texcoord0, 0.0).xyz * 2.0 - 1.0;
+        v_normal = normalize(mul(finalModelMatrix, normalFromMap));
     }
 
     v_texcoord0 = a_texcoord0;

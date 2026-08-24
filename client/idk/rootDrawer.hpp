@@ -136,7 +136,7 @@ void DrawPart(Instance* Part, bool t = false, int vid = 0, bgfx::ProgramHandle* 
             bgfx::setTransform(glm::value_ptr(m));
             setPartDrawState(false, t, d);
 
-            meshes[i].draw(s_MeshTexture, u_MeshParams, s_MeshMaterialMap, s_MeshNormalMap, s_MeshEmissiveMap, u_MeshEmissiveFactor);
+            meshes[i].set();
             bgfx::submit(vid, *shdr);
         }
     } else {
@@ -146,7 +146,7 @@ void DrawPart(Instance* Part, bool t = false, int vid = 0, bgfx::ProgramHandle* 
         // А вот здесь совсем примитивные (Part и BasePart)
         auto& primitives = Meshes.at("Primitive");
         int i = primitiveType >= primitives.size() ? 0 : primitiveType;
-        primitives[i].draw(s_MeshTexture, u_MeshParams, s_MeshMaterialMap, s_MeshNormalMap, s_MeshEmissiveMap, u_MeshEmissiveFactor);
+        primitives[i].set();
         
         bgfx::submit(vid, *shdr);
     }
@@ -269,7 +269,7 @@ void DrawInstancing(Mesh* m, bool t, int vid = 0, bgfx::ProgramHandle* shdrPtr =
             inst[i].transform[15] = Metalness; // i_data3.w
         }
 
-        m->draw(s_MeshTexture, u_MeshParams, s_MeshMaterialMap, s_MeshNormalMap, s_MeshEmissiveMap, u_MeshEmissiveFactor);
+        m->set();
 
         bgfx::setInstanceDataBuffer(&idb);
 
@@ -441,7 +441,7 @@ void drawRoot(Instance* Root, CFrame& CameraCF, const float& CameraFOV) {
     // Теневая карта
     if (ShadowsEnabled) {
         // Увеличьте радиус охвата, если вам нужны более длинные тени от далеких объектов (например, 50-80)
-        float shadowAreaSize = 120.0f;       
+        float shadowAreaSize = 360.0f;       
         float shadowMapResolution = 2048.0f;
 
         glm::vec3 sdir = glm::vec3(SunDirection.x, SunDirection.y, SunDirection.z); 
@@ -573,14 +573,14 @@ void drawRoot(Instance* Root, CFrame& CameraCF, const float& CameraFOV) {
         //bgfx::setIndexBuffer(s_quadIB);
 
         if (t == 0.0f) {
-            primitives[1].set(); // Сфера
+            primitives[1].set(false); // Сфера
         }
         else if (t == 1.0) {
             // Конус не особо исправен, тут нужно нормализовать и всякое
             // Но пока что SpotLight сам по себе не доступен, поэтому пускай так и будет
             // Да, тут нужны ещё правила, но пусть так
             //primitives[4].set(); // Конус
-            primitives[0].set(); // Куб
+            primitives[0].set(false); // Куб
         }
 
         bgfx::submit(2, lightProgram);

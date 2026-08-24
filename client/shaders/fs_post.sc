@@ -413,7 +413,7 @@ void main() {
     vec4 finalColor = vec4(0.0, 0.0, 0.0, 1.0);
 
     // Если нулевая глубина
-    if (depth >= 1) {
+    if (depth >= 1.0) {
         if (u_skyColor.w == 0.0) {
             finalColor = vec4(0.0, 0.0, 0.0, 0.0);
         } else {
