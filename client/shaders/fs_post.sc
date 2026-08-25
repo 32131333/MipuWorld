@@ -399,6 +399,10 @@ void main() {
     //gl_FragColor = vec4(normal, 1.0);
     //return;
 
+    // Тест: нормали вида
+    //gl_FragColor = vec4(viewNormal, 1.0);
+    //return;
+
     // Тест: только свет
     //gl_FragColor = light;
     //return;

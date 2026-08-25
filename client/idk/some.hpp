@@ -4,6 +4,7 @@
 #include <vector>
 #include <cmath>
 #include <cstdint>
+#include <unordered_set>
 
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
@@ -14,6 +15,13 @@
 
 #include "values.hpp"
 extern bgfx::UniformHandle u_MeshGlobalTransform;
+extern bgfx::UniformHandle u_MeshParams;
+extern bgfx::UniformHandle u_MeshSkinningParams;
+extern bgfx::UniformHandle s_MeshTexture;
+extern bgfx::UniformHandle s_MeshMaterialMap;
+extern bgfx::UniformHandle s_MeshNormalMap;
+extern bgfx::UniformHandle s_MeshEmissiveMap;
+extern bgfx::UniformHandle u_MeshEmissiveFactor;
 
 // Старое название структуры
 // Надо потом перемеиновать
@@ -75,6 +83,9 @@ struct Mesh {
 
     bool hasSkinning = false;
     glm::mat4 globalTransform = glm::mat4(1.0f);
+    std::unordered_set<uint16_t> skinningIndices;
+    uint16_t maxSkinningIndice;
+    int skinIndex = -1;
 
     template <size_t N, size_t M>
     static Mesh create(const PosColorVertex (&vertices)[N], const uint16_t (&indices)[M]) {
@@ -103,37 +114,45 @@ struct Mesh {
         return m;
     }
 
-    void set(bool setUniforms = true) const {
+
+    void set(bool setUniforms = true, bool rigged = true) const {
         bgfx::setVertexBuffer(0, vert);
         bgfx::setIndexBuffer(indx);
-        
-        if (!setUniforms) return;
 
-        // На всякий случай автоматически буду устанавливать матрицу
-        // Но для геометрических примитивов он не нужен(ну или трансформация просто будет нулевой, не критично)
-        // а в примитивных шейдерах юниформа глобальной трансформацции более не используется
-        bgfx::setUniform(u_MeshGlobalTransform, glm::value_ptr(globalTransform));
+        if (setUniforms) {
+            // На всякий случай автоматически буду устанавливать матрицу
+            // Но для геометрических примитивов он не нужен(ну или трансформация просто будет нулевой, не критично)
+            // а в примитивных шейдерах юниформа глобальной трансформацции более не используется
+            bgfx::setUniform(u_MeshGlobalTransform, glm::value_ptr(globalTransform));
 
-        float meshData[4] = {
-            bgfx::isValid(texture) ? 1.0f : 0.0f,
-            bgfx::isValid(materialMap) ? 1.0f : 0.0f, 
-            bgfx::isValid(normalMap) ? 1.0f : 0.0f,
-            (bgfx::isValid(emissiveMap) || (emissiveFactor[0] > 0.0f || emissiveFactor[1] > 0.0f || emissiveFactor[2] > 0.0f || emissiveFactor[3] > 0.0f)) ? 1.0f : 0.0f
-        };
-        bgfx::setUniform(u_MeshParams, meshData);
+            float meshData[4] = {
+                bgfx::isValid(texture) ? 1.0f : 0.0f,
+                bgfx::isValid(materialMap) ? 1.0f : 0.0f, 
+                bgfx::isValid(normalMap) ? 1.0f : 0.0f,
+                (bgfx::isValid(emissiveMap) || (emissiveFactor[0] > 0.0f || emissiveFactor[1] > 0.0f || emissiveFactor[2] > 0.0f || emissiveFactor[3] > 0.0f)) ? 1.0f : 0.0f,
+            };
+          
+            float meshSkinningData[4] = { // mpclient.exe caused an Access Violation at location 00007FFE2F85155E in module aticfx64.dll Reading from location 000001A2E76853D0.
+                rigged && hasSkinning ? 1.0f : 0.0f,
+                rigged && hasSkinning ? static_cast<float>(maxSkinningIndice) : 0.0f,
+                0.0f, 0.0f
+            };
+            bgfx::setUniform(u_MeshParams, meshData);
+            bgfx::setUniform(u_MeshSkinningParams, meshSkinningData);
 
-        if (bgfx::isValid(texture)) {
-            bgfx::setTexture(0, s_MeshTexture, texture);
-        }
-        if (bgfx::isValid(materialMap)) {
-            bgfx::setTexture(1, s_MeshMaterialMap, materialMap);
-        }
-        if (bgfx::isValid(normalMap)) {
-            bgfx::setTexture(2, s_MeshNormalMap, normalMap);
-        }
-        if (bgfx::isValid(emissiveMap)) {
-            bgfx::setTexture(3, s_MeshEmissiveMap, emissiveMap);
-            bgfx::setUniform(u_MeshEmissiveFactor, emissiveFactor);
+            if (bgfx::isValid(texture)) {
+                bgfx::setTexture(0, s_MeshTexture, texture);
+            }
+            if (bgfx::isValid(materialMap)) {
+                bgfx::setTexture(1, s_MeshMaterialMap, materialMap);
+            }
+            if (bgfx::isValid(normalMap)) {
+                bgfx::setTexture(2, s_MeshNormalMap, normalMap);
+            }
+            if (bgfx::isValid(emissiveMap)) {
+                bgfx::setTexture(3, s_MeshEmissiveMap, emissiveMap);
+                bgfx::setUniform(u_MeshEmissiveFactor, emissiveFactor);
+            }
         }
     }
 };
@@ -533,16 +552,204 @@ std::vector<Mesh> initiliazePrimitives() {
 
 
 
+// Всякая вспомогательная структура
+// Скиннинг
+/*struct SkinningVertex {
+    unsigned int joints[4]; // ID костей
+    float weights[4];       // Веса костей
+}; не используется*/
 
+namespace Skinning {
+struct Bone {
+    std::string name;        // Имя узла (для отладки/анимаций)
+    int nodeIndex = -1;      // Индекс ноды в model.nodes
+    int jointIndex = -1;     // Индекс кости в skin.joints (0..N-1)
+    int parentJointIndex = -1; // Индекс родителя ВНУТРИ массива skin.joints (-1 если корень)
 
+    // Локальная трансформация (TRS)
+    glm::vec3 translation{0.0f};
+    glm::quat rotation{1.0f, 0.0f, 0.0f, 0.0f}; // (w, x, y, z)
+    glm::vec3 scale{1.0f};
 
+    glm::mat4 invBindMatrix{1.0f}; // Inverse Bind Matrix из аксессора
 
+    // Матрицы, вычисляемые каждый кадр / при обновлении позы
+    glm::mat4 localTransform{1.0f};
+    glm::mat4 globalTransform{1.0f};
+};
+
+struct Skeleton {
+    std::vector<Bone> bones;
+    std::map<int, int> nodeToJoint; // nodeIndex -> jointIndex
+
+    // 1. Обновление позы скелета (Forward Kinematics)
+    void updateTransforms() {
+        for (size_t i = 0; i < bones.size(); ++i) {
+            Bone& bone = bones[i];
+
+            // Вычисляем локальную матрицу T * R * S
+            glm::mat4 T = glm::translate(glm::mat4(1.0f), bone.translation);
+            glm::mat4 R = glm::mat4_cast(bone.rotation);
+            glm::mat4 S = glm::scale(glm::mat4(1.0f), bone.scale);
+            
+            bone.localTransform = T * R * S;
+
+            // Расчет глобальной матрицы относительно родителя
+            if (bone.parentJointIndex >= 0) {
+                bone.globalTransform = bones[bone.parentJointIndex].globalTransform * bone.localTransform;
+            } else {
+                bone.globalTransform = bone.localTransform;
+            }
+        }
+    }
+
+    // 2. Генерация палитры матриц для шейдера (GPU Skinning)
+    // meshGlobalTransform — глобальная матрица узла, в котором находится меш
+    std::vector<glm::mat4> getFinalSkinningMatrices(const glm::mat4& meshGlobalTransform) const {
+        std::vector<glm::mat4> finalMatrices(bones.size());
+        glm::mat4 invMeshTransform = glm::inverse(meshGlobalTransform);
+
+        for (size_t i = 0; i < bones.size(); ++i) {
+            // Формула: MeshLocalSpace -> JointBindSpace -> JointWorldSpace -> MeshLocalSpace
+            finalMatrices[i] = invMeshTransform * bones[i].globalTransform * bones[i].invBindMatrix;
+        }
+
+        return finalMatrices;
+    }
+};
+
+    void updateTransforms(const tinygltf::Model& model, const glm::mat4& meshGlobalTransform) {
+        // 1. Сначала обновляем глобальные матрицы для всех нод сцены/скелета
+        // (учитывая иерархию костей: parentJointIndex)
+        std::vector<glm::mat4> globalTransforms(bones.size());
+
+        for (size_t i = 0; i < bones.size(); ++i) {
+            Bone& bone = bones[i];
+
+            // Локальная TRS-матрица кости (или от анимации, или дефолтная)
+            glm::mat4 localTRS = glm::translate(glm::mat4(1.0f), bone.translation) *
+                                 glm::mat2_cast(bone.rotation) *
+                                 glm::scale(glm::mat4(1.0f), bone.scale);
+
+            if (bone.parentJointIndex >= 0) {
+                // Глобальная = Глобальная родителя * Локальная текущей
+                globalTransforms[i] = globalTransforms[bone.parentJointIndex] * localTRS;
+            } else {
+                // Корень скелета
+                globalTransforms[i] = localTRS;
+            }
+        }
+
+        // 2. Расчет финальных матриц для передачи в GPU шейдер
+        glm::mat4 invMeshTransform = glm::inverse(meshGlobalTransform);
+        skinningPalette.resize(bones.size());
+
+        for (size_t i = 0; i < bones.size(); ++i) {
+            skinningPalette[i] = invMeshTransform * globalTransforms[i] * bones[i].invBindMatrix;
+        }
+    }
+};
 
 // Всё, что щас внизу - импорт GLB-моделей
 
 
 // Загрузка текстуры (требуется stb_image или аналогичный декодер)
 // Если stb_image не используется, вернётся невалидный хэндл
+
+std::vector<glm::mat4> getInverseBindMatrices(const tinygltf::Model& model, const tinygltf::Skin& skin) {
+    std::vector<glm::mat4> invBindMatrices(skin.joints.size(), glm::mat4(1.0f));
+
+    if (skin.inverseBindMatrices < 0) {
+        return invBindMatrices; // Матрицы не заданы, возвращаем единичные
+    }
+
+    const tinygltf::Accessor& accessor = model.accessors[skin.inverseBindMatrices];
+    const tinygltf::BufferView& bufferView = model.bufferViews[accessor.bufferView];
+    const tinygltf::Buffer& buffer = model.buffers[bufferView.buffer];
+
+    // Учитываем byteOffset как аксессора, так и bufferView
+    const float* data = reinterpret_cast<const float*>(
+        &buffer.data[accessor.byteOffset + bufferView.byteOffset]
+    );
+
+    for (size_t i = 0; i < accessor.count; ++i) {
+        // glTF использует column-major порядок матриц 4x4, как и GLM
+        invBindMatrices[i] = glm::make_mat4(data + i * 16);
+    }
+
+    return invBindMatrices;
+}
+
+Skinning::Skeleton buildSkeleton(const tinygltf::Model& model, const tinygltf::Skin& skin) {
+    std::vector<glm::mat4> invBindMatrices = getInverseBindMatrices(model, skin);
+    Skinning::Skeleton skeleton;
+    skeleton.bones.resize(skin.joints.size());
+
+    // 1. Карта быстрых индексов: nodeIndex -> jointIndex
+    for (size_t j = 0; j < skin.joints.size(); ++j) {
+        skeleton.nodeToJoint[skin.joints[j]] = static_cast<int>(j);
+    }
+
+    // 2. Карта всех родителей в сцене: nodeIndex -> parentNodeIndex
+    std::map<int, int> nodeParents;
+    for (size_t i = 0; i < model.nodes.size(); ++i) {
+        for (int childIndex : model.nodes[i].children) {
+            nodeParents[childIndex] = static_cast<int>(i);
+        }
+    }
+
+    // 3. Заполнение данных костей
+    for (size_t i = 0; i < skin.joints.size(); ++i) {
+        int nodeIdx = skin.joints[i];
+        const tinygltf::Node& node = model.nodes[nodeIdx];
+
+        Skinning::Bone& bone = skeleton.bones[i];
+        bone.name = node.name;
+        bone.nodeIndex = nodeIdx;
+        bone.jointIndex = static_cast<int>(i);
+        bone.invBindMatrix = invBindMatrices[i];
+
+        // Поиск родительской кости (поднимаемся вверх по дереву нод, пока не найдем ноду-кость)
+        bone.parentJointIndex = -1;
+        int currParentNode = nodeParents.count(nodeIdx) ? nodeParents[nodeIdx] : -1;
+        while (currParentNode != -1) {
+            if (skeleton.nodeToJoint.count(currParentNode)) {
+                bone.parentJointIndex = skeleton.nodeToJoint[currParentNode];
+                break;
+            }
+            currParentNode = nodeParents.count(currParentNode) ? nodeParents[currParentNode] : -1;
+        }
+
+        // Извлечение локальной трансформации (TRS или Matrix)
+        if (node.matrix.size() == 16) {
+            glm::mat4 mat = glm::make_mat4(node.matrix.data());
+            glm::vec3 skew;
+            glm::vec4 perspective;
+            glm::decompose(mat, bone.scale, bone.rotation, bone.translation, skew, perspective);
+        } else {
+            if (node.translation.size() == 3) {
+                bone.translation = glm::vec3(node.translation[0], node.translation[1], node.translation[2]);
+            }
+            if (node.rotation.size() == 4) {
+                // glTF: [x, y, z, w] -> GLM quat: (w, x, y, z)
+                bone.rotation = glm::quat(
+                    static_cast<float>(node.rotation[3]),
+                    static_cast<float>(node.rotation[0]),
+                    static_cast<float>(node.rotation[1]),
+                    static_cast<float>(node.rotation[2])
+                );
+            }
+            if (node.scale.size() == 3) {
+                bone.scale = glm::vec3(node.scale[0], node.scale[1], node.scale[2]);
+            }
+        }
+    }
+
+    // Первичный расчет глобальных матриц для позы по умолчанию
+    skeleton.updateTransforms();
+
+    return skeleton;
+}
 
 static bgfx::TextureHandle loadTexture(const tinygltf::Model& model, int textureIndex, bool sRGBMode = false) {
     if (textureIndex < 0 || textureIndex >= static_cast<int>(model.textures.size()))
@@ -591,11 +798,6 @@ static bgfx::TextureHandle loadTexture(const tinygltf::Model& model, int texture
 }
 
 
-struct SkinningVertex {
-    unsigned int joints[4]; // ID костей
-    float weights[4];       // Веса костей
-};
-
 // Рекурсивная функция обхода дерева нод
 static void processNode(
     const tinygltf::Model& model,
@@ -619,6 +821,7 @@ static void processNode(
 
     // Если к этой ноде привязан меш, обрабатываем его
     if (node.mesh >= 0 && node.mesh < static_cast<int>(model.meshes.size())) {
+        int nodeSkinIndex = node.skin;
         const auto& mesh = model.meshes[node.mesh];
 
         // Матрица для трансформации нормалей (обратная транспонированная)
@@ -655,6 +858,8 @@ static void processNode(
 
             // Скиннинг
             bool hasSkinning = true;
+            std::unordered_set<uint16_t> skinningIndices;
+            uint16_t maxSkinningIndice = 0;
 
             auto joints = primitive.attributes.find("JOINTS_0");
             auto weights = primitive.attributes.find("WEIGHTS_0");
@@ -748,6 +953,18 @@ static void processNode(
                         v.i3 = static_cast<float>(buf[2]);
                         v.i4 = static_cast<float>(buf[3]);
                     }
+                    skinningIndices.insert(static_cast<uint16_t>(v.i1));
+                    skinningIndices.insert(static_cast<uint16_t>(v.i2));
+                    skinningIndices.insert(static_cast<uint16_t>(v.i3));
+                    skinningIndices.insert(static_cast<uint16_t>(v.i4));
+
+                    maxSkinningIndice = std::max({
+                        maxSkinningIndice,
+                        static_cast<uint16_t>(v.i1),
+                        static_cast<uint16_t>(v.i2),
+                        static_cast<uint16_t>(v.i3),
+                        static_cast<uint16_t>(v.i4)
+                    });
 
                     // Веса
                     const unsigned char* currentWeightPtr = weightDataPtr + (i * weightStride);
@@ -798,8 +1015,6 @@ static void processNode(
             }
 
             Mesh newMesh;
-            newMesh.hasSkinning = hasSkinning;
-            newMesh.globalTransform = std::move(globalTransform);
 
             if (need32bit) {
                 newMesh = Mesh::create(vertices, indices32);
@@ -810,6 +1025,13 @@ static void processNode(
                     indices16.push_back(static_cast<uint16_t>(idx));
                 newMesh = Mesh::create(vertices, indices16);
             }
+
+            newMesh.hasSkinning = hasSkinning && (nodeSkinIndex >= 0);
+            newMesh.skinIndex = newMesh.hasSkinning ? nodeSkinIndex : -1;
+        
+            newMesh.globalTransform = globalTransform;
+            newMesh.maxSkinningIndice = maxSkinningIndice;
+            newMesh.skinningIndices = std::move(skinningIndices);
 
             // Текстура
             if (primitive.material >= 0 && primitive.material < static_cast<int>(model.materials.size())) {

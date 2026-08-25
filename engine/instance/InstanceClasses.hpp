@@ -23,6 +23,7 @@
 #include "light/BaseLight.hpp"
 #include "script/Script.hpp"
 #include "client/ClientOutputOptions.hpp"
+#include "skinning/SkinningBone.hpp"
 
 // Создаем используемые в системе список через X-макросы
 #define INSTANCE_LEGAL_CLASS_LIST \
@@ -44,7 +45,8 @@
 	X(PointLight) \
 	X(SpotLight) \
 	X(Script) \
-	X(ClientOutputOptions)
+	X(ClientOutputOptions) \
+	X(SkinningBone)
 
 
 #define REGISTER_CLASS(T) \

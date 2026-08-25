@@ -31,6 +31,7 @@ bgfx::UniformHandle s_MeshNormalMap = BGFX_INVALID_HANDLE;
 bgfx::UniformHandle s_MeshEmissiveMap = BGFX_INVALID_HANDLE;
 bgfx::UniformHandle u_MeshEmissiveFactor = BGFX_INVALID_HANDLE;
 bgfx::UniformHandle u_MeshParams = BGFX_INVALID_HANDLE;
+bgfx::UniformHandle u_MeshSkinningParams = BGFX_INVALID_HANDLE;
 bgfx::UniformHandle u_MeshGlobalTransform = BGFX_INVALID_HANDLE;
 
 bgfx::UniformHandle u_SkyColor = BGFX_INVALID_HANDLE;
@@ -43,6 +44,8 @@ bgfx::UniformHandle u_FogColor = BGFX_INVALID_HANDLE;
 bgfx::UniformHandle u_Material = BGFX_INVALID_HANDLE;
 
 bgfx::UniformHandle u_ScreenSize = BGFX_INVALID_HANDLE;
+
+bgfx::UniformHandle s_BoneInstancingMatricesMap = BGFX_INVALID_HANDLE;
 
 bgfx::TextureHandle gBufferTextures[4] = {
     // Размер и высота достается в основном цикле
@@ -145,7 +148,8 @@ void initializeUniformHandle() {
     s_MeshEmissiveMap = bgfx::createUniform("s_MeshEmissiveMap",  bgfx::UniformType::Sampler);
     u_MeshEmissiveFactor = bgfx::createUniform("u_MeshEmissiveFactor", bgfx::UniformType::Vec4);
     u_MeshParams = bgfx::createUniform("u_MeshParams", bgfx::UniformType::Vec4);
-    u_MeshGlobalTransform = bgfx::createUniform("u_MeshGlobalTransform", bgfx::UniformType::Vec4);
+    u_MeshSkinningParams = bgfx::createUniform("u_MeshSkinningParams", bgfx::UniformType::Vec4);
+    u_MeshGlobalTransform = bgfx::createUniform("u_MeshGlobalTransform", bgfx::UniformType::Mat4);
 
     u_SkyColor = bgfx::createUniform("u_skyColor", bgfx::UniformType::Vec4);
     u_SkyHorizonColor = bgfx::createUniform("u_skyHorizonColor", bgfx::UniformType::Vec4);
@@ -157,4 +161,6 @@ void initializeUniformHandle() {
     u_Material = bgfx::createUniform("u_Material", bgfx::UniformType::Vec4);
 
     u_ScreenSize = bgfx::createUniform("u_ScreenSize", bgfx::UniformType::Vec4);
+
+    s_BoneInstancingMatricesMap = bgfx::createUniform("s_BoneInstancingMatricesMap",  bgfx::UniformType::Sampler);
 }

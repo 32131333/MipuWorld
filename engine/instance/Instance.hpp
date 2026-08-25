@@ -271,6 +271,7 @@ class Instance {
 		Signal<PropertyID, std::string> onBeforePropertyChanged;
 		Signal<PropertyID, std::string> onPropertyChanged;
 		Signal<Instance*, PropertyID, std::string> _onPropertyChanged;
+		Signal<Instance*, PropertyID, std::string> _onBeforePropertyChanged;
 		Signal<Instance*, std::string> _onChildMoved;
 		Signal<Instance*, std::string> _onChildMovedInRoot; // Вызывается только из Game
 		Signal<Instance*> onMoved;
@@ -294,6 +295,7 @@ class Instance {
 			registerSignal("onOwnerChanged", static_cast<SoRawSignal*>(&onOwnerChanged));
 
 			registerSignal("onDescendantPropertyChanged", static_cast<SoRawSignal*>(&_onPropertyChanged));
+			registerSignal("onDescendantBeforyPropertyChanged", static_cast<SoRawSignal*>(&_onBeforePropertyChanged));
 			registerSignal("onDescendantMoved", static_cast<SoRawSignal*>(&_onChildMoved));
 			registerSignal("onDescendantOwnerChanged", static_cast<SoRawSignal*>(&_onOwnerChanged));
 			
@@ -534,6 +536,12 @@ class Instance {
 
 			if (f) {
 				onBeforePropertyChanged.fire(key, whoami);
+
+				Instance* current = this;
+				while (current != nullptr) {
+					current->_onBeforePropertyChanged.fire(this, key, whoami);
+					current = current->Parent;
+				}
 			}
 			
 			if (l && PropertiesData[key].canLerp) {

@@ -101,6 +101,15 @@ class Part : public BasePart {
 
 class MeshPart : public BasePart, public UsingAssets {
 	public:
+#if defined(CLIENT)
+		// Данная мапа врядли будет доступна скриптам
+		// И она практически не используется сервером
+		// Но если я доделаю динамические методы классов для сервера
+		// ДЛя чего-то это и можно использовать
+
+		std::unordered_map<int, Instance*> InstancesByIndices;
+#endif
+
 		MeshPart() : BasePart(), UsingAssets(this) {
 			classNames.push_back("MeshPart");
 
@@ -121,5 +130,54 @@ class MeshPart : public BasePart, public UsingAssets {
 			
 			//setProperty(PropertyID::Color, Color4{255, 255, 255, 255}); // цвет не управляется
 			//setProperty(PropertyID::Specular,  1.0f); // specular не управляется
+
+#if defined(CLIENT)
+			// Сбор костей. Для рендеринга
+			_onChildMoved.connect([this](Instance* i, const std::string& state) {
+				// Я не доверяю state
+				// У него есть три состояния: moved, created, removed
+				// Когда-нибудь мне надо проверить достоверность работы состояния
+				// а пока я вручную проверю, принадлежит ли этот объект мне
+
+				if (i->isA("Bone")) {
+					int indx = std::get<int>(i->getCorrectlyProperty(PropertyID::Indice));
+					auto it = InstancesByIndices.find(indx);
+					bool having = it != InstancesByIndices.end();
+
+					if (isDescendantOf(i)) {
+						//InstancesByIndices[i] = i;
+						if (having)
+							it->second = i;
+						else
+							InstancesByIndices.emplace(indx, i);
+					} else {
+						if (having && it->second == i) InstancesByIndices.erase(it);
+					}
+				}
+			});
+			_onBeforePropertyChanged.connect([this](Instance* i, PropertyID type, const std::string& whoami) {
+				// Событие вызывается ровно до смены свойства
+				// Перменная i всегда будет лежать внутри этого, т.к. она вызывается рекурсивно к родителям
+				if (!i->isA("Bone")) return;
+
+				if (type == PropertyID::Indice) {
+					int indx = std::get<int>(i->getCorrectlyProperty(PropertyID::Indice));
+					auto it = InstancesByIndices.find(indx);
+					if (it != InstancesByIndices.end() && it->second == i) {
+						InstancesByIndices.erase(it); // На что сменится переменная, ещё неизвестно в рамках оптимизации производительности
+					};
+				}
+			});
+			_onPropertyChanged.connect([this](Instance* i, PropertyID type, const std::string& whoami) {
+				// Событие вызывается после изменения
+				if (!i->isA("Bone")) return;
+
+				if (type == PropertyID::Indice) {
+					// Вызов _onPropertyChangedBefore до этого всегда гарантирован, поэтому достаточно записать
+					int indx = std::get<int>(i->getCorrectlyProperty(PropertyID::Indice));
+					InstancesByIndices[indx] = i; 
+				}
+			});
+#endif
 		}
 };

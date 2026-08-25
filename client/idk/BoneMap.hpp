@@ -6,27 +6,27 @@
 #include "some.hpp"
 
 namespace BoneMap {
-    const uint32_t maxBonesPerModel = 64;
-    const uint32_t maxInstances = 512;
-
     const uint32_t textureWidth = 4; 
     //const uint32_t textureHeight = maxBonesPerModel * maxInstances;
 
     struct BoneMapEntity {
         bgfx::TextureHandle texture = BGFX_INVALID_HANDLE;
+        uint32_t height;
+        uint32_t width;
+        uint32_t bonesPerInstance;
         uint32_t instancesCount = 0;
         uint8_t unusedTicksLeft = 255;
     };
     std::unordered_map<Mesh*, BoneMapEntity> BoneMeshMap;
 
-    bgfx::TextureHandle createBoneMap(uint32_t count) {
+    bgfx::TextureHandle createBoneMap(uint32_t bonesPerInstance, uint32_t count) {
         return bgfx::createTexture2D(
             textureWidth,
-            maxBonesPerModel * count,
+            bonesPerInstance * count,
             false,
             1,
             bgfx::TextureFormat::RGBA32F,
-            BGFX_TEXTURE_MIN_POINT | BGFX_TEXTURE_MAG_POINT | BGFX_TEXTURE_MIP_POINT
+            BGFX_SAMPLER_MIN_POINT | BGFX_SAMPLER_MAG_POINT | BGFX_SAMPLER_MIP_POINT
         );
     }
 
@@ -35,19 +35,23 @@ namespace BoneMap {
         return (self + 7) & ~7;
     }
 
-    BoneMapEntity& getMap(Mesh* m, uint32_t countedInstances) {
+    BoneMapEntity& getMap(Mesh* m, uint32_t bonesPerInstance, uint32_t countedInstances) {
         auto it = BoneMeshMap.find(m);
-        if (it != m.end()) {
+        if (it != BoneMeshMap.end()) {
             auto& data = it->second;
             data.unusedTicksLeft = 255;
 
             // Проверка. Если countedInstances стало меньше требуемого
             if (data.instancesCount < countedInstances) {
                 bgfx::destroy(data.texture);
-                
+
                 uint32_t rounded = roundCount(countedInstances);
                 data.instancesCount = rounded;
-                data.texture = createBoneMap(rounded);
+                data.bonesPerInstance = bonesPerInstance;
+                data.texture = createBoneMap(bonesPerInstance, rounded);
+                
+                data.height = bonesPerInstance * rounded;
+                data.width = textureWidth;
             }
             // А если больше?
             // Впринципе вопрос сложности реаллоцирования памяти
@@ -58,8 +62,12 @@ namespace BoneMap {
             BoneMapEntity newdata;
 
             uint32_t rounded = roundCount(countedInstances);
-            newdata.texture = createBoneMap(rounded);
+            newdata.texture = createBoneMap(bonesPerInstance, rounded);
             newdata.instancesCount = rounded;
+            newdata.bonesPerInstance = bonesPerInstance;
+
+            newdata.height = bonesPerInstance * rounded;
+            newdata.width = textureWidth;
 
             //BoneMeshMap[m] = std::move(newdata);
             //return newdata;

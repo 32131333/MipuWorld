@@ -52,11 +52,8 @@ class GameClient {
         std::mutex queueMtx;
 
         std::thread nth;
-
-        int t = 0;
         
         std::chrono::high_resolution_clock::time_point lastTime = std::chrono::high_resolution_clock::now();
-        const float targetFrameTime = 1.0f / 60.0f;
 
 
         void sendPacketToServer(ClientPacketType packetType, const std::vector<uint8_t>& data, bool reliable = true) {
@@ -410,6 +407,8 @@ class GameClient {
         Instance* asstsMngr = nullptr;
         Instance* LocalPlayer = nullptr;
         Instance* OutputOptions = nullptr;
+
+        int t = 0;
 
         
         std::unordered_map<Instance*, mpJtWorld*> Worlds;

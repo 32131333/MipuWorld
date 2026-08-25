@@ -312,6 +312,11 @@ int main(int argc, char* argv[]) {
             bgfx::frame();
             //std::cout << "YUP ^.^" << std::endl;
         }
+
+        // Некоторые тики принадлежат именно графическому клиенту, поэтому напишу логику здесь
+        if (client.t % 3600 == 0) {
+            BoneMap::tickUnused();
+        }
     }
 
     client.disconnect();

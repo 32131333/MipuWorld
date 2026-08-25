@@ -7,7 +7,7 @@ uniform vec4 u_skyColor;
 uniform vec4 u_lightColor;
 uniform vec4 u_Brightness;
 uniform vec4 u_Ambient;
-uniform vec4 u_MeshParams;
+uniform mat4 u_MeshParams;
 uniform vec4 u_morningMidnightCol;
 
 SAMPLER2D(s_MeshTexture, 0);
@@ -61,7 +61,7 @@ void main()
     //return;
 
     vec4 texColor = v_color0;
-    if (u_MeshParams.x == 1.0) {
+    if (u_MeshParams[0].x == 1.0) {
         texColor *= texture2D(s_MeshTexture, v_texcoord0);
     }
     

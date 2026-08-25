@@ -5,36 +5,27 @@ $output v_color0, v_normal, v_texcoord0, v_material0
 
 SAMPLER2D(s_MeshNormalMap, 2);
 
+SAMPLER2D(s_BoneInstancingMatricesMap, 4);
+
 uniform vec4 u_color;
 uniform vec4 u_Material; 
 uniform vec4 u_ScreenSize;
 uniform vec4 u_MeshParams;
+uniform vec4 u_MeshSkinningParams;
 uniform mat4 u_MeshGlobalTransform;
 
 
+mat4 getBoneMatrix(int boneId, int instanceOffset)
+{
+    int row = instanceOffset + boneId;
 
-// hlsl не поддерживает инверс
-mat3 inverseMat3(mat3 m) {
-    float det = m[0][0] * (m[1][1] * m[2][2] - m[2][1] * m[1][2])
-              - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
-              - m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+    vec4 col0 = texelFetch(s_BoneInstancingMatricesMap, ivec2(0, row), 0);
+    vec4 col1 = texelFetch(s_BoneInstancingMatricesMap, ivec2(1, row), 0);
+    vec4 col2 = texelFetch(s_BoneInstancingMatricesMap, ivec2(2, row), 0);
+    vec4 col3 = texelFetch(s_BoneInstancingMatricesMap, ivec2(3, row), 0);
 
-    float invdet = 1.0 / det;
-
-    mat3 res;
-    res[0][0] = (m[1][1] * m[2][2] - m[2][1] * m[1][2]) * invdet;
-    res[0][1] = (m[0][2] * m[2][1] - m[0][1] * m[2][2]) * invdet;
-    res[0][2] = (m[0][1] * m[1][2] - m[0][2] * m[1][1]) * invdet;
-    res[1][0] = (m[1][2] * m[2][0] - m[1][0] * m[2][2]) * invdet;
-    res[1][1] = (m[0][0] * m[2][2] - m[0][2] * m[2][0]) * invdet;
-    res[1][2] = (m[0][2] * m[1][0] - m[0][0] * m[1][2]) * invdet;
-    res[2][0] = (m[1][0] * m[2][1] - m[1][1] * m[2][0]) * invdet;
-    res[2][1] = (m[0][1] * m[2][0] - m[0][0] * m[2][1]) * invdet;
-    res[2][2] = (m[0][0] * m[1][1] - m[0][1] * m[1][0]) * invdet;
-    return res;
+    return mat4(col0, col1, col2, col3);
 }
-
-
 
 
 void main()
@@ -86,7 +77,40 @@ void main()
         finalColor = i_data4;
     }
 
-    gl_Position = mul(u_viewProj, mul(finalModelMatrix, vec4(a_position, 1.0)));
+
+    
+    bool hasSkinning = u_MeshSkinningParams.x;
+    int skinningMaxIndices = round(u_MeshSkinningParams.y);
+
+
+    vec4 localAnimatedPos = vec4(a_position, 1.0);;
+    mat3 boneRot;
+
+    int instanceOffset = gl_InstanceID * skinningMaxIndices; 
+
+    if (hasSkinning) {
+        ivec4 boneIndices = ivec4(round(a_indices));
+    
+        boneIndices = clamp(boneIndices, ivec4(0,0,0,0), ivec4(skinningMaxIndices - 1,skinningMaxIndices - 1,skinningMaxIndices - 1,skinningMaxIndices - 1));
+    
+        vec4 weights = a_weight;
+
+        mat4 boneTransform = getBoneMatrix(boneIndices.x, instanceOffset) * weights.x
+                           + getBoneMatrix(boneIndices.y, instanceOffset) * weights.y
+                           + getBoneMatrix(boneIndices.z, instanceOffset) * weights.z
+                           + getBoneMatrix(boneIndices.w, instanceOffset) * weights.w;
+
+        localAnimatedPos = mul(boneTransform, vec4(a_position, 1.0));
+
+        boneRot = mat3(
+            boneTransform[0].xyz,
+            boneTransform[1].xyz,
+            boneTransform[2].xyz
+        );
+    }
+
+    vec4 worldPos = mul(finalModelMatrix, localAnimatedPos);
+    gl_Position = mul(u_viewProj, worldPos);
 
 
     /*
@@ -97,20 +121,29 @@ void main()
     ); // bgsl не может в hlsl достать матрицу3x3 из матрицы4x4
     mat3 inverseTransposeNormal = transpose(inverseMat3(normalMatrix));
 
-    Нестабильно. Похоже, оно портит нормали и разворачивает их при слишком интересных разворотах
+    Нестабильно
 
     */
     
-    if (u_MeshParams.z == 0.0) {
-        v_normal = normalize(mul(finalModelMatrix, a_normal));
-    } else {
-        vec3 normalFromMap = texture2DLod(s_MeshNormalMap, a_texcoord0, 0.0).xyz * 2.0 - 1.0;
-        v_normal = normalize(mul(finalModelMatrix, normalFromMap));
+    vec3 norm = a_normal;
+    if (u_MeshParams.z == 1.0) {
+        norm = texture2DLod(s_MeshNormalMap, a_texcoord0, 0.0).xyz * 2.0 - 1.0;
     }
 
-    v_texcoord0 = a_texcoord0;
+    if (hasSkinning) {
+        norm = mul(boneRot, norm);
+    }
 
-    //metalness = 0.0;
+    mat3 modelRot = mat3(
+        finalModelMatrix[0].xyz,
+        finalModelMatrix[1].xyz,
+        finalModelMatrix[2].xyz
+    );
+
+    v_normal = normalize(mul(modelRot, norm));
+
+
+    v_texcoord0 = a_texcoord0;
     v_color0 = finalColor;
     v_material0 = vec4(emissive, roughness, specular, metalness);
 }

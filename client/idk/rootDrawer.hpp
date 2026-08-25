@@ -1,6 +1,8 @@
 #pragma once
 
 #include <vector>
+#include <set>
+#include <map>
 #include <algorithm>
 
 #define GLM_ENABLE_EXPERIMENTAL
@@ -11,6 +13,7 @@
 
 #include "shaderloader.hpp"
 #include "values.hpp"
+#include "BoneMap.hpp"
 #include "some.hpp"
 
 #include "../../engine/utils/lightDir.hpp"
@@ -30,7 +33,7 @@ extern bgfx::ProgramHandle postProgram;
 extern bgfx::ProgramHandle transparencyProgram;
 extern bgfx::ProgramHandle shadowMapProgram;
 
-
+extern bgfx::UniformHandle s_BoneInstancingMatricesMap;
 
 extern bgfx::VertexBufferHandle s_quadVB;
 extern bgfx::IndexBufferHandle s_quadIB;
@@ -55,6 +58,7 @@ struct InstanceInfo {
 };
 std::unordered_map<Mesh*, std::vector<Instance*>> Instancing;
 std::unordered_map<Mesh*, std::vector<Instance*>> TInstancing;
+std::unordered_map<Instance*, glm::mat4> cachedWorldTransformByInstances;
 
 void setPartDrawState(bool a = false, bool t = false, bool deepthOnly = false) {
     if (deepthOnly) {
@@ -136,7 +140,7 @@ void DrawPart(Instance* Part, bool t = false, int vid = 0, bgfx::ProgramHandle* 
             bgfx::setTransform(glm::value_ptr(m));
             setPartDrawState(false, t, d);
 
-            meshes[i].set();
+            meshes[i].set(true, false); // Скиннинг потом
             bgfx::submit(vid, *shdr);
         }
     } else {
@@ -146,7 +150,7 @@ void DrawPart(Instance* Part, bool t = false, int vid = 0, bgfx::ProgramHandle* 
         // А вот здесь совсем примитивные (Part и BasePart)
         auto& primitives = Meshes.at("Primitive");
         int i = primitiveType >= primitives.size() ? 0 : primitiveType;
-        primitives[i].set();
+        primitives[i].set(true, false);
         
         bgfx::submit(vid, *shdr);
     }
@@ -157,6 +161,14 @@ void InstancePart(Instance* Part) {
     Color4 color = std::get<Color4>(Part->getCorrectlyProperty(PropertyID::Color));
 
     bool t = color.transparent();
+
+    //cachedWorldTransformByInstances
+    CFrame cf = std::get<CFrame>(Part->getCorrectlyProperty(PropertyID::CFrame));
+    Vec3 scale = std::get<Vec3>(Part->getCorrectlyProperty(PropertyID::Size));
+            
+    glm::mat4 matrix = cf.toMat4(); 
+    matrix = glm::scale(matrix, glm::vec3(scale.x / 2.0f, scale.y / 2.0f, scale.z / 2.0f));
+    cachedWorldTransformByInstances.insert({Part, matrix});
     
     if (Part->isA("MeshPart") && Meshes.count(std::get<std::string>(Part->getCorrectlyProperty(PropertyID::Asset)))) {
         std::string assetName = std::get<std::string>(Part->getCorrectlyProperty(PropertyID::Asset));
@@ -173,13 +185,85 @@ void InstancePart(Instance* Part) {
         usingMeshes.push_back(&primitives[i]);
     }
 
+    // Вторая фаза
     for (auto* mesh : usingMeshes) {
-        //Instancing
-        //Instancing[mesh].push_back(Part); // Объект в мапе либо найдется, либо автоматически создатся
         if (!t) { Instancing[mesh].push_back(Part); }
         else TInstancing[mesh].push_back(Part);
     }
 }
+
+glm::mat4 _generateBoneMapForInstancing_makeMatrix4x4(Instance* Part, Instance* i) {
+    const CFrame&  cf = std::get<CFrame>(i->getCorrectlyProperty(PropertyID::CFrame));
+    const Vec3& scale = std::get<Vec3>(i->getCorrectlyProperty(PropertyID::Size));
+
+    // Надо потом переделать
+
+    glm::mat4 mat = cf.toMat4();
+    mat = glm::scale(mat, glm::vec3(scale.x, scale.y, scale.z));
+
+    auto it = cachedWorldTransformByInstances.find(Part);
+    if (it != cachedWorldTransformByInstances.end()) {
+        mat = mat*it->second;
+    }
+
+    return mat;
+}
+void generateBoneMapForInstancing(bool t) {
+    auto& CurrentInstancing = t ? TInstancing : Instancing;
+    std::map<std::pair<Instance*, uint32_t>, glm::mat4> cached;
+    
+    for (const auto& [m, Instances] : CurrentInstancing) {
+        if (!m->hasSkinning) continue;
+        auto& skinningIndices = m->skinningIndices;
+
+
+        const auto& entity = BoneMap::getMap(m, m->maxSkinningIndice, Instances.size());
+        std::vector<float> globalBoneData(entity.width * entity.height * 4, 0.0f);
+
+        //m.i1, m.i2, m.i3, m.i4
+        size_t offset = 0;
+        
+        for (Instance* i : Instances) {
+            // entity.bonesPerInstance
+            MeshPart* mp = static_cast<MeshPart*>(i);
+            auto& InstanceIndices = mp->InstancesByIndices;
+
+            for (uint32_t bone = 0; bone<entity.bonesPerInstance; bone++) {
+                auto it = InstanceIndices.find(bone);
+                auto cachedit = cached.find({i, bone});
+                if (cachedit != cached.end()) {
+                    auto& mat = cachedit->second;
+                    std::copy(glm::value_ptr(mat), glm::value_ptr(mat)+16, globalBoneData.begin() + offset*16);
+                    offset++;
+                    continue;
+                }
+
+                glm::mat4 mat(1.0f);
+                if (it != InstanceIndices.end()) {
+                    mat = _generateBoneMapForInstancing_makeMatrix4x4(i, it->second);
+                }
+                std::copy(glm::value_ptr(mat), glm::value_ptr(mat)+16, globalBoneData.begin() + offset*16);
+                cached[{i, bone}] = std::move(mat);
+
+                offset++;
+            }
+        }
+
+
+        bgfx::updateTexture2D(entity.texture, 0, 0, 0, 0, entity.width, entity.height, 
+           bgfx::copy(globalBoneData.data(), globalBoneData.size() * sizeof(float)));
+    }
+}
+bgfx::TextureHandle* getBoneMapForInstancing(Mesh* whoami) {
+    // Для вызова после сбора инстансинга, например, для привязки к юниформе
+
+    auto it = BoneMap::BoneMeshMap.find(whoami);
+    if (it != BoneMap::BoneMeshMap.end()) {
+        return &it->second.texture;
+    }
+    return nullptr;
+}
+
 void DrawInstancing(Mesh* m, bool t, int vid = 0, bgfx::ProgramHandle* shdrPtr = nullptr, bool d = false) {
     auto& CurrentInstancing = t ? TInstancing : Instancing;
     if (!CurrentInstancing.count(m)) return;
@@ -210,6 +294,12 @@ void DrawInstancing(Mesh* m, bool t, int vid = 0, bgfx::ProgramHandle* shdrPtr =
 
     uint32_t processed = 0;
 
+    
+    // Карта костей(если присутствует)
+    // а есть ли скиннинг у модели, это будет автоматически указано в Mesh::set
+    auto* boneMapSampler = getBoneMapForInstancing(m);
+    if (boneMapSampler) bgfx::setTexture(4, s_BoneInstancingMatricesMap, *boneMapSampler);
+
     while (processed < size) {
         uint32_t currentBatchSize = std::min(MAX_BATCH_SIZE, size - processed);
 
@@ -219,9 +309,6 @@ void DrawInstancing(Mesh* m, bool t, int vid = 0, bgfx::ProgramHandle* shdrPtr =
 
         for (uint32_t i = 0; i < currentBatchSize; ++i) {
             Instance* Part = instances[processed + i];
-
-            CFrame cf = std::get<CFrame>(Part->getCorrectlyProperty(PropertyID::CFrame));
-            Vec3 scale = std::get<Vec3>(Part->getCorrectlyProperty(PropertyID::Size));
             Color4 color = std::get<Color4>(Part->getCorrectlyProperty(PropertyID::Color));
 
             //Материал
@@ -230,46 +317,24 @@ void DrawInstancing(Mesh* m, bool t, int vid = 0, bgfx::ProgramHandle* shdrPtr =
             float Roughness = std::get<float>(Part->getCorrectlyProperty(PropertyID::Roughness));
             float Metalness = std::get<float>(Part->getCorrectlyProperty(PropertyID::Metalness));
             
-            glm::mat4 matrix = cf.toMat4(); 
-            matrix = glm::scale(matrix, glm::vec3(scale.x / 2.0f, scale.y / 2.0f, scale.z / 2.0f));
-            
+            // Т.к. матрица генерируется один-два раза в геометрическом проходе, а также используется
+            // для генерации карты костей, я буду кешировать
+            glm::mat4& matrix = cachedWorldTransformByInstances[Part];
             std::memcpy(inst[i].transform, glm::value_ptr(matrix), sizeof(float) * 16);
 
-            /*inst[i].color[0] = color.r / 255.0f;
-            inst[i].color[1] = color.g / 255.0f;
-            inst[i].color[2] = color.b / 255.0f;
-            inst[i].color[3] = t ? color.a/255.0f : 255.0f;*/
+
+
+            // Цвет. Просто копирование
             color.copy(inst[i].color);
 
 
-            /*float packed = packFloats(
-                Emissive,
-                Roughness,
-                Specular,
-                Metalness
-            );*/
-            // баг: хотябы любое число должно быть выше 0.0, иначе альбедо в шейдере не будет работать
-            // Когда все нули, сам float становится чистым нулем. 
-            // Я не знаю, что делает шейдер, но, похоже, делит какое-то значение на него,
-            // что выдает NaN
-
-            // Пакуем floats
-            // Так как с инстансингом пропадают возможность использовать много юниформ
-            // А bgfx не позволяет использовать много значений (i_data)
-            // я запакую полнунки прямо в матрицы трансформации
-            // Я могу упаковать только три значения, а с четвертым почему-то всё сломается
-            /*inst[i].transform[15] = packFloats(Emissive, Roughness, Specular, 1.0f);
-            inst[i].transform[11] = packFloats(Metalness, 0.0f, 0.0f, 1.0f);*/
-
-
-            // Другое решение
             inst[i].transform[3]  = Emissive;  // i_data0.w
             inst[i].transform[7]  = Roughness; // i_data1.w
             inst[i].transform[11] = Specular;  // i_data2.w
             inst[i].transform[15] = Metalness; // i_data3.w
         }
 
-        m->set();
+        m->set(true, boneMapSampler != nullptr);
 
         bgfx::setInstanceDataBuffer(&idb);
 
@@ -350,6 +415,12 @@ void DrawWorld(Instance* World, Instance* ch = nullptr, int vid = 0, bgfx::Progr
             }
             _ch = child;
         };
+
+        if (isInstancingSupported) {
+            generateBoneMapForInstancing(false);
+            generateBoneMapForInstancing(true);
+        }
+
         if (child->isA("BaseLight")) {
             auto* l = static_cast<BaseLight*>(child);
             if (ch != nullptr) {
@@ -408,6 +479,7 @@ void drawRoot(Instance* Root, CFrame& CameraCF, const float& CameraFOV) {
     for (auto& [mesh, instanceVector] : TInstancing) {
         instanceVector.clear();
     }
+    cachedWorldTransformByInstances.clear();
 
     bgfx::setViewFrameBuffer(0, gBuffer);
     bgfx::setViewClear(0, BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH, 0x000000ff, 1.0f, 0);
@@ -441,7 +513,7 @@ void drawRoot(Instance* Root, CFrame& CameraCF, const float& CameraFOV) {
     // Теневая карта
     if (ShadowsEnabled) {
         // Увеличьте радиус охвата, если вам нужны более длинные тени от далеких объектов (например, 50-80)
-        float shadowAreaSize = 360.0f;       
+        float shadowAreaSize = 250.0f;       
         float shadowMapResolution = 2048.0f;
 
         glm::vec3 sdir = glm::vec3(SunDirection.x, SunDirection.y, SunDirection.z); 

@@ -2,13 +2,13 @@
 
 #include "../Instance.hpp"
 
-class SkinnedBone : public Instance {
+class SkinningBone : public Instance {
     public:
-        SkinnedBone() : Instance() {
+        SkinningBone() : Instance() {
             classNames.push_back("Bone");
-            classNames.push_back("SkinnedBone");
+            classNames.push_back("SkinningBone");
 
-            setProperty(PropertyID::Name, "SkinnedBone");
+            setProperty(PropertyID::Name, "SkinningBone");
 
             registerProperty(PropertyID::CFrame, CFrame::zero()); // Впринципе сама по себе матрица преобразований
             registerProperty(PropertyID::Size, Vec3::zero()); // В CFrame при преобразовании в glm::mat4 не входит масштабирование
@@ -18,4 +18,4 @@ class SkinnedBone : public Instance {
             // mat = glm::scale(mat, ...); что-то там
             // Vec3 тоже надо превратить в glm::vec3
         }
-}
+};
