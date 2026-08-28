@@ -25,6 +25,7 @@
 #include "../../engine/structures/coords.hpp"
 
 extern MeshMap Meshes;
+extern ImportedModelsMap ImportedModels;
 
 
 extern bgfx::ProgramHandle shaderProgram;
@@ -58,7 +59,8 @@ struct InstanceInfo {
 };
 std::unordered_map<Mesh*, std::vector<Instance*>> Instancing;
 std::unordered_map<Mesh*, std::vector<Instance*>> TInstancing;
-std::unordered_map<Instance*, glm::mat4> cachedWorldTransformByInstances;
+//std::unordered_map<Instance*, glm::mat4> cachedWorldTransformByInstances;
+std::unordered_map<Mesh*, ImportedToMipuWorldModel*> ModelByMeshes;
 
 void setPartDrawState(bool a = false, bool t = false, bool deepthOnly = false) {
     if (deepthOnly) {
@@ -93,8 +95,10 @@ void setPartDrawState(bool a = false, bool t = false, bool deepthOnly = false) {
     );
 }
 void DrawPart(Instance* Part, bool t = false, int vid = 0, bgfx::ProgramHandle* shdrPtr = nullptr, bool d = false) {
-    CFrame cf = std::get<CFrame>(Part->getCorrectlyProperty(PropertyID::CFrame));
-    Vec3 scale = std::get<Vec3>(Part->getCorrectlyProperty(PropertyID::Size));
+    Transformable* TransformablePart = static_cast<Transformable*>(Part);
+
+    //CFrame cf = std::get<CFrame>(Part->getCorrectlyProperty(PropertyID::CFrame));
+    //Vec3 scale = std::get<Vec3>(Part->getCorrectlyProperty(PropertyID::Size));
     Color4 color = std::get<Color4>(Part->getCorrectlyProperty(PropertyID::Color));
     int primitiveType = std::get<int>(Part->getCorrectlyProperty(PropertyID::Shape));
 
@@ -109,8 +113,8 @@ void DrawPart(Instance* Part, bool t = false, int vid = 0, bgfx::ProgramHandle* 
     float Roughness = std::get<float>(Part->getCorrectlyProperty(PropertyID::Roughness));
     float Metalness = std::get<float>(Part->getCorrectlyProperty(PropertyID::Metalness));
 
-    glm::mat4 m = cf.toMat4();
-    m = glm::scale(m, glm::vec3(scale.x/2, scale.y/2, scale.z/2));
+    /*glm::mat4 m = cf.toMat4();
+    m = glm::scale(m, glm::vec3(scale.x/2, scale.y/2, scale.z/2));*/
 
     float rawColor[4];
     color.copy(rawColor);
@@ -133,18 +137,19 @@ void DrawPart(Instance* Part, bool t = false, int vid = 0, bgfx::ProgramHandle* 
     }
 
 
-    if (Part->isA("MeshPart") && Meshes.count(std::get<std::string>(Part->getCorrectlyProperty(PropertyID::Asset)))) {
+    if (Part->isA("MeshPart") && ImportedModels.count(std::get<std::string>(Part->getCorrectlyProperty(PropertyID::Asset)))) {
         std::string assetName = std::get<std::string>(Part->getCorrectlyProperty(PropertyID::Asset));
-        auto& meshes = Meshes.at(assetName);
+        auto& mdl = ImportedModels.at(assetName);
+        auto& meshes = mdl.meshes;
         for(size_t i = 0; i < meshes.size(); ++i) {
-            bgfx::setTransform(glm::value_ptr(m));
+            bgfx::setTransform(glm::value_ptr(TransformablePart->getMatrix()));
             setPartDrawState(false, t, d);
 
             meshes[i].set(true, false); // Скиннинг потом
             bgfx::submit(vid, *shdr);
         }
     } else {
-        bgfx::setTransform(glm::value_ptr(m));
+        bgfx::setTransform(glm::value_ptr(TransformablePart->getMatrix()));
         setPartDrawState(true, t, d);
 
         // А вот здесь совсем примитивные (Part и BasePart)
@@ -163,18 +168,21 @@ void InstancePart(Instance* Part) {
     bool t = color.transparent();
 
     //cachedWorldTransformByInstances
-    CFrame cf = std::get<CFrame>(Part->getCorrectlyProperty(PropertyID::CFrame));
+    /*CFrame cf = std::get<CFrame>(Part->getCorrectlyProperty(PropertyID::CFrame));
     Vec3 scale = std::get<Vec3>(Part->getCorrectlyProperty(PropertyID::Size));
             
     glm::mat4 matrix = cf.toMat4(); 
-    matrix = glm::scale(matrix, glm::vec3(scale.x / 2.0f, scale.y / 2.0f, scale.z / 2.0f));
-    cachedWorldTransformByInstances.insert({Part, matrix});
+    matrix = glm::scale(matrix, glm::vec3(scale.x / 2.0f, scale.y / 2.0f, scale.z / 2.0f));*/
+    //cachedWorldTransformByInstances.insert({Part, matrix});
     
-    if (Part->isA("MeshPart") && Meshes.count(std::get<std::string>(Part->getCorrectlyProperty(PropertyID::Asset)))) {
+    if (Part->isA("MeshPart") && ImportedModels.count(std::get<std::string>(Part->getCorrectlyProperty(PropertyID::Asset)))) {
         std::string assetName = std::get<std::string>(Part->getCorrectlyProperty(PropertyID::Asset));
-        auto& meshes = Meshes.at(assetName);
+        auto& mdl = ImportedModels.at(assetName);
+        auto& meshes = mdl.meshes;
         for(size_t i = 0; i < meshes.size(); ++i) {
-            usingMeshes.push_back(&meshes[i]);
+            auto* ptr = &meshes[i];
+            ModelByMeshes[ptr] = &mdl;
+            usingMeshes.push_back(ptr);
         }
     } else {
         int primitiveType = std::get<int>(Part->getCorrectlyProperty(PropertyID::Shape));
@@ -192,66 +200,87 @@ void InstancePart(Instance* Part) {
     }
 }
 
-glm::mat4 _generateBoneMapForInstancing_makeMatrix4x4(Instance* Part, Instance* i) {
-    const CFrame&  cf = std::get<CFrame>(i->getCorrectlyProperty(PropertyID::CFrame));
-    const Vec3& scale = std::get<Vec3>(i->getCorrectlyProperty(PropertyID::Size));
 
-    // Надо потом переделать
 
-    glm::mat4 mat = cf.toMat4();
-    mat = glm::scale(mat, glm::vec3(scale.x, scale.y, scale.z));
 
-    auto it = cachedWorldTransformByInstances.find(Part);
-    if (it != cachedWorldTransformByInstances.end()) {
-        mat = mat*it->second;
-    }
+/*
 
-    return mat;
+САМАЯ ГОРЯЧАЧ ТОЧКА ЦИКЛА (тика)
+ЭТА ФУНКЦИЯ ВЫЗЫВАЕТ НУ ОЧЕНЬ НИЗКУЮ ПРОИЗВОДИТЕЛЬНОСТЬ
+
+*/
+glm::mat4 getTrasnform(Instance* i) {
+    Transformable* TransformableInstance = static_cast<Transformable*>(i);
+    return TransformableInstance->getMatrix();
+
+    // Transformable сам кеширует матрицу или пересоздаёт его
 }
+
 void generateBoneMapForInstancing(bool t) {
     auto& CurrentInstancing = t ? TInstancing : Instancing;
-    std::map<std::pair<Instance*, uint32_t>, glm::mat4> cached;
-    
+
     for (const auto& [m, Instances] : CurrentInstancing) {
-        if (!m->hasSkinning) continue;
-        auto& skinningIndices = m->skinningIndices;
+        if (!m->hasSkinning || Instances.empty()) continue;
 
+        auto it = ModelByMeshes.find(m);
+        if (it == ModelByMeshes.end()) continue;
 
-        const auto& entity = BoneMap::getMap(m, m->maxSkinningIndice, Instances.size());
-        std::vector<float> globalBoneData(entity.width * entity.height * 4, 0.0f);
+        auto* mdl = it->second;
+        if (m->skinIndex >= static_cast<int>(mdl->skeletons.size())) continue;
 
-        //m.i1, m.i2, m.i3, m.i4
-        size_t offset = 0;
+        const auto& skeleton = mdl->skeletons.at(m->skinIndex);
+        const size_t numBones = skeleton.bones.size();
+        if (numBones == 0) continue;
+
+        const size_t numInstances = Instances.size();
+        const auto& entity = BoneMap::getMap(m, numBones, numInstances);
         
-        for (Instance* i : Instances) {
-            // entity.bonesPerInstance
-            MeshPart* mp = static_cast<MeshPart*>(i);
-            auto& InstanceIndices = mp->InstancesByIndices;
+        // Выделение памяти bgfx
+        const bgfx::Memory* mem = bgfx::alloc(entity.width * entity.height * 4 * sizeof(float));
+        glm::mat4* boneDataMemory = reinterpret_cast<glm::mat4*>(mem->data);
 
-            for (uint32_t bone = 0; bone<entity.bonesPerInstance; bone++) {
-                auto it = InstanceIndices.find(bone);
-                auto cachedit = cached.find({i, bone});
-                if (cachedit != cached.end()) {
-                    auto& mat = cachedit->second;
-                    std::copy(glm::value_ptr(mat), glm::value_ptr(mat)+16, globalBoneData.begin() + offset*16);
-                    offset++;
-                    continue;
+        const glm::mat4 invMeshTransform = glm::inverse(m->globalTransform);
+
+        // Параллельный проход по инстансам
+        #pragma omp parallel for if(numInstances > 4) schedule(static)
+        for (int instIdx = 0; instIdx < static_cast<int>(numInstances); ++instIdx) {
+            MeshPart* mp = static_cast<MeshPart*>(Instances[instIdx]);
+            const auto& InstanceIndices = mp->InstancesByIndices;
+            const size_t instanceIndicesSize = InstanceIndices.size();
+
+            // Локальный буфер матриц текущего инстанса для костей скелета
+            //std::vector<glm::mat4> instanceTransforms(numBones);
+            glm::mat4 instanceTransforms[numBones];
+            
+            // Указатель на начало блока памяти текущего инстанса
+            glm::mat4* instanceOut = boneDataMemory + (instIdx * numBones);
+
+            for (size_t boneID = 0; boneID < numBones; ++boneID) {
+                const auto& bone = skeleton.bones[boneID];
+
+                // 1. Получение локальной трансформации
+                Instance* boneInstance = (boneID < instanceIndicesSize) ? InstanceIndices[boneID] : nullptr;
+                
+                // Примечание: getTrasnform НЕ должен пересчитывать T*R*S каждый раз!
+                const glm::mat4 localMat = (boneInstance != nullptr) 
+                    ? getTrasnform(boneInstance) 
+                    : bone.localTransform;
+
+                // 2. Расчет глобальной трансформации кости в пространстве меша
+                if (bone.parentIndex >= 0 && bone.parentIndex < static_cast<int>(numBones)) {
+                    instanceTransforms[boneID] = instanceTransforms[bone.parentIndex] * localMat;
+                } else {
+                    // Переносим инвертированный трансформ меша прямо в корень скелета,
+                    // экономим 1 умножение матрицы 4x4 для ВСЕХ дочерних костей
+                    instanceTransforms[boneID] = invMeshTransform * localMat;
                 }
 
-                glm::mat4 mat(1.0f);
-                if (it != InstanceIndices.end()) {
-                    mat = _generateBoneMapForInstancing_makeMatrix4x4(i, it->second);
-                }
-                std::copy(glm::value_ptr(mat), glm::value_ptr(mat)+16, globalBoneData.begin() + offset*16);
-                cached[{i, bone}] = std::move(mat);
-
-                offset++;
+                // 3. Вычисление итоговой матрицы скининга и прямая запись в буфер bgfx
+                instanceOut[boneID] = instanceTransforms[boneID] * bone.invBindMatrix;
             }
         }
 
-
-        bgfx::updateTexture2D(entity.texture, 0, 0, 0, 0, entity.width, entity.height, 
-           bgfx::copy(globalBoneData.data(), globalBoneData.size() * sizeof(float)));
+        bgfx::updateTexture2D(entity.texture, 0, 0, 0, 0, entity.width, entity.height, mem);
     }
 }
 bgfx::TextureHandle* getBoneMapForInstancing(Mesh* whoami) {
@@ -309,6 +338,8 @@ void DrawInstancing(Mesh* m, bool t, int vid = 0, bgfx::ProgramHandle* shdrPtr =
 
         for (uint32_t i = 0; i < currentBatchSize; ++i) {
             Instance* Part = instances[processed + i];
+            Transformable* TransformablePart = static_cast<Transformable*>(Part);
+
             Color4 color = std::get<Color4>(Part->getCorrectlyProperty(PropertyID::Color));
 
             //Материал
@@ -319,8 +350,15 @@ void DrawInstancing(Mesh* m, bool t, int vid = 0, bgfx::ProgramHandle* shdrPtr =
             
             // Т.к. матрица генерируется один-два раза в геометрическом проходе, а также используется
             // для генерации карты костей, я буду кешировать
-            glm::mat4& matrix = cachedWorldTransformByInstances[Part];
-            std::memcpy(inst[i].transform, glm::value_ptr(matrix), sizeof(float) * 16);
+            //glm::mat4& matrix = cachedWorldTransformByInstances[Part];
+            
+            /*CFrame cf = std::get<CFrame>(Part->getCorrectlyProperty(PropertyID::CFrame));
+            Vec3 scale = std::get<Vec3>(Part->getCorrectlyProperty(PropertyID::Size));
+            
+            glm::mat4 matrix = cf.toMat4(); 
+            matrix = glm::scale(matrix, glm::vec3(scale.x / 2.0f, scale.y / 2.0f, scale.z / 2.0f));*/
+            
+            std::memcpy(inst[i].transform, glm::value_ptr(TransformablePart->getMatrix()), sizeof(float) * 16);
 
 
 
@@ -438,10 +476,35 @@ void DrawWorld(Instance* World, Instance* ch = nullptr, int vid = 0, bgfx::Progr
     }
 }
 
-void drawRoot(Instance* Root, CFrame& CameraCF, const float& CameraFOV) {
+void drawRoot(Instance* Root, PlayerCamera* Camera) {
     // Преобразуем в данные glm::mat4(вроде матрица4 из opengl math для bgfx)
-        
-    glm::mat4 CameraMatrix = CameraCF.toMat4();
+    
+    // Достаем свойства из камеры
+    CFrame CameraCF = std::get<CFrame>(Camera->getCorrectlyProperty(PropertyID::CFrame));
+    PlayerCameraMode CameraMode = (PlayerCameraMode)std::get<int>(Camera->getCorrectlyProperty(PropertyID::Mode));
+    float CameraFOV = std::get<float>(Camera->getCorrectlyProperty(PropertyID::FOV));
+
+    glm::mat4 CameraMatrix = Camera->getMatrix();
+
+    // Если тип камеры - орбитальная. Конечно лучше отказаться от этого варианта, и обновлять позиции глубоко в дереве, но прочем ладно
+    if (CameraMode == PlayerCameraMode::Orbital) {
+        Instance* target = static_cast<Transformable*>(Camera->getPinnedTo());
+        if (target) {
+            auto c = std::get<CFrame>(target->getCorrectlyProperty("CFrame"));
+            auto a = CFrame{c.position};
+
+            CameraMatrix = a.toMat4() * CameraMatrix;
+
+
+            /*CameraCF.position = Vec3{
+                CameraCF.position.x + c.position.x,
+                CameraCF.position.y + c.position.y,
+                CameraCF.position.z + c.position.z
+            };*/
+        }
+    }
+
+
     glm::mat4 CameraViewMatrix = glm::inverse(CameraMatrix);
 
     glm::mat4 CameraProjMatrix = glm::perspective(
@@ -479,7 +542,9 @@ void drawRoot(Instance* Root, CFrame& CameraCF, const float& CameraFOV) {
     for (auto& [mesh, instanceVector] : TInstancing) {
         instanceVector.clear();
     }
-    cachedWorldTransformByInstances.clear();
+    
+    //cachedWorldTransformByInstances.clear();
+    ModelByMeshes.clear();
 
     bgfx::setViewFrameBuffer(0, gBuffer);
     bgfx::setViewClear(0, BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH, 0x000000ff, 1.0f, 0);

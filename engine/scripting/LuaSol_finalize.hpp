@@ -12,7 +12,8 @@
 
 #define ENUM_REGISTER_LIST \
     X(PropertyID) \
-    X(InstanceClassID)
+    X(InstanceClassID) \
+    X(PlayerCameraMode)
 
 #define SOL_REGISTERED_USERDATAS \
     X(CFrame) \

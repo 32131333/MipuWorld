@@ -26,6 +26,7 @@
 
 extern Instance* CRASH_HANDLER_ROOT_POINTER;
 
+typedef std::unordered_map<std::string, ImportedToMipuWorldModel> ImportedModelsMap;
 typedef std::unordered_map<std::string, std::vector<Mesh>> MeshMap;
 
 const int WIDTH = 800;
@@ -36,6 +37,7 @@ bool isInstancingSupported;
 int drawableWidth, drawableHeight;
 
 MeshMap Meshes;
+ImportedModelsMap ImportedModels;
 
 #include "idk/shaderloader.hpp"
 
@@ -236,17 +238,21 @@ int main(int argc, char* argv[]) {
             if (asset && asset->type==AssetType::Mesh) {
                 std::cout << "[Client] Okay. Is a Mesh :b" << std::endl;
                 try {
-                    std::vector<Mesh> m = ImportGLTF(asset->data);
-                    Meshes[assetName] = std::move(m);
+                    /*std::vector<Mesh> m = ImportGLTF(asset->data);
+                    Meshes[assetName] = std::move(m);*/
+
+                    auto mdl = ImportGLTF(asset->data);
+                    ImportedModels[assetName] = std::move(mdl);
+
                     std::cout << "[Client] Yay!!! Mesh are imported!! uvu" << std::endl;
                 } catch(...) {
                     std::cerr << "[Client] Something happened while importing gltf :<" << std::endl;
                 }
             }
         } else {
-            for (const auto& [n,v] : Meshes) {
+            for (const auto& [n,v] : ImportedModels) {
                 if (n.starts_with(assetName)) {
-                    Meshes.erase(n);
+                    ImportedModels.erase(n);
                 }
             }
         }
@@ -287,28 +293,11 @@ int main(int argc, char* argv[]) {
         // Рендер
         PlayerCamera* Camera = dynamic_cast<PlayerCamera*>(client.CameraInstance); // Вообще, объявлен как Instance*. PlayerCamra от него наследован
         
-        // Достаем свойства из камеры
-        CFrame CameraCF = std::get<CFrame>(Camera->getCorrectlyProperty("CFrame"));
-        std::string CameraMode = std::get<std::string>(Camera->getCorrectlyProperty("Mode"));
-        float CameraFOV = std::get<float>(Camera->getCorrectlyProperty("FOV"));
-
-        // Если тип камеры - орбитальная. Конечно лучше отказаться от этого варианта, и обновлять позиции глубоко в дереве, но прочем ладно
-        if (CameraMode == "orbital") {
-            Instance* target = Camera->getPinnedTo();
-            if (target) {
-                auto c = std::get<CFrame>(target->getCorrectlyProperty("CFrame"));
-                CameraCF.position = Vec3{
-                    CameraCF.position.x + c.position.x,
-                    CameraCF.position.y + c.position.y,
-                    CameraCF.position.z + c.position.z
-                };
-            }
-        }
 
         // А здесь будет типо рендер всего дерева
         if (client.Root) {
             //std::cout << "[Client] Drawing root: "; 
-            drawRoot(client.Root, CameraCF, CameraFOV);
+            drawRoot(client.Root, Camera);
             bgfx::frame();
             //std::cout << "YUP ^.^" << std::endl;
         }

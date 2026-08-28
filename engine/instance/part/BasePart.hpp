@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../Instance.hpp"
+#include "../Transformable/Transformable.hpp"
 #include "../assetmanager/assetmanager.hpp"
 #include <string>
 #include <vector>
@@ -19,7 +20,7 @@ struct PartTouchedInfo {
 	float penetrationDepth = 0.0;
 };
 
-class BasePart : public Instance {
+class BasePart : public Transformable {
 	public:
 		std::vector<Instance*> Constraints;
 		std::unordered_set<uint64_t> Touching;
@@ -27,12 +28,13 @@ class BasePart : public Instance {
 		Signal<Instance*, PartTouchedInfo> touched;
 		Signal<Instance*> untouched;
 
-		BasePart() : Instance() {
+		BasePart() : Transformable() {
 			//className = "BasePart";
 			classNames.push_back("BasePart");
 			
-			registerProperty(PropertyID::CFrame, CFrame::zero(), PropertyData{ true, true });
-			registerProperty(PropertyID::Size, Vec3{10, 5, 2});
+			//registerProperty(PropertyID::CFrame, CFrame::zero(), PropertyData{ true, true });
+			setProperty(PropertyID::Size, Vec3{10, 5, 2});
+
 			registerProperty(PropertyID::Anchored, false);
 			registerProperty(PropertyID::CanCollide, true);
 			registerProperty(PropertyID::Color, Color4::zero());
@@ -107,7 +109,8 @@ class MeshPart : public BasePart, public UsingAssets {
 		// Но если я доделаю динамические методы классов для сервера
 		// ДЛя чего-то это и можно использовать
 
-		std::unordered_map<int, Instance*> InstancesByIndices;
+		//std::unordered_map<int, Instance*> InstancesByIndices;
+		std::vector<Instance*> InstancesByIndices;
 #endif
 
 		MeshPart() : BasePart(), UsingAssets(this) {
@@ -140,7 +143,7 @@ class MeshPart : public BasePart, public UsingAssets {
 				// а пока я вручную проверю, принадлежит ли этот объект мне
 
 				if (i->isA("Bone")) {
-					int indx = std::get<int>(i->getCorrectlyProperty(PropertyID::Indice));
+					/*int indx = std::get<int>(i->getCorrectlyProperty(PropertyID::Indice));
 					auto it = InstancesByIndices.find(indx);
 					bool having = it != InstancesByIndices.end();
 
@@ -152,7 +155,13 @@ class MeshPart : public BasePart, public UsingAssets {
 							InstancesByIndices.emplace(indx, i);
 					} else {
 						if (having && it->second == i) InstancesByIndices.erase(it);
+					}*/
+
+					int indx = std::get<int>(i->getCorrectlyProperty(PropertyID::Indice));
+					if (indx >= 0 && indx >= InstancesByIndices.size()) {
+						InstancesByIndices.resize(indx+1);
 					}
+					if (indx >= 0) InstancesByIndices[indx] = i;
 				}
 			});
 			_onBeforePropertyChanged.connect([this](Instance* i, PropertyID type, const std::string& whoami) {
@@ -162,10 +171,28 @@ class MeshPart : public BasePart, public UsingAssets {
 
 				if (type == PropertyID::Indice) {
 					int indx = std::get<int>(i->getCorrectlyProperty(PropertyID::Indice));
-					auto it = InstancesByIndices.find(indx);
+					
+					/*auto it = InstancesByIndices.find(indx);
 					if (it != InstancesByIndices.end() && it->second == i) {
 						InstancesByIndices.erase(it); // На что сменится переменная, ещё неизвестно в рамках оптимизации производительности
-					};
+					};*/
+
+					if (indx >= 0) InstancesByIndices[indx] = nullptr;
+					/*auto it = InstancesByIndices.end();
+					while (it != InstancesByIndices.begin()) {
+						it--;
+						if (*it != nullptr) {
+							InstancesByIndices.resize();
+						}
+					}*/
+
+					auto it = std::find_if(InstancesByIndices.rbegin(), InstancesByIndices.rend(), [](const Instance* ptr) {
+						return ptr != nullptr;
+					});
+
+					size_t size = std::distance(InstancesByIndices.begin(), it.base());
+
+					InstancesByIndices.resize(size);
 				}
 			});
 			_onPropertyChanged.connect([this](Instance* i, PropertyID type, const std::string& whoami) {
@@ -175,7 +202,11 @@ class MeshPart : public BasePart, public UsingAssets {
 				if (type == PropertyID::Indice) {
 					// Вызов _onPropertyChangedBefore до этого всегда гарантирован, поэтому достаточно записать
 					int indx = std::get<int>(i->getCorrectlyProperty(PropertyID::Indice));
-					InstancesByIndices[indx] = i; 
+					if (indx >= 0 && indx >= InstancesByIndices.size()) {
+						InstancesByIndices.resize(indx+1);
+					}
+
+					if (indx >= 0) InstancesByIndices[indx] = i; 
 				}
 			});
 #endif

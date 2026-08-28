@@ -10,6 +10,8 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 #include <glm/gtx/quaternion.hpp>
+#include <glm/gtx/matrix_decompose.hpp>
+#include <glm/gtx/quaternion.hpp>
 
 #include "../../engine/tinygltf.hpp"
 
@@ -423,132 +425,11 @@ std::vector<Mesh> initiliazePrimitives() {
     return result;
 }
 
-/*std::vector<Mesh> ImportGLTF(const std::vector<std::byte>& data) {
-    tinygltf::Model model;
-    tinygltf::TinyGLTF loader;
-    std::string err, warn;
 
-    bool success = loader.LoadBinaryFromMemory(
-        &model, &err, &warn, 
-        reinterpret_cast<const unsigned char*>(data.data()), 
-        static_cast<unsigned int>(data.size())
-    );
 
-    if (!success) {
-        return {}; // Возвращаем пустой вектор при ошибке парсинга
-    }
 
-    std::vector<Mesh> loadedMeshes;
 
-    // Вспомогательная лямбда для безопасного чтения буферов glTF
-    auto getAttributeData = [](const tinygltf::Model& model, const tinygltf::Primitive& primitive, 
-                               const std::string& attribName, const float*& outPtr, size_t& outCount) -> bool {
-        auto it = primitive.attributes.find(attribName);
-        if (it == primitive.attributes.end()) return false;
 
-        const auto& accessor = model.accessors[it->second];
-        const auto& bufferView = model.bufferViews[accessor.bufferView];
-        const auto& buffer = model.buffers[bufferView.buffer];
-
-        outPtr = reinterpret_cast<const float*>(&(buffer.data[bufferView.byteOffset + accessor.byteOffset]));
-        outCount = accessor.count;
-        return true;
-    };
-
-    // Обходим абсолютно ВСЕ меши в файле
-    for (const auto& gltfMesh : model.meshes) {
-        // Каждый меш может состоять из нескольких примитивов (частей геометрии с разными материалами)
-        for (const auto& primitive : gltfMesh.primitives) {
-            
-            const float* posPtr = nullptr;
-            const float* normPtr = nullptr;
-            const float* uvPtr = nullptr;
-            size_t vertexCount = 0;
-
-            if (!getAttributeData(model, primitive, "POSITION", posPtr, vertexCount)) {
-                continue; // Пропускаем примитив, если в нем нет позиций вершин
-            }
-
-            size_t dummyCount = 0;
-            getAttributeData(model, primitive, "NORMAL", normPtr, dummyCount);
-            getAttributeData(model, primitive, "TEXCOORD_0", uvPtr, dummyCount);
-
-            // Собираем вершины текущего примитива
-            std::vector<PosColorVertex> vertices(vertexCount);
-            for (size_t i = 0; i < vertexCount; ++i) {
-                vertices[i].x = posPtr[i * 3 + 0];
-                vertices[i].y = posPtr[i * 3 + 1];
-                vertices[i].z = posPtr[i * 3 + 2];
-
-                if (normPtr) {
-                    vertices[i].nx = normPtr[i * 3 + 0];
-                    vertices[i].ny = normPtr[i * 3 + 1];
-                    vertices[i].nz = normPtr[i * 3 + 2];
-                } else {
-                    vertices[i].nx = 0.0f; vertices[i].ny = 1.0f; vertices[i].nz = 0.0f;
-                }
-
-                if (uvPtr) {
-                    vertices[i].u = uvPtr[i * 2 + 0];
-                    vertices[i].v = 1.0f - uvPtr[i * 2 + 1]; // Инверсия V для bgfx
-                } else {
-                    vertices[i].u = 0.0f; vertices[i].v = 0.0f;
-                }
-            }
-
-            // Собираем индексы текущего примитива
-            std::vector<uint16_t> indices;
-            if (primitive.indices >= 0) {
-                const auto& indexAccessor = model.accessors[primitive.indices];
-                const auto& indexBufferView = model.bufferViews[indexAccessor.bufferView];
-                const auto& indexBuffer = model.buffers[indexBufferView.buffer];
-                const unsigned char* indexData = &(indexBuffer.data[indexBufferView.byteOffset + indexAccessor.byteOffset]);
-
-                indices.resize(indexAccessor.count);
-                for (size_t i = 0; i < indexAccessor.count; ++i) {
-                    if (indexAccessor.componentType == TINYGLTF_PARAMETER_TYPE_UNSIGNED_SHORT) {
-                        indices[i] = reinterpret_cast<const uint16_t*>(indexData)[i];
-                    } else if (indexAccessor.componentType == TINYGLTF_PARAMETER_TYPE_UNSIGNED_INT) {
-                        indices[i] = static_cast<uint16_t>(reinterpret_cast<const uint32_t*>(indexData)[i]);
-                    } else if (indexAccessor.componentType == TINYGLTF_PARAMETER_TYPE_UNSIGNED_BYTE) {
-                        indices[i] = static_cast<uint16_t>(indexData[i]);
-                    }
-                }
-            }
-
-            // Создаем bgfx буферы для этой части модели
-            Mesh mesh = Mesh::create(vertices, indices);
-
-            // Ищем и загружаем индивидуальную текстуру для этого примитива
-            int textureIndex = -1;
-            if (primitive.material >= 0) {
-                const auto& material = model.materials[primitive.material];
-                textureIndex = material.pbrMetallicRoughness.baseColorTexture.index;
-            }
-
-            if (textureIndex >= 0 && textureIndex < static_cast<int>(model.textures.size())) {
-                const auto& gltfTexture = model.textures[textureIndex];
-                const auto& gltfImage = model.images[gltfTexture.source];
-
-                if (gltfImage.component == 4 && gltfImage.bits == 8) {
-                    const bgfx::Memory* mem = bgfx::copy(gltfImage.image.data(), static_cast<uint32_t>(gltfImage.image.size()));
-                    mesh.texture = bgfx::createTexture2D(
-                        static_cast<uint16_t>(gltfImage.width),
-                        static_cast<uint16_t>(gltfImage.height),
-                        false, 1, bgfx::TextureFormat::RGBA8,
-                        BGFX_TEXTURE_NONE | BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP,
-                        mem
-                    );
-                }
-            }
-
-            // Добавляем готовый подмеш в общий список
-            loadedMeshes.push_back(mesh);
-        }
-    }
-
-    return loadedMeshes;
-}*/
 
 
 
@@ -559,30 +440,63 @@ std::vector<Mesh> initiliazePrimitives() {
     float weights[4];       // Веса костей
 }; не используется*/
 
-namespace Skinning {
-struct Bone {
-    std::string name;        // Имя узла (для отладки/анимаций)
-    int nodeIndex = -1;      // Индекс ноды в model.nodes
-    int jointIndex = -1;     // Индекс кости в skin.joints (0..N-1)
-    int parentJointIndex = -1; // Индекс родителя ВНУТРИ массива skin.joints (-1 если корень)
+// Острожно!! Высокая концетрация нейрослопа
+// И много тяжелого непонятного
+// мусора
 
-    // Локальная трансформация (TRS)
+
+namespace Skinning {
+
+struct Bone {
+    std::string name;
+    int nodeIndex = -1;
+    int jointIndex = -1;
+    int parentIndex = -1;
+
+    // Локальная TRS-трансформация
     glm::vec3 translation{0.0f};
     glm::quat rotation{1.0f, 0.0f, 0.0f, 0.0f}; // (w, x, y, z)
     glm::vec3 scale{1.0f};
 
-    glm::mat4 invBindMatrix{1.0f}; // Inverse Bind Matrix из аксессора
+    glm::mat4 invBindMatrix{1.0f};
 
-    // Матрицы, вычисляемые каждый кадр / при обновлении позы
-    glm::mat4 localTransform{1.0f};
-    glm::mat4 globalTransform{1.0f};
+    glm::mat4 localTransform{1.0f}; // Трансформация самой кости
+    glm::mat4 globalTransform{1.0f}; // Глобальная трансформация кости
 };
 
 struct Skeleton {
     std::vector<Bone> bones;
     std::map<int, int> nodeToJoint; // nodeIndex -> jointIndex
+    
 
-    // 1. Обновление позы скелета (Forward Kinematics)
+glm::mat4 getGlobalDynamicBoneTransform(
+    int boneID, 
+    const std::unordered_map<int, glm::mat4>& transforms,
+    const glm::mat4& invMeshTransform
+) const {
+    if (boneID >= static_cast<int>(bones.size())) return glm::mat4(1.0f);
+
+    const Bone& bone = bones[boneID];
+    auto it1 = transforms.find(boneID);
+
+    // Если есть динамический Instance*, берем его; иначе берем базовую localTransform из glTF
+    glm::mat4 result = (it1 != transforms.end()) ? it1->second : bone.localTransform;
+
+    int parent = bone.parentIndex;
+    while (parent > -1 && parent < static_cast<int>(bones.size())) {
+        const Bone& parentBone = bones[parent];
+        auto it2 = transforms.find(parent);
+
+        glm::mat4 l = (it2 != transforms.end()) ? it2->second : parentBone.localTransform;
+        result = l * result;
+
+        parent = parentBone.parentIndex;
+    }
+
+    return invMeshTransform * result * bone.invBindMatrix;
+}
+
+    // 1. Обновление иерархии костей (Forward Kinematics)
     void updateTransforms() {
         for (size_t i = 0; i < bones.size(); ++i) {
             Bone& bone = bones[i];
@@ -591,26 +505,25 @@ struct Skeleton {
             glm::mat4 T = glm::translate(glm::mat4(1.0f), bone.translation);
             glm::mat4 R = glm::mat4_cast(bone.rotation);
             glm::mat4 S = glm::scale(glm::mat4(1.0f), bone.scale);
-            
+
             bone.localTransform = T * R * S;
 
-            // Расчет глобальной матрицы относительно родителя
-            if (bone.parentJointIndex >= 0) {
-                bone.globalTransform = bones[bone.parentJointIndex].globalTransform * bone.localTransform;
+            // Расчет глобальной матрицы относительно родителя в скелете
+            if (bone.parentIndex >= 0 && bone.parentIndex < static_cast<int>(bones.size())) {
+                bone.globalTransform = bones[bone.parentIndex].globalTransform * bone.localTransform;
             } else {
                 bone.globalTransform = bone.localTransform;
             }
         }
     }
 
-    // 2. Генерация палитры матриц для шейдера (GPU Skinning)
-    // meshGlobalTransform — глобальная матрица узла, в котором находится меш
+    // 2. Генерация палитры матриц для шейдера (перевод в локальное пространство меша)
     std::vector<glm::mat4> getFinalSkinningMatrices(const glm::mat4& meshGlobalTransform) const {
         std::vector<glm::mat4> finalMatrices(bones.size());
         glm::mat4 invMeshTransform = glm::inverse(meshGlobalTransform);
 
         for (size_t i = 0; i < bones.size(); ++i) {
-            // Формула: MeshLocalSpace -> JointBindSpace -> JointWorldSpace -> MeshLocalSpace
+            // Формула: MeshLocal -> JointBind -> JointWorld -> MeshLocal
             finalMatrices[i] = invMeshTransform * bones[i].globalTransform * bones[i].invBindMatrix;
         }
 
@@ -618,36 +531,11 @@ struct Skeleton {
     }
 };
 
-    void updateTransforms(const tinygltf::Model& model, const glm::mat4& meshGlobalTransform) {
-        // 1. Сначала обновляем глобальные матрицы для всех нод сцены/скелета
-        // (учитывая иерархию костей: parentJointIndex)
-        std::vector<glm::mat4> globalTransforms(bones.size());
+};
 
-        for (size_t i = 0; i < bones.size(); ++i) {
-            Bone& bone = bones[i];
-
-            // Локальная TRS-матрица кости (или от анимации, или дефолтная)
-            glm::mat4 localTRS = glm::translate(glm::mat4(1.0f), bone.translation) *
-                                 glm::mat2_cast(bone.rotation) *
-                                 glm::scale(glm::mat4(1.0f), bone.scale);
-
-            if (bone.parentJointIndex >= 0) {
-                // Глобальная = Глобальная родителя * Локальная текущей
-                globalTransforms[i] = globalTransforms[bone.parentJointIndex] * localTRS;
-            } else {
-                // Корень скелета
-                globalTransforms[i] = localTRS;
-            }
-        }
-
-        // 2. Расчет финальных матриц для передачи в GPU шейдер
-        glm::mat4 invMeshTransform = glm::inverse(meshGlobalTransform);
-        skinningPalette.resize(bones.size());
-
-        for (size_t i = 0; i < bones.size(); ++i) {
-            skinningPalette[i] = invMeshTransform * globalTransforms[i] * bones[i].invBindMatrix;
-        }
-    }
+struct ImportedToMipuWorldModel {
+    std::vector<Mesh> meshes;
+    std::vector<Skinning::Skeleton> skeletons; 
 };
 
 // Всё, что щас внизу - импорт GLB-моделей
@@ -710,11 +598,11 @@ Skinning::Skeleton buildSkeleton(const tinygltf::Model& model, const tinygltf::S
         bone.invBindMatrix = invBindMatrices[i];
 
         // Поиск родительской кости (поднимаемся вверх по дереву нод, пока не найдем ноду-кость)
-        bone.parentJointIndex = -1;
+        bone.parentIndex = -1;
         int currParentNode = nodeParents.count(nodeIdx) ? nodeParents[nodeIdx] : -1;
         while (currParentNode != -1) {
             if (skeleton.nodeToJoint.count(currParentNode)) {
-                bone.parentJointIndex = skeleton.nodeToJoint[currParentNode];
+                bone.parentIndex = skeleton.nodeToJoint[currParentNode];
                 break;
             }
             currParentNode = nodeParents.count(currParentNode) ? nodeParents[currParentNode] : -1;
@@ -1102,7 +990,44 @@ static void processNode(
     }
 }
 
-std::vector<Mesh> ImportGLTF(const std::vector<std::byte>& data) {
+
+
+ImportedToMipuWorldModel ImportGLTF(const std::vector<std::byte>& data) {
+    tinygltf::Model model;
+    tinygltf::TinyGLTF loader;
+    std::string err, warn;
+
+    bool success = loader.LoadBinaryFromMemory(
+        &model, &err, &warn,
+        reinterpret_cast<const unsigned char*>(data.data()),
+        static_cast<unsigned int>(data.size())
+    );
+
+    if (!success) {
+        return {};
+    }
+
+    ImportedToMipuWorldModel result;
+
+    result.skeletons.reserve(model.skins.size());
+    for (const auto& skin : model.skins) {
+        result.skeletons.push_back(buildSkeleton(model, skin));
+    }
+
+    int sceneIdx = model.defaultScene >= 0 ? model.defaultScene : 0;
+    if (sceneIdx < static_cast<int>(model.scenes.size())) {
+        const auto& scene = model.scenes[sceneIdx];
+        
+        for (int rootNodeIdx : scene.nodes) {
+            processNode(model, rootNodeIdx, glm::mat4(1.0f), result.meshes);
+        }
+    }
+
+    return result;
+}
+
+
+/*std::vector<Mesh> ImportGLTF(const std::vector<std::byte>& data) {
     tinygltf::Model model;
     tinygltf::TinyGLTF loader;
     std::string err, warn;
@@ -1131,4 +1056,4 @@ std::vector<Mesh> ImportGLTF(const std::vector<std::byte>& data) {
     }
 
     return loadedMeshes;
-}
+}*/

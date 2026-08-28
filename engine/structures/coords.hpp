@@ -5,13 +5,30 @@
 #include <cstdint>
 
 #define GLM_ENABLE_EXPERIMENTAL
+#define GLM_FORCE_INTRINSICS
+#define GLM_FORCE_DEFAULT_ALIGNED_GENTYPES
+#define GLM_FORCE_INLINE
+
+
+/*
+Макрос GLM_FORCE_INTRINSICS сам определяет то, что лучше использовать
+
+#if defined(ARCH_X86_64)
+	#define GLM_FORCE_AVX2
+#elif defined(ARCH_ARM64)
+	#define GLM_FORCE_NEON
+#endif
+
+#define GLM_FORCE_XYZW_ONLY
+*/
+
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 #include <glm/gtx/euler_angles.hpp>
 
-float deg2rad = std::numbers::pi_v<float>/180.0f; // Т.к. raylib не используется на сервере, надо вручную вывести переменную
-float rad2deg = 180.0f / std::numbers::pi_v<float>;
+static constexpr float deg2rad = std::numbers::pi_v<float>/180.0f;
+static constexpr float rad2deg = 180.0f / std::numbers::pi_v<float>;
 // lerp > Result = Start + (End - Start) * t
 
 float normalizeAngle(float target) {
@@ -27,6 +44,151 @@ float lerpAngle(float from, float to, float t) {
     
     return from + difference * t;
 }
+
+
+// Кватернионы
+/*
+
+struct Rotation {
+	float x,y,z,w;
+
+	Rotation() : x(0.0f), y(0.0f), z(0.0f), w(1.0f) {}
+	Rotation(float _x, float _y, float _z, float _w) : x(_x), y(_y), z(_z), w(_w) {}
+
+	// Из Эйлера XYZ
+	// Радианы
+    static Rotation fromEulerXYZ(float pitch = 0.0f, float yaw = 0.0f, float roll = 0.0f) {
+        float cx = std::cos(pitch * 0.5f);
+        float sx = std::sin(pitch * 0.5f);
+        float cy = std::cos(yaw * 0.5f);
+        float sy = std::sin(yaw * 0.5f);
+        float cz = std::cos(roll * 0.5f);
+        float sz = std::sin(roll * 0.5f);
+
+        return {
+            sx * cy * cz - cx * sy * sz, // x
+            cx * sy * cz + sx * cy * sz, // y
+            cx * cy * sz - sx * sy * cz, // z
+            cx * cy * cz + sx * sy * sz  // w
+        };
+    }
+	// Из градусов
+    static Rotation fromEulerDegreeXYZ(float pitch = 0.0f, float yaw = 0.0f, float roll = 0.0f) {
+        float cx = std::cos(pitch * deg2rad * 0.5f);
+        float sx = std::sin(pitch * deg2rad * 0.5f);
+        float cy = std::cos(yaw * deg2rad * 0.5f);
+        float sy = std::sin(yaw * deg2rad * 0.5f);
+        float cz = std::cos(roll * deg2rad * 0.5f);
+        float sz = std::sin(roll * deg2rad * 0.5f);
+
+        return {
+            sx * cy * cz - cx * sy * sz, // x
+            cx * sy * cz + sx * cy * sz, // y
+            cx * cy * sz - sx * sy * cz, // z
+            cx * cy * cz + sx * sy * sz  // w
+        };
+    }
+
+	std::string toString() const {
+		return std::string("r:") + "q,"
+			+ std::to_string(x) + ","
+			+ std::to_string(y) + ","
+			+ std::to_string(z) + ","
+			+ std::to_string(w);
+	}
+	
+	static Rotation fromString(const std::string& s) {
+		if (!s.starts_with("r:")) return zero();
+    
+		std::string data = s.substr(2);
+
+		bool fromQuat = data.starts_with("q,");
+		if (fromQuat) data = data.substr(2);
+
+		std::stringstream ss(data);
+		std::string item;
+		std::vector<float> coords;
+
+		while (std::getline(ss, item, ',')) {
+			coords.push_back(std::stof(item));
+		}
+
+		if (!fromEuler) {
+			if (coords.size() >= 3) {
+				return Rotation::fromEuler( coords[0], coords[1], coords[2] );
+			}
+		}
+		else {
+			if (coords.size() >= 4) {
+				return { coords[0], coords[1], coords[2], coords[3] };
+			}
+		}
+		return zero();
+	}
+
+// Сферическая интерполяция (Slerp)
+Rotation slerp(Rotation q2, float t) const {
+    float dot = x * q2.x + y * q2.y + z * q2.z + w * q2.w;
+
+    // Выбираем кратчайший путь на сфере (если dot < 0, переворачиваем q2)
+    if (dot < 0.0f) {
+        q2 = {-q2.x, -q2.y, -q2.z, -q2.w};
+        dot = -dot;
+    }
+
+    // Если кватернионы очень близки, используем обычный Lerp для избежания деления на 0
+    if (dot > 0.9995f) {
+        Rotation res = {
+            x + t * (q2.x - x),
+            y + t * (q2.y - y),
+            z + t * (q2.z - z),
+            w + t * (q2.w - w)
+        };
+        return res.normalize(); // Важно нормализовать результат!
+    }
+
+    float theta_0 = std::acos(dot);
+    float theta = theta_0 * t;
+    float sin_theta_0 = std::sin(theta_0);
+    float sin_theta = std::sin(theta);
+
+    float s0 = std::cos(theta) - dot * sin_theta / sin_theta_0;
+    float s1 = sin_theta / sin_theta_0;
+
+    return {
+        (s0 * x) + (s1 * x),
+        (s0 * y) + (s1 * y),
+        (s0 * z) + (s1 * z),
+        (s0 * w) + (s1 * w)
+    };
+}
+// Поворот 'o', за которым следует поворот 'this' (или наоборот, в зависимости от конвенции)
+Rotation operator*(const Rotation& o) const {
+    return {
+        w * o.x + x * o.w + y * o.z - z * o.y, // X
+        w * o.y - x * o.z + y * o.w + z * o.x, // Y
+        w * o.z + x * o.y - y * o.x + z * o.w, // Z
+        w * o.w - x * o.x - y * o.y - z * o.z  // W
+    };
+}
+// Инверсия (для нормализованного кватерниона)
+Rotation inverse() const {
+    return {-x, -y, -z, w};
+}
+
+// Относительный поворот (из q1 в q2)
+Rotation delta(const Rotation& target) const {
+    return target * this->inverse();
+}
+
+	static Rotation zero() {
+		return {};
+	}	
+};
+
+*/
+
+
 
 // Углы Эйлера XYZ
 struct Rotation {

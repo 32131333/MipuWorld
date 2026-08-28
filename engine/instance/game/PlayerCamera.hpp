@@ -8,6 +8,7 @@
 #include <glm/gtx/euler_angles.hpp>
 
 #include "../Instance.hpp"
+#include "../Transformable/Transformable.hpp"
 #include "../InstancePointer.hpp"
 #include "../../structures/coords.hpp"
 
@@ -17,14 +18,21 @@
 
 #include <string>
 
-class PlayerCamera : public Instance {
+enum class PlayerCameraMode : uint8_t {
+    None,
+    Freecam,
+    Orbital
+};
+
+class PlayerCamera : public Transformable {
     // Вообще, этот класс будет у каждого клиента свой
     // Но пока что идеи, как это сделать, нету
     // Сервер может буквально взять и создать его, и это реплицируется всем
     // Не отрицается, что клиент просто будет наглупо иметь доступ к своему через переменную
     public:
         Instance* pinnedToCached = nullptr;
-        PlayerCamera() : Instance() {
+        PlayerCamera() : Transformable() {
+            divideByHalf = false;
             //className = "Camera";
 		    classNames.push_back("PlayerCamera");
             setProperty(PropertyID::Name, "PlayerCamera");
@@ -32,11 +40,14 @@ class PlayerCamera : public Instance {
             destroyable = false;
             saveable = false;
 
-            registerProperty(PropertyID::CFrame, CFrame::zero());
+            // Интерполяция практически не поддерживается
+            PropertiesData[PropertyID::Camera].canLerp = false;
+
+            //registerProperty(PropertyID::CFrame, CFrame::zero());
             registerProperty(PropertyID::FOV, 90.0f, {true});
             registerProperty(PropertyID::Sensitivity, 0.5f);
-            registerProperty(PropertyID::Mode, "freecam");
-            registerProperty(PropertyID::FreecamSpeed, 10.0f);
+            registerProperty(PropertyID::Mode, (int)PlayerCameraMode::Freecam);
+            registerProperty(PropertyID::FreecamSpeed, 35.0f);
             registerProperty(PropertyID::Distance, 25.0f, {true});
 
             registerProperty(PropertyID::PinnedTo, InstancePointer::zero());
@@ -69,8 +80,8 @@ class PlayerCamera : public Instance {
             });*/
         }
         void update(float dt) override {
-            std::string Mode = std::get<std::string>(this->getCorrectlyProperty(PropertyID::Mode));
-            if (Mode == "none") return;
+            PlayerCameraMode Mode = (PlayerCameraMode)std::get<int>(this->getCorrectlyProperty(PropertyID::Mode));
+            if (Mode == PlayerCameraMode::None) return;
 
             Instance::update(dt); // У сырого Instance есть своя логика
 
@@ -83,11 +94,11 @@ class PlayerCamera : public Instance {
 
             if (uisUsingCamera.InstanceID != this->InstanceID) return;
 
-            if (Mode == "freecam") {
+            if (Mode == PlayerCameraMode::Freecam) {
                 float freecamSpeed = std::get<float>(this->getCorrectlyProperty(PropertyID::FreecamSpeed));
                 Vec3 m = Vec3::zero();
 
-                if (uis->isKeyPressed("Left Shift")) freecamSpeed *= 15.0f;
+                if (uis->isKeyPressed("Left Shift")) freecamSpeed *= 50.0f;
 
                 if (uis->isKeyPressed("W")) m.z -= freecamSpeed * dt; 
                 if (uis->isKeyPressed("S")) m.z += freecamSpeed * dt; 
@@ -108,12 +119,12 @@ class PlayerCamera : public Instance {
             float dyaw = -dx * sensitivity;
             float dpitch = -dy * sensitivity;
     
-            std::string mode = std::get<std::string>(getCorrectlyProperty(PropertyID::Mode));
+            PlayerCameraMode mode = (PlayerCameraMode)std::get<int>(this->getCorrectlyProperty(PropertyID::Mode));
             
             float distance = std::get<float>((*this)[PropertyID::Distance]);
             CFrame camCf = std::get<CFrame>(getCorrectlyProperty(PropertyID::CFrame));
 
-            if (mode == "orbital") {
+            if (mode == PlayerCameraMode::Orbital) {
                 Instance* target = getPinnedTo();
 
                 CFrame targetCf = std::get<CFrame>(target->getCorrectlyProperty(PropertyID::CFrame));
@@ -158,8 +169,8 @@ class PlayerCamera : public Instance {
         }
 
         Instance* getPinnedTo() {
-            std::string Mode = std::get<std::string>(this->getCorrectlyProperty(PropertyID::Mode));
-            if (Mode == "freecam") return nullptr;
+            PlayerCameraMode Mode = (PlayerCameraMode)std::get<int>(this->getCorrectlyProperty(PropertyID::Mode));
+            if (Mode == PlayerCameraMode::Freecam) return nullptr;
 
             if (pinnedToCached) return pinnedToCached;
 

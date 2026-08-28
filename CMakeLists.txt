@@ -10,6 +10,23 @@ set(CMAKE_CXX_COMPILER "C:/msys64/ucrt64/bin/c++.exe")
 set(CMAKE_C_COMPILER "C:/msys64/ucrt64/bin/cc.exe")
 
 
+set(architecture "UNKNOWN")
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
+    # x86_64
+    set(architecture "X86_64")
+    message(STATUS "Info: x86_64 or AMD64 processor")
+elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|ARM64")
+    # ARM64
+    set(architecture "ARM64")
+    message(STATUS "Info: ARM64 or aarch64 processor")
+else()
+    set(architecture CMAKE_SYSTEM_PROCESSOR)
+    message(STATUS "Info: I dont know what the processor do you have (${CMAKE_SYSTEM_PROCESSOR})")
+endif()
+
+
+
+
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(LUAJIT REQUIRED IMPORTED_TARGET luajit)
 
@@ -156,6 +173,7 @@ target_compile_definitions(mpclient PRIVATE
     $<$<CONFIG:Debug>:BX_CONFIG_DEBUG=1>
     $<$<NOT:$<CONFIG:Debug>>:BX_CONFIG_DEBUG=0>
     CLIENT
+    ARCH_${architecture}
 )
 
 target_include_directories(mpclient PRIVATE client engine
@@ -195,7 +213,7 @@ target_link_libraries(mpserver PRIVATE
     sol2::sol2
     PkgConfig::LUAJIT
 )
-target_compile_definitions(mpserver PRIVATE SERVER)
+target_compile_definitions(mpserver PRIVATE SERVER ARCH_${architecture})
 
 
 
@@ -226,5 +244,12 @@ if(uppercase_CMAKE_BUILD_TYPE STREQUAL "DEBUG")
         add_link_options(-g)
 
         add_compile_options(-Wall -Wextra -Wpedantic)
+    endif()
+else()
+    if (CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+        add_compile_options(-march=native -O3 -fopenmp -msse4.2)
+        if (architecture MATCHES "X86_64")
+            add_compile_options(-mfma -mavx2)
+        endif()
     endif()
 endif()

@@ -394,7 +394,7 @@ class GameClient {
 
                     std::cout << "[Client] Wow. We got Character" << std::endl;
                     std::cout << "[Client] I am now physical " << std::to_string(p.InstanceID) << std::endl;
-                    this->CameraInstance->setProperty(PropertyID::Mode, "orbital");
+                    this->CameraInstance->setProperty(PropertyID::Mode, (int)PlayerCameraMode::Orbital);
 
                     this->CameraInstance->setProperty(PropertyID::PinnedTo, InstancePointer{p.InstanceID});
                 }

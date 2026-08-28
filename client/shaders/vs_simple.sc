@@ -24,7 +24,12 @@ mat4 getBoneMatrix(int boneId, int instanceOffset)
     vec4 col2 = texelFetch(s_BoneInstancingMatricesMap, ivec2(2, row), 0);
     vec4 col3 = texelFetch(s_BoneInstancingMatricesMap, ivec2(3, row), 0);
 
+    // Странно, но у языковых библиотек свои законы порядка матриц
+#if BGFX_SHADER_LANGUAGE_HLSL
+    return transpose(mat4(col0, col1, col2, col3));
+#else
     return mat4(col0, col1, col2, col3);
+#endif
 }
 
 

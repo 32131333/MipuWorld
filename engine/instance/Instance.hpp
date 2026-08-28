@@ -276,6 +276,7 @@ class Instance {
 		Signal<Instance*, std::string> _onChildMovedInRoot; // Вызывается только из Game
 		Signal<Instance*> onMoved;
 		Signal<Instance*, std::optional<Instance*>> _onOwnerChanged;
+		Signal<PropertyID> onPropertyLerping;
 		Signal<std::optional<Instance*>> onOwnerChanged;
 		Signal<> onDestroy;
 		Signal<Instance*, std::string> _onAny;
@@ -298,6 +299,7 @@ class Instance {
 			registerSignal("onDescendantBeforyPropertyChanged", static_cast<SoRawSignal*>(&_onBeforePropertyChanged));
 			registerSignal("onDescendantMoved", static_cast<SoRawSignal*>(&_onChildMoved));
 			registerSignal("onDescendantOwnerChanged", static_cast<SoRawSignal*>(&_onOwnerChanged));
+			registerSignal("onPropertyLerping", static_cast<SoRawSignal*>(&onPropertyLerping));
 			
 
 			//registerMethod("___hllo", &Instance::hllo);
@@ -557,6 +559,7 @@ class Instance {
 			
 			if (f) {
 				onPropertyChanged.fire(key, whoami);
+				onPropertyLerping.fire(key);
 			
 				Instance* current = this;
 				while (current != nullptr) {
@@ -757,6 +760,9 @@ class Instance {
 						data.lerping = false;
 						data.lerpEnd = nullptr;
 					}
+
+
+					onPropertyLerping.fire(name);
     		    }
     		}
     		// Рекурсия по детям
