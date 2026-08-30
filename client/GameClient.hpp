@@ -584,6 +584,21 @@ class GameClient {
             t++;
         }
 
+        void delay() {
+            static float framerate = 1.0f / 144.0f;
+            auto currentTime = std::chrono::high_resolution_clock::now();
+            
+            auto workDoneTime = std::chrono::high_resolution_clock::now();
+            float workDuration = std::chrono::duration<float>(workDoneTime - currentTime).count();
+
+            if (workDuration < framerate) {
+                auto sleepTime = std::chrono::microseconds(
+                    (int)((framerate - workDuration) * 1000000)
+                );
+                std::this_thread::sleep_for(sleepTime);
+            }
+        }
+
         void disconnect() {
             if (this->peer && !disconnected) {
                 enet_peer_disconnect(this->peer, 0);
