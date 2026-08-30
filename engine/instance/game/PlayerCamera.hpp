@@ -16,6 +16,8 @@
 #include "../model/Model.hpp"
 #include "../part/BasePart.hpp"
 
+#include "../../utils/rotateVector.hpp"
+
 #include <string>
 
 enum class PlayerCameraMode : uint8_t {
@@ -114,57 +116,44 @@ class PlayerCamera : public Transformable {
                 }
             }
         }
+        
         void handleInput(float dx, float dy) {
             float sensitivity = std::get<float>((*this)[PropertyID::Sensitivity]);
-            float dyaw = -dx * sensitivity;
-            float dpitch = -dy * sensitivity;
     
+            static float currentYaw = 0.0f;
+            static float currentPitch = 0.0f;
+
+            currentYaw   += dx * sensitivity;
+            currentPitch += dy * sensitivity;
+
+            if (currentPitch > 89.0f)  currentPitch = 89.0f;
+            if (currentPitch < -89.0f) currentPitch = -89.0f;
+
+            Rotation newRot = Rotation::fromEulerXYZ(
+                currentPitch * deg2rad, 
+                currentYaw   * deg2rad, 
+                0.0f
+            );
+
             PlayerCameraMode mode = (PlayerCameraMode)std::get<int>(this->getCorrectlyProperty(PropertyID::Mode));
-            
             float distance = std::get<float>((*this)[PropertyID::Distance]);
-            CFrame camCf = std::get<CFrame>(getCorrectlyProperty(PropertyID::CFrame));
 
             if (mode == PlayerCameraMode::Orbital) {
                 Instance* target = getPinnedTo();
-
                 CFrame targetCf = std::get<CFrame>(target->getCorrectlyProperty(PropertyID::CFrame));
-        
-                float newYaw = camCf.rotation.yaw - dyaw;
-                float newPitch = camCf.rotation.pitch - dpitch;
 
-                // Ограничиваем наклон, чтобы не перевернуться (Clamping)
-                if(newPitch > 89.0f) newPitch = 89.0f;
-                if(newPitch < -89.0f) newPitch = -89.0f;
-                
-                auto m = glm::mat4(1.0f);
-                
-    	        m = glm::rotate(m, glm::radians(newYaw),   glm::vec3(0, 1, 0));
-                m = glm::rotate(m, glm::radians(newPitch), glm::vec3(1, 0, 0));
-    
-                m = glm::translate(m, glm::vec3(0.0f, 0.0f, distance));
+                Vec3 backDir = rotateVector(newRot, {0.0f, 0.0f, 1.0f});
 
-                auto newPos = glm::vec3(m[3]);
+                Vec3 newPos{
+                    backDir.x * distance,
+                    backDir.y * distance,
+                    backDir.z * distance
+                };
 
-                setProperty(PropertyID::CFrame,
-                    CFrame{
-                        newPos.x,
-                        newPos.y,
-                        newPos.z,
-                        newPitch, newYaw, 0.0f
-                    },
-                    "event"
-                );
-
+                setProperty(PropertyID::CFrame, CFrame{ newPos, newRot }, "event");
             } else {
-                setProperty(PropertyID::CFrame,
-                    CFrame{
-                        camCf.position.x, camCf.position.y, camCf.position.z,
-                        camCf.rotation.pitch - dpitch,
-                        camCf.rotation.yaw - dyaw,
-                        camCf.rotation.roll,
-                    },
-                    "event"
-                );
+                CFrame camCf = std::get<CFrame>(getCorrectlyProperty(PropertyID::CFrame));
+                setProperty(PropertyID::CFrame, CFrame{ camCf.position, newRot }, "event");
             }
         }
 

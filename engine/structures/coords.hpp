@@ -26,6 +26,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 #include <glm/gtx/euler_angles.hpp>
+#include <glm/gtc/quaternion.hpp>
 
 static constexpr float deg2rad = std::numbers::pi_v<float>/180.0f;
 static constexpr float rad2deg = 180.0f / std::numbers::pi_v<float>;
@@ -47,10 +48,10 @@ float lerpAngle(float from, float to, float t) {
 
 
 // Кватернионы
-/*
+
 
 struct Rotation {
-	float x,y,z,w;
+	float x = 0.0f, y = 0.0f, z = 0.0f, w = 1.0f;
 
 	Rotation() : x(0.0f), y(0.0f), z(0.0f), w(1.0f) {}
 	Rotation(float _x, float _y, float _z, float _w) : x(_x), y(_y), z(_z), w(_w) {}
@@ -72,8 +73,9 @@ struct Rotation {
             cx * cy * cz + sx * sy * sz  // w
         };
     }
-	// Из градусов
-    static Rotation fromEulerDegreeXYZ(float pitch = 0.0f, float yaw = 0.0f, float roll = 0.0f) {
+
+	// Из углой Эйлера по XYZ в градусах
+	Rotation(float pitch, float yaw, float roll) {
         float cx = std::cos(pitch * deg2rad * 0.5f);
         float sx = std::sin(pitch * deg2rad * 0.5f);
         float cy = std::cos(yaw * deg2rad * 0.5f);
@@ -81,13 +83,16 @@ struct Rotation {
         float cz = std::cos(roll * deg2rad * 0.5f);
         float sz = std::sin(roll * deg2rad * 0.5f);
 
-        return {
-            sx * cy * cz - cx * sy * sz, // x
-            cx * sy * cz + sx * cy * sz, // y
-            cx * cy * sz - sx * sy * cz, // z
-            cx * cy * cz + sx * sy * sz  // w
-        };
-    }
+         
+        x = sx * cy * cz - cx * sy * sz;
+		y = cx * sy * cz + sx * cy * sz;
+        z = cx * cy * sz - sx * sy * cz;
+        w = cx * cy * cz + sx * sy * sz;
+	}
+
+	glm::quat toQuat() const {
+		return glm::quat(w, x, y, z);
+	}
 
 	std::string toString() const {
 		return std::string("r:") + "q,"
@@ -113,9 +118,9 @@ struct Rotation {
 			coords.push_back(std::stof(item));
 		}
 
-		if (!fromEuler) {
+		if (!fromQuat) {
 			if (coords.size() >= 3) {
-				return Rotation::fromEuler( coords[0], coords[1], coords[2] );
+				return { coords[0], coords[1], coords[2] };
 			}
 		}
 		else {
@@ -126,17 +131,47 @@ struct Rotation {
 		return zero();
 	}
 
-// Сферическая интерполяция (Slerp)
+float length() const {
+	return std::sqrt(x*x + y*y + z*z + w*w);
+}
+
+// Нормализация текущего объекта
+    Rotation& normalize() {
+        float len = length();
+
+        // Защита от деления на ноль (если кватернион нулевой, сбрасываем в identity)
+        if (len < 1e-6f) {
+            *this = zero();
+            return *this;
+        }
+
+        float invLen = 1.0f / len;
+        x *= invLen;
+        y *= invLen;
+        z *= invLen;
+        w *= invLen;
+
+        return *this;
+    }
+
+    // Возврат нормализованной копии без изменения оригинала
+    Rotation normalized() const {
+        Rotation q = *this;
+        q.normalize();
+        return q;
+    }
+
 Rotation slerp(Rotation q2, float t) const {
+    // 1. Скалярное произведение
     float dot = x * q2.x + y * q2.y + z * q2.z + w * q2.w;
 
-    // Выбираем кратчайший путь на сфере (если dot < 0, переворачиваем q2)
+    // 2. Выбираем кратчайший путь на 4D-сфере
     if (dot < 0.0f) {
         q2 = {-q2.x, -q2.y, -q2.z, -q2.w};
         dot = -dot;
     }
 
-    // Если кватернионы очень близки, используем обычный Lerp для избежания деления на 0
+    // 3. Если кватернионы очень близки, используем Lerp с нормализацией
     if (dot > 0.9995f) {
         Rotation res = {
             x + t * (q2.x - x),
@@ -144,8 +179,11 @@ Rotation slerp(Rotation q2, float t) const {
             z + t * (q2.z - z),
             w + t * (q2.w - w)
         };
-        return res.normalize(); // Важно нормализовать результат!
+        return res.normalize();
     }
+
+    // Защита от выхода за границы [-1.0, 1.0] из-за погрешности float
+    dot = std::clamp(dot, -1.0f, 1.0f);
 
     float theta_0 = std::acos(dot);
     float theta = theta_0 * t;
@@ -155,13 +193,20 @@ Rotation slerp(Rotation q2, float t) const {
     float s0 = std::cos(theta) - dot * sin_theta / sin_theta_0;
     float s1 = sin_theta / sin_theta_0;
 
-    return {
-        (s0 * x) + (s1 * x),
-        (s0 * y) + (s1 * y),
-        (s0 * z) + (s1 * z),
-        (s0 * w) + (s1 * w)
+    // ИСПРАВЛЕНО: s1 умножаем на компоненты q2, а не на текущие (x, y, z, w)
+    Rotation res = {
+        (s0 * x) + (s1 * q2.x),
+        (s0 * y) + (s1 * q2.y),
+        (s0 * z) + (s1 * q2.z),
+        (s0 * w) + (s1 * q2.w)
     };
+
+    // Нормализуем результат для устранения накопленной погрешности float
+    return res.normalize();
 }
+	Rotation lerp(const Rotation& r2, float t) const {
+		return slerp(r2, t);
+	}
 // Поворот 'o', за которым следует поворот 'this' (или наоборот, в зависимости от конвенции)
 Rotation operator*(const Rotation& o) const {
     return {
@@ -171,26 +216,44 @@ Rotation operator*(const Rotation& o) const {
         w * o.w - x * o.x - y * o.y - z * o.z  // W
     };
 }
-// Инверсия (для нормализованного кватерниона)
-Rotation inverse() const {
-    return {-x, -y, -z, w};
-}
+	Rotation operator*(float f) const {
+    	return Rotation::slerp(Rotation::zero(), f);
+	}
+	// Инверсия (для нормализованного кватерниона)
+	Rotation inverse() const {
+    	return {-x, -y, -z, w};
+	}
 
-// Относительный поворот (из q1 в q2)
-Rotation delta(const Rotation& target) const {
-    return target * this->inverse();
-}
+	Rotation operator-(const Rotation& target) const {
+    	return *this * this->inverse();
+	}
+	Rotation operator+(const Rotation& o) const {
+		return *this * o;
+	}
+
+	bool operator==(const Rotation& r2) const {
+		return (
+			x==r2.x
+			&&
+			y==r2.y
+			&&
+			z==r2.z
+			&&
+			w==r2.w
+		);
+	}
 
 	static Rotation zero() {
 		return {};
 	}	
 };
 
-*/
+
 
 
 
 // Углы Эйлера XYZ
+/*
 struct Rotation {
 	float pitch = 0, yaw = 0, roll = 0; 
 	
@@ -255,7 +318,7 @@ struct Rotation {
 		return {0,0,0};
 	}
 };
-
+*/
 
 struct Vec3 {
     float x = 0, y = 0, z = 0;
@@ -340,7 +403,7 @@ struct Vec3 {
         return l > 0 ? Vec3{x/l, y/l, z/l} : *this;
     }
 
-	Vec3 getForwardVector(Rotation rot) const {
+	/*Vec3 getForwardVector(Rotation rot) const {
 		float pitchRad = rot.pitch * deg2rad;
     	float yawRad = rot.yaw * deg2rad;
 
@@ -349,15 +412,15 @@ struct Vec3 {
 			-sinf(pitchRad),
 			cosf(pitchRad) * cosf(yawRad)
 		};
-	}
+	}*/
 
-	static Vec3 fromRotation(Rotation rot) {
+	/*static Vec3 fromRotation(Rotation rot) {
 		float fx = sin(rot.yaw * deg2rad) * cos(rot.pitch * deg2rad);
 		float fy = -sin(rot.pitch * deg2rad);
 		float fz = cos(rot.yaw * deg2rad) * cos(rot.pitch * deg2rad);
 
 		return { fx, fy, fz };
-	}
+	}*/
 
     static Vec3 zero()   { return {0,0,0}; }
     static Vec3 up()     { return {0,1,0}; }
@@ -376,6 +439,7 @@ struct CFrame {
 
 	CFrame(float x, float y, float z) : position(x, y, z) {}
 	CFrame(float x, float y, float z, float rx, float ry, float rz) : position(x, y, z), rotation(rx, ry, rz)  {}
+	CFrame(float x, float y, float z, float rx, float ry, float rz, float rw) : position(x, y, z), rotation(rx, ry, rz, rw)  {}
 
 	CFrame(float x, float y, float z, const Rotation& rot) : position(x, y, z), rotation(rot) {}
 
@@ -386,14 +450,14 @@ struct CFrame {
 		return "cf:"+
 			std::to_string(position.x)+","+std::to_string(position.y)+","+std::to_string(position.z)
 			+";"+
-			std::to_string(rotation.pitch)+","+std::to_string(rotation.yaw)+","+std::to_string(rotation.roll)
+			"q,"+std::to_string(rotation.x)+","+std::to_string(rotation.y)+","+std::to_string(rotation.z)+","+std::to_string(rotation.w)
 			;
 	}
 
 	CFrame lerp(const CFrame& o, float t) const {
     	return {
         	position.lerp(o.position, t),
-        	rotation.lerp(o.rotation, t)
+        	rotation.slerp(o.rotation, t)
     	};
 	}
 
@@ -441,13 +505,16 @@ struct CFrame {
 	static CFrame from(const Vec3& v) { return {v, {0, 0, 0}}; }
 
 	glm::mat4 toMat4() const {
-		glm::mat4 m(1.0f);
+		/*glm::mat4 m(1.0f);
     	m = glm::translate(m, glm::vec3(position.x, position.y, position.z));
     	
     	m = glm::rotate(m, glm::radians(rotation.roll),  glm::vec3(0, 0, 1)); // Z
         m = glm::rotate(m, glm::radians(rotation.yaw),   glm::vec3(0, 1, 0)); // Y
         m = glm::rotate(m, glm::radians(rotation.pitch), glm::vec3(1, 0, 0)); // X
-        return m;
+        return m;*/
+		glm::mat4 translateM = glm::translate(glm::mat4(1.0f), glm::vec3(position.x, position.y, position.z));
+		glm::mat4 rotationM = glm::mat4_cast(rotation.toQuat());
+		return translateM*rotationM;
 	}
 
 	CFrame operator*(float f) const {

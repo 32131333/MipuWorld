@@ -61,17 +61,24 @@ PropertyValue readPropertyValue(BinaryReader& reader, StrictPropertyType type) {
             float px = reader.read<float>();
             float py = reader.read<float>();
             float pz = reader.read<float>();
-            float pitch = reader.read<float>();
+            /*float pitch = reader.read<float>();
             float yaw = reader.read<float>();
-            float roll = reader.read<float>();
-            return CFrame{px, py, pz, pitch, yaw, roll};
+            float roll = reader.read<float>();*/
+
+            float rx = reader.read<float>();
+            float ry = reader.read<float>();
+            float rz = reader.read<float>();
+            float rw = reader.read<float>();
+
+            return CFrame{Vec3{px, py, pz}, Rotation{rx, ry, rz, rw}};
         }
 
         case StrictPropertyType::Rotation: {
-            float pitch = reader.read<float>();
-            float yaw = reader.read<float>();
-            float roll = reader.read<float>();
-            return Rotation{pitch, yaw, roll};
+            float x = reader.read<float>();
+            float y = reader.read<float>();
+            float z = reader.read<float>();
+            float w = reader.read<float>();
+            return Rotation{x, y, z, w};
         }
 
         case StrictPropertyType::Color: {
@@ -151,13 +158,14 @@ void writePropertyValue(BinaryPacket& b, const PropertyValue& prop, StrictProper
         case StrictPropertyType::CFrame: {
             auto& cf = std::get<CFrame>(prop);
             b.write(cf.position.x); b.write(cf.position.y); b.write(cf.position.z);
-            b.write(cf.rotation.pitch); b.write(cf.rotation.yaw); b.write(cf.rotation.roll);
+            //b.write(cf.rotation.pitch); b.write(cf.rotation.yaw); b.write(cf.rotation.roll);
+            b.write(cf.rotation.x); b.write(cf.rotation.y); b.write(cf.rotation.z); b.write(cf.rotation.w);
             break;
         }
 		
         case StrictPropertyType::Rotation: {
             auto& d = std::get<Rotation>(prop);
-			b.write(d.pitch);b.write(d.yaw);b.write(d.roll);
+			b.write(d.x);b.write(d.y);b.write(d.z);b.write(d.w);
 			break;
 		}
 

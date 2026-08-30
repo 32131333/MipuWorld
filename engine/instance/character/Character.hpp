@@ -6,6 +6,8 @@
 #include "../game/UserInputService.hpp"
 #include "../../structures/coords.hpp"
 
+#include "../../utils/rotateVector.hpp"
+
 #include <string>
 
 class Character : public Instance {
@@ -88,16 +90,32 @@ class Character : public Instance {
             CFrame cf = std::get<CFrame>(Camera->getCorrectlyProperty("CFrame"));
             UserInputService* uis = dynamic_cast<UserInputService*>(RawUserInputService);
 
-            Vec3 dirF = Vec3::fromRotation({0, cf.rotation.yaw, 0});
+            /*Vec3 dirF = Vec3::fromRotation({0, cf.rotation.yaw, 0});
             Vec3 dirR{-dirF.z, 0, dirF.x};
-            dirF.y = 0.0f;
+            dirF.y = 0.0f;*/
+            
+            // Направление взгляда без учета наклона по вертикали (проекция на плоскость XZ)
+            Vec3 forward = rotateVector(cf.rotation, {0.0f, 0.0f, -1.0f}); // или {0, 0, 1} в зависимости от вашей оси Z
+            Vec3 dirF{ forward.x, 0.0f, forward.z };
+
+            // Нормализуем, если камера смотрела строго вверх/вниз
+            /*float len = std::sqrt(dirF.x * dirF.x + dirF.z * dirF.z);
+            if (len > 1e-5f) {
+                dirF.x /= len;
+                dirF.z /= len;
+            } else {
+                dirF = {0.0f, 0.0f, -1.0f};
+            }*/
+
+            // Правый вектор (перпендикуляр)
+            Vec3 dirR{ -dirF.z, 0.0f, dirF.x };
 
             Vec3 moveDir{0.0f, 0.0f, 0.0f};
 
-            if (uis->isKeyPressed("W")) moveDir -= dirF; 
-            if (uis->isKeyPressed("S")) moveDir += dirF; 
-            if (uis->isKeyPressed("D")) moveDir -= dirR; 
-            if (uis->isKeyPressed("A")) moveDir += dirR; 
+            if (uis->isKeyPressed("W")) moveDir += dirF; 
+            if (uis->isKeyPressed("S")) moveDir -= dirF; 
+            if (uis->isKeyPressed("D")) moveDir += dirR; 
+            if (uis->isKeyPressed("A")) moveDir -= dirR; 
             moveDir = moveDir.normalized();
 
             if (uis->isKeyPressed("Left Shift")) WalkSpeed *= RunSpeedMultipler;

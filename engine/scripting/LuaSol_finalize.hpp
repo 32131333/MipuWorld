@@ -252,11 +252,15 @@ namespace {
 
         state.new_usertype<Rotation>(
             "Rotation",
-            sol::constructors<Rotation(float, float, float), Rotation()>(),
-            "pitch", &Rotation::pitch,
-            "yaw", &Rotation::yaw,
-            "roll", &Rotation::roll,
-            "lerp", &Rotation::lerp,
+            sol::constructors<
+                Rotation(float, float, float, float),
+                Rotation(float, float, float),
+                Rotation()
+            >(),
+            "x", &Rotation::x,
+            "y", &Rotation::y,
+            "z", &Rotation::z,
+            "w", &Rotation::w,
 
             sol::meta_function::to_string, &Rotation::toString
         );

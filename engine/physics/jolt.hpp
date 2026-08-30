@@ -402,11 +402,14 @@ class mpJtWorld {
             }
 
             JPH::Vec3 position(cf.position.x / meters2my, cf.position.y / meters2my, cf.position.z / meters2my);
-            JPH::Quat rotation = JPH::Quat::sEulerAngles(JPH::Vec3(
+            /*JPH::Quat rotation = JPH::Quat::sEulerAngles(JPH::Vec3(
                 cf.rotation.pitch * deg2rad, 
                 cf.rotation.yaw   * deg2rad, 
                 cf.rotation.roll  * deg2rad
-            ));
+            ));*/
+
+            JPH::Quat rotation(cf.rotation.x, cf.rotation.y, cf.rotation.z, cf.rotation.w);
+
 
             JPH::BodyCreationSettings body_settings(shape, position, rotation, motion_type, object_layer);
 
@@ -570,11 +573,12 @@ class mpJtWorld {
                 CFrame cf = std::get<CFrame>(part->getCorrectlyProperty(key));
         
                 JPH::Vec3 position(cf.position.x / meters2my, cf.position.y / meters2my, cf.position.z / meters2my);
-                JPH::Quat rotation = JPH::Quat::sEulerAngles(JPH::Vec3(
+                /*JPH::Quat rotation = JPH::Quat::sEulerAngles(JPH::Vec3(
                     cf.rotation.pitch * deg2rad, 
                     cf.rotation.yaw   * deg2rad, 
                     cf.rotation.roll  * deg2rad
-                ));
+                ));*/
+                JPH::Quat rotation(cf.rotation.x, cf.rotation.y, cf.rotation.z, cf.rotation.w);
 
                 body_interface.SetPositionAndRotation(bodyID, position, rotation, JPH::EActivation::Activate);
             }
@@ -712,11 +716,17 @@ class mpJtWorld {
                     position.GetZ() * meters2my
                 };
 
-                JPH::Vec3 euler = rotation.GetEulerAngles();
+                /*JPH::Vec3 euler = rotation.GetEulerAngles();
                 newCf.rotation = {
                     euler.GetX() * rad2deg, 
                     euler.GetY() * rad2deg, 
                     euler.GetZ() * rad2deg  
+                };*/
+                newCf.rotation = {
+                    rotation.GetX(),
+                    rotation.GetY(),
+                    rotation.GetZ(),
+                    rotation.GetW()
                 };
 
                 part->setProperty(PropertyID::CFrame, newCf, true, false, "phystick");
