@@ -181,6 +181,91 @@ class Instance {
 			}
 		}
 
+
+		/*
+		// Вариант 0:
+		// Сохранять свойства, как раньше, в std::unordered_map
+
+		// Вариант 1: 
+		// std::unordered_map<PropertyID, PropertyData> PropertiesData;
+
+
+		// Вариант 2: std::vector<std::pair<PropertyID, PropertyData>> PropertiesData; 
+		// 1. Вектор скорее предстоит отсортировать
+		// 2. В отлчиии от мапа, в векторе данные плоские(хотя и в куче)
+		// auto it = std::lower_bound(
+		//   PropertiesData.begin(),
+		//   PropertiesData.end(),
+		//   [](const std::pair<uint8_t, std::string>& element, uint8_t value) {
+		//     return element.first < value;
+		//   }
+		// );
+
+		// void*(*getOffsetPtr)() = nullptr;
+
+
+
+		template<typename ClassType, typename T>
+		registerProperty(const PropertyID& Name, T ClassType::* memberOffset, PropertyData data = PropertyData{}) {
+			StrictPropertyType determinedType = StrictPropertyType::Null;
+			
+			if constexpr (std::is_same_v<T, std::string>) determinedType = StrictPropertyType::String;
+			else if constexpr (std::is_same_v<T, float>) determinedType = StrictPropertyType::Float;
+			else if constexpr (std::is_same_v<T, int>) determinedType = StrictPropertyType::Int;
+			else if constexpr (std::is_same_v<T, bool>) determinedType = StrictPropertyType::Bool;
+			else if constexpr (std::is_same_v<T, Vec3>) determinedType = StrictPropertyType::Vec3;
+			else if constexpr (std::is_same_v<T, CFrame>) determinedType = StrictPropertyType::CFrame;
+			else if constexpr (std::is_same_v<T, Color4>) determinedType = StrictPropertyType::Color;
+			else if constexpr (std::is_same_v<T, InstancePointer>) determinedType = StrictPropertyType::InstancePointer;
+			else throw std::runtime_error("Instance in initialization: Unsupported property type");
+
+		    data = std::move(data);
+
+			data.type = determinedType; // Важен для сетевой репликации и проверок некоторых вещей
+			data.realType = typeid(T);// Сохраняет реальный тип, т.к. в структуру запишется сырой адрес void*
+			data.realPointer = static_cast<void*>(addr);
+
+			auto it = std::lower_bound(PropertiesData.begin(), PropertiesData.end(), Name,
+    			[](const auto& element, const PropertyID& value) {
+			        return element.first < value;
+			    }
+			);
+
+			getOffsetPtr = [this]() -> void* {
+		        ClassType* castedObj = static_cast<ClassType*>(this);
+		        return static_cast<void*>(&(castedObj->*memberOffset));
+		    };
+
+			PropertiesData.insert(it, {Name, std::move(data)});
+		}
+
+		template<typename T>
+		T* getProperty(const PropertyID& Name, bool dontlerping = false) {
+			auto it = std::lower_bound(PropertiesData.begin(), PropertiesData.end(), Name,
+    			[](const auto& element, const PropertyID& value) {
+			        return element.first < value;
+			    }
+			);
+
+			if (it != PropertiesData.end() && it->first == id) {
+				if (typeid(T) != data.realType) throw std::runtime_error("Instance: Incorrect property type");
+
+				const auto& data = it->second;
+				if (data.lerping && data.canLerp && dontlerping) {
+					// Без интерполяции. Если интерполируется, возвращается конечное значение из структуры
+					return &std::get<T>(data.lerpEnd);
+				}
+
+				void* rawPtr = data.getVariablePtr(obj);
+				return static_cast<T*>(rawPtr);
+			}
+			throw std::out_of_range("Property doesnt exists");
+		}
+		// Нужен и с std::variant со своим PropertyValue для других задач, но я это потом достану остатки из кода
+		*/
+
+
+
 		void registerSignal(const std::string& Name, SoRawSignal* s) {
 			SignalRegistry[Name] = s;
 		}
