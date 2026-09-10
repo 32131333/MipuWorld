@@ -23,57 +23,42 @@
     X(InstancePointer) \
     X(PartTouchedInfo)
 
-sol::object ____InstanceGetProperty(sol::this_state ts, Instance* self, PropertyID id, bool lerping) {
-    PropertyValue* val = self->getVariantProperty(id, lerping, false);
-    if (!val) return sol::nil;
-
-    if (val->index() == std::variant_npos) {
-        // Вариант в "битом" состоянии
-        return sol::nil;
-    }
-
-    StrictPropertyType type = self->PropertiesData[id].type;
-
-    switch(type) {
-        case StrictPropertyType::InstancePointer: {
-            // Вот тут хз, но сам по себе низкоуровневый
-            // Надо просто вернуть ссылку на сам инстанс
-            /*InstancePointer& a = std::get<InstancePointer>(*val);
-
-            Instance* r = a.resolve<Instance>(&self);
-            if (!r) return sol::nil;
-
-            // Лучше возвращаем объект солу
-            return sol::make_object(ts, r);*/
-
-            // Объект стал главной частью скриптов
-            return sol::make_object(ts, std::get<InstancePointer>(*val));
-        }
-        default:
-            // Далее в основном все по стандарту
-            return std::visit([ts](auto&& arg) -> sol::object {
-                using T = std::decay_t<decltype(arg)>;
+sol::object ____InstanceGetProperty(sol::this_state ts, Instance* self, PropertyID id, bool dontlerping = false) {
+    const auto& data = self->getPropertyData(id);
     
-                // Если тип — указатель, проверяем на nullptr
-                if constexpr (std::is_pointer_v<T>) {
-                    if (arg == nullptr) return sol::nil;
-                    return sol::make_object(ts, arg);
-                } 
-                // Если это тип, который нельзя передавать в Lua
-                else if constexpr (std::is_same_v<T, BinaryOrText>) {
-                    return sol::nil; 
-                }
-                // Для строк принудительно передаем как копию (std::string), а не ссылку
-                else if constexpr (std::is_same_v<T, std::string>) {
-                    return sol::make_object(ts, static_cast<std::string>(arg));
-                }
-                else {
-                    // Для остальных типов (int, float, bool) decay тоже не повредит,
-                    // но можно передать принудительно приведенный к T тип:
-                    return sol::make_object(ts, static_cast<T>(arg));
-                }
-        }, *val);
-    }
+    // getProperty(data, lerping) возвращает адресную ссылку на объект
+    if (data.type == StrictPropertyType::Float) return sol::make_object(ts, *self->getProperty<float>(data, dontlerping));
+    else if (data.type == StrictPropertyType::Integer) return sol::make_object(ts, *self->getProperty<int>(data, dontlerping));
+    else if (data.type == StrictPropertyType::Bool) return sol::make_object(ts, *self->getProperty<bool>(data, dontlerping));
+    else if (data.type == StrictPropertyType::String) return sol::make_object(ts, *self->getProperty<std::string>(data, dontlerping));
+    else if (data.type == StrictPropertyType::Vector3) return sol::make_object(ts, *self->getProperty<Vec3>(data, dontlerping));
+    else if (data.type == StrictPropertyType::Color) return sol::make_object(ts, *self->getProperty<Color4>(data, dontlerping));
+    else if (data.type == StrictPropertyType::CFrame) return sol::make_object(ts, *self->getProperty<CFrame>(data, dontlerping));
+    else if (data.type == StrictPropertyType::InstancePointer) return sol::make_object(ts, *self->getProperty<InstancePointer>(data, dontlerping));
+    else return sol::nil;
+}
+
+void ____InstanceSetProperty(Instance* self, PropertyID key, sol::object val, bool l) {
+//InstancePointer& self, PropertyID key, sol::object value, std::optional<bool> lerping
+    const auto& data = self->getPropertyData(key);
+
+    #define d(TYPE, Type) \
+        if (data.type == StrictPropertyType::TYPE) return self->setProperty<Type>(key, val.as<Type>(), true, l, "scripted");
+    
+    #define rd(TYPE, Type0, Type1) \
+        if (data.type == StrictPropertyType::TYPE) return self->setProperty<Type0>(key, static_cast<Type0>(val.as<Type1>()), true, l, "scripted");
+
+    rd(Float, float, double)
+    else rd(Integer, int, double)
+    else d(Bool, bool)
+    else d(String, std::string)
+    else d(Vector3, Vec3)
+    else d(Color, Color4)
+    else d(CFrame, CFrame)
+    else d(InstancePointer, InstancePointer)
+
+    #undef d
+    #undef rd
 }
 
 template <typename Variant, typename First, typename... Rest>
@@ -631,42 +616,23 @@ namespace {
                 }
             },
 
-            "propertyExists", [](InstancePointer& self, PropertyID id) { 
+            /*"propertyExists", [](InstancePointer& self, PropertyID id) { 
                 auto* i = self.resolve();
                 if (!i) return false;
 
                 return i->propertyExists(id);
-            },
+            },*/
             "setProperty", [](InstancePointer& self, PropertyID key, sol::object value, std::optional<bool> lerping) {
                 auto* i = self.resolve();
                 if (!i) return;
 
-                PropertyValue val = value.as<PropertyValue>();
-                StrictPropertyType type = i->PropertiesData[key].type;
-
-                // int и float
-                if (type == StrictPropertyType::Integer) {
-                    auto d = value.as<double>();
-                    val = static_cast<int>(d);
-                }
-                if (type == StrictPropertyType::Float) {
-                    auto d = value.as<double>();
-                    val = static_cast<float>(d);
-                }
-
-                i->setProperty(
-                    key,
-                    val,
-                    true, // Реплицируется
-                    lerping.value_or(true), // Интерполируемое
-                    "scripted" // Причина изменения свойства
-                );
+                ____InstanceSetProperty(i, key, value, lerping.value_or(true));
             },
-            "getProperty", [](sol::this_state ts, InstancePointer& self, PropertyID key) -> sol::object {
+            "getProperty", [](sol::this_state ts, InstancePointer& self, PropertyID key, bool dontlerping = false) -> sol::object {
                 auto* i = self.resolve();
                 if (!i) return sol::nil;
 
-                return ____InstanceGetProperty(ts, i, key, false); // Вовзращает sol::object
+                return ____InstanceGetProperty(ts, i, key, dontlerping); // Вовзращает sol::object
             },
 
             // Как я узнал, sol автоматически работает с std::vector
@@ -770,11 +736,8 @@ namespace {
                 }
                 
                 PropertyID key = obj.as<PropertyID>(); // Вроде его можно обратить в Enum
-                if (i->propertyExists(key)) { 
-                    // Свойства не существует
-                    // можно скипать
-                    return ____InstanceGetProperty(ts, i, key, false);
-                }
+                
+                return ____InstanceGetProperty(ts, i, key, true);
 
                 return sol::nil;
             },
@@ -782,20 +745,7 @@ namespace {
                 auto* i = self.resolve();
                 if (!i) return;
 
-                PropertyValue val = value.as<PropertyValue>();
-                StrictPropertyType type = i->PropertiesData[key].type;
-
-                // int и float
-                if (type == StrictPropertyType::Integer) {
-                    auto d = value.as<double>();
-                    val = static_cast<int>(d);
-                }
-                if (type == StrictPropertyType::Float) {
-                    auto d = value.as<double>();
-                    val = static_cast<float>(d);
-                }
-
-                i->setProperty(key, val, true, false, "scripted");
+                ____InstanceSetProperty(i, key, value, false);
             }
         );
 

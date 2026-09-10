@@ -5,12 +5,14 @@
 
 class ClientOutputOptions : public Instance {
     public:
+        InstancePointer camera{0};
+
         ClientOutputOptions() : Instance() {
             saveable = false;
             destroyable = false;
 
             classNames.push_back("ClientOutputOptions");
 
-            registerProperty(PropertyID::Camera, InstancePointer::zero());
+            registerProperty(PropertyID::Camera, &ClientOutputOptions::camera);
         }
 };

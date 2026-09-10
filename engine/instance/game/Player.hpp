@@ -12,10 +12,13 @@ class Player : public Instance {
     public:
         float t = 0.0f;
         float i = false;
+
+        InstancePointer character{0};
+
         Player() : Instance() {
             //className = "Player";
 			classNames.push_back("Player");
-            registerProperty(PropertyID::Character, InstancePointer::zero());
+            registerProperty(PropertyID::Character, &Player::character);
         }
         void CreateCharacter() {
             Instance* Root = this->getRoot();
@@ -27,11 +30,10 @@ class Player : public Instance {
             SideInfo* si = this->whoami();
             if (si->Side!=1) return;
 
-            auto& lastCharacter = std::get<InstancePointer>(getCorrectlyProperty(PropertyID::Character));
-            if (lastCharacter.InstanceID > 0) {
+            if (character.InstanceID > 0) {
                 try {
-                    Instance* i = lastCharacter.resolve();
-                    if (i) i->destroy(true);
+                    Instance* i = character.resolve();
+                    if (i) i->destroy();
                 } catch (...) {}
             }
 
@@ -64,7 +66,7 @@ class Players : public Instance {
         Players() : Instance() {
             //className = "Players";
 			classNames.push_back("Players");
-            setProperty(PropertyID::Name, "Players");
+            setProperty<std::string>(PropertyID::Name, "Players");
 
             destroyable = false; // Невозможно удалить этот экземпляр
 		    saveable = false; // Невозможно сохранить ни при каких обстоятельствах

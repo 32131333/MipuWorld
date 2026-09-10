@@ -41,7 +41,7 @@ class Game : public Instance {
             destroyable = false;
             core = true;
 
-            setProperty(PropertyID::Name, "game");
+            setProperty<std::string>(PropertyID::Name, "game");
 
             this->_onChildMoved.connect([this](Instance* i, std::string state) {
                 this->handleOnChildMove(i, state);

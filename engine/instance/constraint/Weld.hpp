@@ -12,15 +12,17 @@ class Weld : public Constraint {
     protected:
         BasePart* Part0 = nullptr;
         BasePart* Part1 = nullptr;
+
+        InstancePointer part0{0};
+        InstancePointer part1{0};
     public:
         void handleOnPropertyChange(PropertyID key, std::string whoami) {
             if (key == PropertyID::Part0) {
                 if (Part0 != nullptr && Part0->isA("BasePart")) {
                     Part0->removeConstraint(this);
                 }
-                InstancePointer& Part0ID = std::get<InstancePointer>(this->getCorrectlyProperty(PropertyID::Part0));
                 
-                Instance* iPart0 = Part0ID.resolve();
+                Instance* iPart0 = part0.resolve();
                 if (iPart0!=nullptr && iPart0->isA("BasePart")) {
                     Part0 = dynamic_cast<BasePart*>(iPart0);
                     Part0->addConstraint(this);
@@ -31,9 +33,8 @@ class Weld : public Constraint {
                     Part1->removeConstraint(this);
                 }
 
-                InstancePointer& Part1ID = std::get<InstancePointer>(this->getCorrectlyProperty(PropertyID::Part1));
                 
-                Instance* iPart1 = Part1ID.resolve();
+                Instance* iPart1 = part1.resolve();
                 if (iPart1!=nullptr && iPart1->isA("BasePart")) {
                     Part1 = dynamic_cast<BasePart*>(iPart1);
                     Part1->addConstraint(this);
@@ -56,8 +57,8 @@ class Weld : public Constraint {
 			classNames.push_back("Weld");
             setProperty(PropertyID::Name, "Weld");
 
-            registerProperty(PropertyID::Part0, InstancePointer::zero());
-            registerProperty(PropertyID::Part1, InstancePointer::zero());
+            registerProperty(PropertyID::Part0, &Weld::part0);
+            registerProperty(PropertyID::Part1, &Weld::part1);
 
             this->onPropertyChanged.connect([this](PropertyID key, std::string whoami) {
                 return this->handleOnPropertyChange(key, whoami);

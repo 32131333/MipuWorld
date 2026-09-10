@@ -475,6 +475,10 @@ struct CFrame {
 		};
 	}
 
+	float length() const {
+		return position.length();
+	}
+
 	bool operator==(const CFrame& o) const {
 		return (
 			position == o.position

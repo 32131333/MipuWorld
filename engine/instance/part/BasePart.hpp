@@ -28,6 +28,27 @@ class BasePart : public Transformable {
 		Signal<Instance*, PartTouchedInfo> touched;
 		Signal<Instance*> untouched;
 
+		// Свойства
+		bool anchored = false;
+		bool cancollide = true;
+		Color4 color{0,0,0,255};
+		Vec3 velocity{};
+		Vec3 rotvelocity{};
+		Vec3 angularfactor{1.0f, 1.0f, 1.0f};
+		float mass = 1.0f;
+		int shape = 0;
+
+		// Визуальные свойства
+		float emissive = 0.0f;
+		float roughness = 0.0f;
+		float specular = 0.0f;
+		float metalness = 0.0f;
+
+		// Физические
+		float friction = 0.2f;
+		float restitution = 0.1f;
+
+
 		BasePart() : Transformable() {
 			//className = "BasePart";
 			classNames.push_back("BasePart");
@@ -35,27 +56,33 @@ class BasePart : public Transformable {
 			//registerProperty(PropertyID::CFrame, CFrame::zero(), PropertyData{ true, true });
 			setProperty(PropertyID::Size, Vec3{10, 5, 2});
 
-			registerProperty(PropertyID::Anchored, false);
-			registerProperty(PropertyID::CanCollide, true);
-			registerProperty(PropertyID::Color, Color4::zero());
+			registerProperty(PropertyID::Anchored, &BasePart::anchored);
+			registerProperty(PropertyID::CanCollide, &BasePart::cancollide);
+			registerProperty(PropertyID::Color, &BasePart::color);
 
 			
-			registerProperty(PropertyID::Velocity, Vec3::zero(), PropertyData{ false, true });
-			registerProperty(PropertyID::RotVelocity, Vec3::zero(), PropertyData{ false, true });
-			registerProperty(PropertyID::AngularFactor, Vec3{1.0f, 1.0f, 1.0f});
+			registerProperty(PropertyID::Velocity, &BasePart::velocity, PropertyData{ false, true });
+			registerProperty(PropertyID::RotVelocity, &BasePart::rotvelocity, PropertyData{ false, true });
+			registerProperty(PropertyID::AngularFactor, &BasePart::angularfactor);
 
-			registerProperty(PropertyID::Mass, 1.0f);
-			registerProperty(PropertyID::Shape, 0);
+			registerProperty(PropertyID::Mass, &BasePart::mass);
+			registerProperty(PropertyID::Shape, &BasePart::shape);
 
 			// Материал / Визуальные свойства материала
-			registerProperty(PropertyID::Emissive,  0.0f); // R, X
-			registerProperty(PropertyID::Roughness, 0.0f); // G, Y
-			registerProperty(PropertyID::Specular,  0.0f); // B, Z
-			registerProperty(PropertyID::Metalness, 0.0f); // A, W
+			registerProperty(PropertyID::Emissive,   &BasePart::emissive); // R, X
+			registerProperty(PropertyID::Roughness, &BasePart::roughness); // G, Y
+			registerProperty(PropertyID::Specular,   &BasePart::specular); // B, Z
+			registerProperty(PropertyID::Metalness, &BasePart::metalness); // A, W
 
 			// Физические свойсва материала
-			registerProperty(PropertyID::Friction, 0.2f);
-			registerProperty(PropertyID::Restitution, 0.1f);
+			registerProperty(PropertyID::Friction, &BasePart::friction);
+			registerProperty(PropertyID::Restitution, &BasePart::restitution);
+
+
+			auto& c = getPropertyData(PropertyID::CFrame);
+			c.ownableByPlayer = true;
+
+
 
 			registerSignal("touched", static_cast<SoRawSignal*>(&touched));
 			registerSignal("untouched", static_cast<SoRawSignal*>(&untouched));
@@ -98,6 +125,7 @@ class Part : public BasePart {
 		Part() : BasePart() {
 			//className = "Part";
 			classNames.push_back("Part");
+			setProperty<std::string>(PropertyID::Name, "Part");
 		}
 };
 
@@ -112,18 +140,22 @@ class MeshPart : public BasePart, public UsingAssets {
 		//std::unordered_map<int, Instance*> InstancesByIndices;
 		std::vector<Instance*> InstancesByIndices;
 #endif
+		std::string asset = "";
+		int collisionshapetype = 0;
+		bool forcephysicsbodytoprimitive = false;
 
 		MeshPart() : BasePart(), UsingAssets(this) {
 			classNames.push_back("MeshPart");
+			setProperty<std::string>(PropertyID::Name, "MeshPart");
 
-			registerProperty(PropertyID::Asset, "");
+			registerProperty(PropertyID::Asset, &MeshPart::asset);
 			bindPropertyWithAsset(PropertyID::Asset, 1); // type 1 is a GLB Mesh
 
-			registerProperty(PropertyID::CollisionShapeType, 0);
+			registerProperty(PropertyID::CollisionShapeType, &MeshPart::collisionshapetype);
 			// 0 - convex hull
 			// 1 - mesh (static only / or anchored only)
 
-			registerProperty(PropertyID::ForcePhysicsBodyToPrimitive, false);
+			registerProperty(PropertyID::ForcePhysicsBodyToPrimitive, &MeshPart::forcephysicsbodytoprimitive);
 
 			// Ставим значения по-умолчанию в единицу для лучшего импорта собственных моделей
 			setProperty(PropertyID::Size, Vec3{1, 1, 1});
@@ -142,7 +174,7 @@ class MeshPart : public BasePart, public UsingAssets {
 				// Когда-нибудь мне надо проверить достоверность работы состояния
 				// а пока я вручную проверю, принадлежит ли этот объект мне
 
-				if (i->isA("Bone")) {
+				if (i->isA("SkinningBone")) {
 					/*int indx = std::get<int>(i->getCorrectlyProperty(PropertyID::Indice));
 					auto it = InstancesByIndices.find(indx);
 					bool having = it != InstancesByIndices.end();
@@ -157,7 +189,7 @@ class MeshPart : public BasePart, public UsingAssets {
 						if (having && it->second == i) InstancesByIndices.erase(it);
 					}*/
 
-					int indx = std::get<int>(i->getCorrectlyProperty(PropertyID::Indice));
+					int indx = *i->getProperty<int>(PropertyID::Indice);
 					if (indx >= 0 && indx >= InstancesByIndices.size()) {
 						InstancesByIndices.resize(indx+1);
 					}
@@ -167,10 +199,10 @@ class MeshPart : public BasePart, public UsingAssets {
 			_onBeforePropertyChanged.connect([this](Instance* i, PropertyID type, const std::string& whoami) {
 				// Событие вызывается ровно до смены свойства
 				// Перменная i всегда будет лежать внутри этого, т.к. она вызывается рекурсивно к родителям
-				if (!i->isA("Bone")) return;
+				if (!i->isA("SkinningBone")) return;
 
 				if (type == PropertyID::Indice) {
-					int indx = std::get<int>(i->getCorrectlyProperty(PropertyID::Indice));
+					int indx = *i->getProperty<int>(PropertyID::Indice);
 					
 					/*auto it = InstancesByIndices.find(indx);
 					if (it != InstancesByIndices.end() && it->second == i) {
@@ -197,11 +229,11 @@ class MeshPart : public BasePart, public UsingAssets {
 			});
 			_onPropertyChanged.connect([this](Instance* i, PropertyID type, const std::string& whoami) {
 				// Событие вызывается после изменения
-				if (!i->isA("Bone")) return;
+				if (!i->isA("SkinningBone")) return;
 
 				if (type == PropertyID::Indice) {
 					// Вызов _onPropertyChangedBefore до этого всегда гарантирован, поэтому достаточно записать
-					int indx = std::get<int>(i->getCorrectlyProperty(PropertyID::Indice));
+					int indx = *i->getProperty<int>(PropertyID::Indice);
 					if (indx >= 0 && indx >= InstancesByIndices.size()) {
 						InstancesByIndices.resize(indx+1);
 					}

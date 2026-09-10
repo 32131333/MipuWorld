@@ -95,26 +95,16 @@ void setPartDrawState(bool a = false, bool t = false, bool deepthOnly = false) {
     );
 }
 void DrawPart(Instance* Part, bool t = false, int vid = 0, bgfx::ProgramHandle* shdrPtr = nullptr, bool d = false) {
-    Transformable* TransformablePart = static_cast<Transformable*>(Part);
+    BasePart* p = static_cast<BasePart*>(Part);
 
-    //CFrame cf = std::get<CFrame>(Part->getCorrectlyProperty(PropertyID::CFrame));
-    //Vec3 scale = std::get<Vec3>(Part->getCorrectlyProperty(PropertyID::Size));
-    Color4 color = std::get<Color4>(Part->getCorrectlyProperty(PropertyID::Color));
-    int primitiveType = std::get<int>(Part->getCorrectlyProperty(PropertyID::Shape));
+    Color4& color = p->color;
+    int& primitiveType = p->shape;
 
     if (color.transparent() && !t) {
         if (!shdrPtr) transparency.push_back(Part);
         return;
     }
     
-    //Материал
-    float Emissive = std::get<float>(Part->getCorrectlyProperty(PropertyID::Emissive));
-    float Specular = std::get<float>(Part->getCorrectlyProperty(PropertyID::Specular));
-    float Roughness = std::get<float>(Part->getCorrectlyProperty(PropertyID::Roughness));
-    float Metalness = std::get<float>(Part->getCorrectlyProperty(PropertyID::Metalness));
-
-    /*glm::mat4 m = cf.toMat4();
-    m = glm::scale(m, glm::vec3(scale.x/2, scale.y/2, scale.z/2));*/
 
     float rawColor[4];
     color.copy(rawColor);
@@ -123,7 +113,7 @@ void DrawPart(Instance* Part, bool t = false, int vid = 0, bgfx::ProgramHandle* 
     bgfx::setUniform(u_color, rawColor);
 
     float materialData[4] = {
-        Emissive, Roughness, Specular, Metalness
+        p->emissive, p->roughness, p->specular, p->metalness
     };
     bgfx::setUniform(u_Material, materialData);
 
@@ -137,19 +127,21 @@ void DrawPart(Instance* Part, bool t = false, int vid = 0, bgfx::ProgramHandle* 
     }
 
 
-    if (Part->isA("MeshPart") && ImportedModels.count(std::get<std::string>(Part->getCorrectlyProperty(PropertyID::Asset)))) {
-        std::string assetName = std::get<std::string>(Part->getCorrectlyProperty(PropertyID::Asset));
+    if (Part->isA("MeshPart") && ImportedModels.count(*Part->getProperty<std::string>(PropertyID::Asset))) {
+        MeshPart* mp = static_cast<MeshPart*>(p);
+        std::string assetName = mp->asset;
+
         auto& mdl = ImportedModels.at(assetName);
         auto& meshes = mdl.meshes;
         for(size_t i = 0; i < meshes.size(); ++i) {
-            bgfx::setTransform(glm::value_ptr(TransformablePart->getMatrix()));
+            bgfx::setTransform(glm::value_ptr(p->getMatrix()));
             setPartDrawState(false, t, d);
 
             meshes[i].set(true, false); // Скиннинг потом
             bgfx::submit(vid, *shdr);
         }
     } else {
-        bgfx::setTransform(glm::value_ptr(TransformablePart->getMatrix()));
+        bgfx::setTransform(glm::value_ptr(p->getMatrix()));
         setPartDrawState(true, t, d);
 
         // А вот здесь совсем примитивные (Part и BasePart)
@@ -163,20 +155,16 @@ void DrawPart(Instance* Part, bool t = false, int vid = 0, bgfx::ProgramHandle* 
 
 void InstancePart(Instance* Part) {
     std::vector<Mesh*> usingMeshes;
-    Color4 color = std::get<Color4>(Part->getCorrectlyProperty(PropertyID::Color));
+    BasePart* p = static_cast<BasePart*>(Part);
+
+    Color4& color = p->color;
 
     bool t = color.transparent();
-
-    //cachedWorldTransformByInstances
-    /*CFrame cf = std::get<CFrame>(Part->getCorrectlyProperty(PropertyID::CFrame));
-    Vec3 scale = std::get<Vec3>(Part->getCorrectlyProperty(PropertyID::Size));
-            
-    glm::mat4 matrix = cf.toMat4(); 
-    matrix = glm::scale(matrix, glm::vec3(scale.x / 2.0f, scale.y / 2.0f, scale.z / 2.0f));*/
-    //cachedWorldTransformByInstances.insert({Part, matrix});
     
-    if (Part->isA("MeshPart") && ImportedModels.count(std::get<std::string>(Part->getCorrectlyProperty(PropertyID::Asset)))) {
-        std::string assetName = std::get<std::string>(Part->getCorrectlyProperty(PropertyID::Asset));
+    if (p->isA("MeshPart") && ImportedModels.count(*Part->getProperty<std::string>(PropertyID::Asset))) {
+        MeshPart* mp = static_cast<MeshPart*>(p);
+        std::string assetName = mp->asset;
+
         auto& mdl = ImportedModels.at(assetName);
         auto& meshes = mdl.meshes;
         for(size_t i = 0; i < meshes.size(); ++i) {
@@ -185,7 +173,7 @@ void InstancePart(Instance* Part) {
             usingMeshes.push_back(ptr);
         }
     } else {
-        int primitiveType = std::get<int>(Part->getCorrectlyProperty(PropertyID::Shape));
+        int& primitiveType = p->shape;
         
         auto& primitives = Meshes.at("Primitive");
         int i = primitiveType >= primitives.size() ? 0 : primitiveType;
@@ -337,39 +325,20 @@ void DrawInstancing(Mesh* m, bool t, int vid = 0, bgfx::ProgramHandle* shdrPtr =
         InstanceInfo* inst = (InstanceInfo*)idb.data;
 
         for (uint32_t i = 0; i < currentBatchSize; ++i) {
-            Instance* Part = instances[processed + i];
-            Transformable* TransformablePart = static_cast<Transformable*>(Part);
+            BasePart* Part = static_cast<BasePart*>(instances[processed + i]);
 
-            Color4 color = std::get<Color4>(Part->getCorrectlyProperty(PropertyID::Color));
-
-            //Материал
-            float Emissive = std::get<float>(Part->getCorrectlyProperty(PropertyID::Emissive));
-            float Specular = std::get<float>(Part->getCorrectlyProperty(PropertyID::Specular));
-            float Roughness = std::get<float>(Part->getCorrectlyProperty(PropertyID::Roughness));
-            float Metalness = std::get<float>(Part->getCorrectlyProperty(PropertyID::Metalness));
+            Color4& color = Part->color;
             
-            // Т.к. матрица генерируется один-два раза в геометрическом проходе, а также используется
-            // для генерации карты костей, я буду кешировать
-            //glm::mat4& matrix = cachedWorldTransformByInstances[Part];
-            
-            /*CFrame cf = std::get<CFrame>(Part->getCorrectlyProperty(PropertyID::CFrame));
-            Vec3 scale = std::get<Vec3>(Part->getCorrectlyProperty(PropertyID::Size));
-            
-            glm::mat4 matrix = cf.toMat4(); 
-            matrix = glm::scale(matrix, glm::vec3(scale.x / 2.0f, scale.y / 2.0f, scale.z / 2.0f));*/
-            
-            std::memcpy(inst[i].transform, glm::value_ptr(TransformablePart->getMatrix()), sizeof(float) * 16);
-
-
+            std::memcpy(inst[i].transform, glm::value_ptr(Part->getMatrix()), sizeof(float) * 16);
 
             // Цвет. Просто копирование
             color.copy(inst[i].color);
 
 
-            inst[i].transform[3]  = Emissive;  // i_data0.w
-            inst[i].transform[7]  = Roughness; // i_data1.w
-            inst[i].transform[11] = Specular;  // i_data2.w
-            inst[i].transform[15] = Metalness; // i_data3.w
+            inst[i].transform[3]  = Part->emissive;  // i_data0.w
+            inst[i].transform[7]  = Part->roughness; // i_data1.w
+            inst[i].transform[11] = Part->specular;  // i_data2.w
+            inst[i].transform[15] = Part->metalness; // i_data3.w
         }
 
         m->set(true, boneMapSampler != nullptr);
@@ -383,41 +352,30 @@ void DrawInstancing(Mesh* m, bool t, int vid = 0, bgfx::ProgramHandle* shdrPtr =
 }
 
 
-void DrawLighting(Instance* Lighting) {
-    Color4 color = std::get<Color4>((*Lighting)[PropertyID::SkyColor]);
-    Color4 horizonColor = std::get<Color4>((*Lighting)[PropertyID::HorizonColor]);
-    Color4 fogGolor = std::get<Color4>((*Lighting)[PropertyID::FogColor]);
-    float fogStart = std::get<float>((*Lighting)[PropertyID::FogStart]);
-    float fogEnd = std::get<float>((*Lighting)[PropertyID::FogEnd]);
-    bool fogEnabled = std::get<bool>((*Lighting)[PropertyID::FogEnabled]);
-    float time = std::get<float>(Lighting->getCorrectlyProperty(PropertyID::Time));
-    Brightness = std::get<float>(Lighting->getCorrectlyProperty(PropertyID::Brightness));
-    Ambient = std::get<float>(Lighting->getCorrectlyProperty(PropertyID::OutdoorAmbient));
-    EnableWorldLight = std::get<bool>(Lighting->getCorrectlyProperty(PropertyID::EnableWorldLight));
-    SunColor = std::get<Color4>(Lighting->getCorrectlyProperty(PropertyID::WorldLightColor));
-    int WorldLightHeadingDegrees = std::get<int>(Lighting->getCorrectlyProperty(PropertyID::WorldLightHeadingDegrees));
-    bool AmbientOcclusion = std::get<bool>((*Lighting)[PropertyID::AmbientOcclusion]);
-    bool DayCycle = std::get<bool>((*Lighting)[PropertyID::DayCycle]);
-    bool SunEnabled = std::get<bool>((*Lighting)[PropertyID::SunEnabled]);
-    Color4 MorningOrMidnightHorizonColor = std::get<Color4>((*Lighting)[PropertyID::MorningOrMidnightHorizonColor]);
-    ShadowsEnabled = std::get<bool>((*Lighting)[PropertyID::Shadows]);
+void DrawLighting(Instance* L) {
+    Lighting* l = static_cast<Lighting*>(L);
 
-    SunDirection = lightDir(time, WorldLightHeadingDegrees);
+    SunColor = l->worldlightcolor;
+    EnableWorldLight = l->enableworldlight;
+    ShadowsEnabled = l->shadows;
+    Ambient = l->ambientoutdoor;
+    Brightness = l->brightness;
+    SunDirection = lightDir(l->time, l->worldlightheadingdegrees);
     
     float brightnessData[4] = { 
-        Brightness,
-        DayCycle ? 1.0f : 0.0f,
-        SunEnabled ? 1.0f : 0.0f,
-        ShadowsEnabled ? 1.0f : 0.0f 
+        l->brightness,
+        l->daycycle ? 1.0f : 0.0f,
+        l->sunenabled ? 1.0f : 0.0f,
+        l->shadows ? 1.0f : 0.0f 
     };
     float ambientData[4]    = {
-        Ambient, 
-        AmbientOcclusion ? 1.0f : 0.0f,
+        l->ambientoutdoor, 
+        l->ambientocclusion ? 1.0f : 0.0f,
         0.0f, 0.0f
     };
     float fogData[4] = {
-        fogEnabled ? 1.0f : 0.0f,
-        fogStart, fogEnd, 0.0
+        l->fogenabled ? 1.0f : 0.0f,
+        l->fogstart, l->fogend, 0.0
     };
 
 
@@ -427,10 +385,10 @@ void DrawLighting(Instance* Lighting) {
     float horizon1ColorData[4];
     float fogColorData[4];
 
-    color.copy(skyColorData);
-    horizonColor.copy(horizonColorData);
-    MorningOrMidnightHorizonColor.copy(horizon1ColorData);
-    fogGolor.copy(fogColorData);
+    l->skycolor.copy(skyColorData);
+    l->horizoncolor.copy(horizonColorData);
+    l->morningormidnighthorizoncolor.copy(horizon1ColorData);
+    l->fogcolor.copy(fogColorData);
     
     
     bgfx::setUniform(u_Brightness, brightnessData);
@@ -463,12 +421,12 @@ void DrawWorld(Instance* World, Instance* ch = nullptr, int vid = 0, bgfx::Progr
             auto* l = static_cast<BaseLight*>(child);
             if (ch != nullptr) {
                 l->absoluteTransform = 
-                    std::get<CFrame>(ch->getCorrectlyProperty(PropertyID::CFrame))
+                    (*ch->getProperty<CFrame>(PropertyID::CFrame))
                     *
-                    std::get<CFrame>(child->getCorrectlyProperty(PropertyID::CFrame))
+                    (*child->getProperty<CFrame>(PropertyID::CFrame))
                     ;
             } else {
-                l->absoluteTransform = std::move(std::get<CFrame>(child->getCorrectlyProperty(PropertyID::CFrame)));
+                l->absoluteTransform = *child->getProperty<CFrame>(PropertyID::CFrame);
             }
             lights.push_back(l);
         }
@@ -480,27 +438,19 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
     // Преобразуем в данные glm::mat4(вроде матрица4 из opengl math для bgfx)
     
     // Достаем свойства из камеры
-    CFrame CameraCF = std::get<CFrame>(Camera->getCorrectlyProperty(PropertyID::CFrame));
-    PlayerCameraMode CameraMode = (PlayerCameraMode)std::get<int>(Camera->getCorrectlyProperty(PropertyID::Mode));
-    float CameraFOV = std::get<float>(Camera->getCorrectlyProperty(PropertyID::FOV));
+    CFrame& CameraCF = Camera->cf;
+    PlayerCameraMode CameraMode = (PlayerCameraMode)Camera->mode;
+    float& CameraFOV = Camera->fov;
 
     glm::mat4 CameraMatrix = Camera->getMatrix();
 
     // Если тип камеры - орбитальная. Конечно лучше отказаться от этого варианта, и обновлять позиции глубоко в дереве, но прочем ладно
     if (CameraMode == PlayerCameraMode::Orbital) {
-        Instance* target = static_cast<Transformable*>(Camera->getPinnedTo());
+        Transformable* target = static_cast<Transformable*>(Camera->getPinnedTo());
         if (target) {
-            auto c = std::get<CFrame>(target->getCorrectlyProperty("CFrame"));
-            auto a = CFrame{c.position};
+            auto a = CFrame{target->cf.position};
 
             CameraMatrix = a.toMat4() * CameraMatrix;
-
-
-            /*CameraCF.position = Vec3{
-                CameraCF.position.x + c.position.x,
-                CameraCF.position.y + c.position.y,
-                CameraCF.position.z + c.position.z
-            };*/
         }
     }
 
@@ -644,27 +594,27 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
     
     auto& primitives = Meshes.at("Primitive");
     for (auto* light : lights) {
-        Color4 color = std::get<Color4>(light->getCorrectlyProperty(PropertyID::Color));
-        float radius = std::get<float>(light->getCorrectlyProperty(PropertyID::Radius));
-        float Intensity = std::get<float>(light->getCorrectlyProperty(PropertyID::Intensity));
-
-        // Передаем внутренний и внешний углы для прожектора (если это Spot)
-        float innerCutoff = 0.0f;
-        float outerCutoff = 0.0f;
         
         // Преобразую в матрицу
         // Тут зависит от радиуса
         // В моем рендере весь размер делился на двое
-        CFrame cf = light->absoluteTransform;
+        CFrame& cf = light->absoluteTransform;
         glm::mat4 m = cf.toMat4();
-        m = glm::scale(m, glm::vec3(radius, radius, radius));
+        m = glm::scale(m, glm::vec3(light->radius, light->radius, light->radius));
+
+        // Передаем внутренний и внешний углы для прожектора (если это Spot)
+        float innerCutoff = 0.0f;
+        float outerCutoff = 0.0f;
 
         float t = 0.0f;
         glm::vec3 r(0.0f, -1.0f, 0.0f); // Направление
         if (light->isA("SpotLight")) {
             t = 1.0f;
-            innerCutoff = std::get<float>(light->getCorrectlyProperty(PropertyID::InnerCutoff));
-            outerCutoff = std::get<float>(light->getCorrectlyProperty(PropertyID::OuterCutoff));
+
+            SpotLight* sp = static_cast<SpotLight*>(light);
+
+            innerCutoff = sp->innercutoff;
+            outerCutoff = sp->outercutoff;
             //r = cf.rotation;
     
             r.x = m[2][0];
@@ -685,15 +635,15 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
 
         bgfx::setTransform(glm::value_ptr(m));
 
-        float lightPos[4] = { cf.position.x, cf.position.y, cf.position.z, Intensity };
+        float lightPos[4] = { cf.position.x, cf.position.y, cf.position.z, light->intensity };
         bgfx::setUniform(u_lightPos, lightPos);
     
         float lightColor[4];
-        color.copy(lightColor);
+        light->color.copy(lightColor);
         bgfx::setUniform(u_lightColor, lightColor);
     
 
-        float lightRadius[4] = { radius, innerCutoff, outerCutoff, 0.0f };
+        float lightRadius[4] = { light->radius, innerCutoff, outerCutoff, 0.0f };
         bgfx::setUniform(u_lightRadius, lightRadius);
 
         float lightParams[4] = { r.x, r.y, r.z, t };

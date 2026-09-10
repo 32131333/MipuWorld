@@ -32,57 +32,41 @@ class PlayerCamera : public Transformable {
     // Сервер может буквально взять и создать его, и это реплицируется всем
     // Не отрицается, что клиент просто будет наглупо иметь доступ к своему через переменную
     public:
+        float fov = 90.f;
+        float sensitivity = 0.5f;
+        int mode = (int)PlayerCameraMode::Freecam;
+        float freecamspeed = 35.f;
+        float distance = 25.f;
+        InstancePointer pinnedto{0};
+
+
         Instance* pinnedToCached = nullptr;
         PlayerCamera() : Transformable() {
             divideByHalf = false;
-            //className = "Camera";
+
 		    classNames.push_back("PlayerCamera");
-            setProperty(PropertyID::Name, "PlayerCamera");
+            setProperty<std::string>(PropertyID::Name, "PlayerCamera");
 
             destroyable = false;
             saveable = false;
 
-            // Интерполяция практически не поддерживается
-            PropertiesData[PropertyID::Camera].canLerp = false;
 
             //registerProperty(PropertyID::CFrame, CFrame::zero());
-            registerProperty(PropertyID::FOV, 90.0f, {true});
-            registerProperty(PropertyID::Sensitivity, 0.5f);
-            registerProperty(PropertyID::Mode, (int)PlayerCameraMode::Freecam);
-            registerProperty(PropertyID::FreecamSpeed, 35.0f);
-            registerProperty(PropertyID::Distance, 25.0f, {true});
+            registerProperty(PropertyID::FOV, &PlayerCamera::fov, {true});
+            registerProperty(PropertyID::Sensitivity, &PlayerCamera::sensitivity);
+            registerProperty(PropertyID::Mode, &PlayerCamera::mode);
+            registerProperty(PropertyID::FreecamSpeed, &PlayerCamera::freecamspeed);
+            registerProperty(PropertyID::Distance, &PlayerCamera::distance, {true});
 
-            registerProperty(PropertyID::PinnedTo, InstancePointer::zero());
+            registerProperty(PropertyID::PinnedTo, &PlayerCamera::pinnedto);
 
-            /*this->onPropertyChanged.connect([this](const std::string& key, const std::string& whoami) {
-                if (key == "PinnedTo") {
-                    pinnedToCached = nullptr;
-                }
-                if (key == "Mode") {
-                    std::string mode = std::get<std::string>(this->getCorrectlyProperty("Mode"));
-                    float distance = std::get<float>(this->getCorrectlyProperty("Distance"));
-
-                    if (mode == "Orbital") {
-                        this->setProperty("CFrame",
-                            CFrame{
-                                distance, 0, 0,
-                                0, 90, 0
-                            },
-                        false, "event");
-                    } else {
-                        if (pinnedToCached) {
-                            CFrame c = std::get<CFrame>(pinnedToCached->getCorrectlyProperty("CFrame"));
-                            CFrame camCf = std::get<CFrame>(pinnedToCached->getCorrectlyProperty("CFrame"));
-                            camCf.position = camCf.position + c.position;
-                            this->setProperty("CFrame", camCf, false, "event");
-                            pinnedToCached = nullptr;
-                        }
-                    }
-                }
-            });*/
+            
+            //auto& d = getPropertyData(PropertyID::CFrame);
+            //d.canLerp = false;
         }
+
         void update(float dt) override {
-            PlayerCameraMode Mode = (PlayerCameraMode)std::get<int>(this->getCorrectlyProperty(PropertyID::Mode));
+            PlayerCameraMode Mode = (PlayerCameraMode)mode;
             if (Mode == PlayerCameraMode::None) return;
 
             Instance::update(dt); // У сырого Instance есть своя логика
@@ -92,12 +76,12 @@ class PlayerCamera : public Transformable {
 
             if (!RawUserInputService) return;
             UserInputService* uis = static_cast<UserInputService*>(RawUserInputService);
-            const InstancePointer& uisUsingCamera = std::get<InstancePointer>((*uis)[PropertyID::Camera]);
+            const InstancePointer& uisUsingCamera = uis->camera;
 
             if (uisUsingCamera.InstanceID != this->InstanceID) return;
 
             if (Mode == PlayerCameraMode::Freecam) {
-                float freecamSpeed = std::get<float>(this->getCorrectlyProperty(PropertyID::FreecamSpeed));
+                float freecamSpeed = freecamspeed;
                 Vec3 m = Vec3::zero();
 
                 if (uis->isKeyPressed("Left Shift")) freecamSpeed *= 50.0f;
@@ -111,15 +95,13 @@ class PlayerCamera : public Transformable {
                 if (uis->isKeyPressed("Q")) m.y -= freecamSpeed * dt;
 
                 if (m.x != 0 || m.y != 0 || m.z != 0) {
-                    CFrame camCF = std::get<CFrame>(this->getCorrectlyProperty(PropertyID::CFrame));
-                    this->setProperty(PropertyID::CFrame, camCF * m, false, true, "event");
+                    CFrame camCF = cf; // Унаследован от Transofmable
+                    this->setProperty(PropertyID::CFrame, camCF * m, true, false, "event");
                 }
             }
         }
         
         void handleInput(float dx, float dy) {
-            float sensitivity = std::get<float>((*this)[PropertyID::Sensitivity]);
-    
             static float currentYaw = 0.0f;
             static float currentPitch = 0.0f;
 
@@ -135,13 +117,9 @@ class PlayerCamera : public Transformable {
                 0.0f
             );
 
-            PlayerCameraMode mode = (PlayerCameraMode)std::get<int>(this->getCorrectlyProperty(PropertyID::Mode));
-            float distance = std::get<float>((*this)[PropertyID::Distance]);
+            PlayerCameraMode cammode = (PlayerCameraMode)mode;
 
-            if (mode == PlayerCameraMode::Orbital) {
-                Instance* target = getPinnedTo();
-                CFrame targetCf = std::get<CFrame>(target->getCorrectlyProperty(PropertyID::CFrame));
-
+            if (cammode == PlayerCameraMode::Orbital) {
                 Vec3 backDir = rotateVector(newRot, {0.0f, 0.0f, 1.0f});
 
                 Vec3 newPos{
@@ -150,21 +128,19 @@ class PlayerCamera : public Transformable {
                     backDir.z * distance
                 };
 
-                setProperty(PropertyID::CFrame, CFrame{ newPos, newRot }, "event");
+                setProperty(PropertyID::CFrame, CFrame{ newPos, newRot }, true, false, "event");
             } else {
-                CFrame camCf = std::get<CFrame>(getCorrectlyProperty(PropertyID::CFrame));
-                setProperty(PropertyID::CFrame, CFrame{ camCf.position, newRot }, "event");
+                setProperty(PropertyID::CFrame, CFrame{ cf.position, newRot }, true, false, "event");
             }
         }
 
         Instance* getPinnedTo() {
-            PlayerCameraMode Mode = (PlayerCameraMode)std::get<int>(this->getCorrectlyProperty(PropertyID::Mode));
+            PlayerCameraMode Mode = (PlayerCameraMode)mode;
             if (Mode == PlayerCameraMode::Freecam) return nullptr;
 
             if (pinnedToCached) return pinnedToCached;
 
-            InstancePointer pinnedTo = std::get<InstancePointer>(this->getCorrectlyProperty(PropertyID::PinnedTo));
-            Instance* target = pinnedTo.resolve();
+            Instance* target = pinnedto.resolve();
             if (target == nullptr) return nullptr;
             
 

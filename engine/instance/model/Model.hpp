@@ -21,12 +21,12 @@ class Model : public Instance {
 		}
 	public:
 		BasePart* PrimaryPart = nullptr;
+		InstancePointer primarypart{0};
 
 		BasePart* getPrimaryPart() {
 			if (PrimaryPart) return PrimaryPart;
 
-			InstancePointer pointer = std::get<InstancePointer>(this->getCorrectlyProperty(PropertyID::PrimaryPart));
-			BasePart* result = dynamic_cast<BasePart*>(pointer.resolve());
+			BasePart* result = dynamic_cast<BasePart*>(primarypart.resolve());
 
 			PrimaryPart = result;
 			return result;
@@ -35,9 +35,9 @@ class Model : public Instance {
 		Model() : Instance() {
 			//className = "Model";
 			classNames.push_back("Model");
-			setProperty("Name", "Model");
+			setProperty<std::string>(PropertyID::Name, "Model");
 
-			registerProperty(PropertyID::PrimaryPart, InstancePointer::zero());
+			registerProperty(PropertyID::PrimaryPart, &Model::primarypart);
 			this->onOwnerChanged.connect([this](std::optional<Instance*> owner = std::nullopt) {
 				forceChangeOwner(this, owner);
 			});

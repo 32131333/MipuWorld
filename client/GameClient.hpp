@@ -97,17 +97,18 @@ class GameClient {
             if (isUpdatedByServerOrIsMine || isNotOwned) return;
 
             // Если свойство не может синхронизироваться от игрока
-            if (!(i->PropertiesData[key].ownableByPlayer)) return;
+            auto& pdata = i->getPropertyData(key);
+            if (!pdata.ownableByPlayer) return;
 
             long long now = std::chrono::duration_cast<std::chrono::milliseconds>(
 				std::chrono::system_clock::now().time_since_epoch()
 			).count();
-            long long delta = now - i->PropertiesData[key].lastChanged;
+            long long delta = now - pdata.lastChanged;
 
 
-            if (delta < 100 && !i->PropertiesData[key].cannotBeDirty) { // Если долбят часто
-                i->PropertiesData[key].isStreaming = true;
-                i->PropertiesData[key].isStramingEarlyWent = false;
+            if (delta < 100 && !pdata.cannotBeDirty) { // Если долбят часто
+                pdata.isStreaming = true;
+                pdata.isStramingEarlyWent = false;
                 
                 // Добавляем в очередь на проверку "остывания"
                 dirtyProperties.insert({i, key});
@@ -131,13 +132,8 @@ class GameClient {
                 Instance* i = pair.first;
                 PropertyID key = pair.second;
 
-                auto it = i->PropertiesData.find(key);
-                if (it == i->PropertiesData.end()) {
-                    // Аномалия
-                    continue;
-                } 
+                auto& propdata = i->getPropertyData(key);
 
-                PropertyData& propdata = it->second;
                 if (!clearly) {
                     // Если свойство не транслируется или уже улетело ненадежным пакетом
 
@@ -147,13 +143,11 @@ class GameClient {
                     propdata.isStramingEarlyWent = true;
                 }
 
-                auto& prop = i->getCorrectlyProperty(key);
-                if (prop.valueless_by_exception()) continue;
 
                 // Записываем данные в буфер пакета
                 b.write(i->InstanceID); // uint64_t
                 b.write((uint8_t)key);
-                writePropertyValue(b, prop, propdata.type);
+                BinaryPropertyWR::writeProperty(b, i, propdata);
 
                 processed.push_back(pair);
                 writes++;
@@ -188,13 +182,16 @@ class GameClient {
             while (it != dirtyProperties.end()) {
                 Instance* i = it->first;
                 PropertyID key = it->second;
+
+                
+                auto& pdata = i->getPropertyData(key);
         
-                long long delta = now - i->PropertiesData[key].lastChanged;
+                long long delta = now - pdata.lastChanged;
         
                 if (delta > 200) { // Объект "остыл" (не менялся 200мс)
-                    if (i->PropertiesData[key].isStreaming) {
+                    if (pdata.isStreaming) {
                         // Шлем ФИНАЛЬНЫЙ Reliable пакет, чтобы зафиксировать состояние                        
-                        i->PropertiesData[key].isStreaming = false;
+                        pdata.isStreaming = false;
                         //handleMyOwnInstanceServerMutation(i, key);
                         reliableProperties.insert({i, key});
                     }
@@ -209,7 +206,7 @@ class GameClient {
             if (!i) return;
 
             // Убираем все свойства этого конкретного объекта из очереди
-            for (auto const& [key, p] : i->getPropertiesName()) {
+            for (auto const& [key, p] : i->getPropertiesData()) {
                 dirtyProperties.erase({i, key});
                 reliableProperties.erase({i, key});
             }
@@ -271,9 +268,8 @@ class GameClient {
                 // Мне придется над этим думать т.к. я переделал впринципе пакет
                 uint64_t instanceID = 0;
                 PropertyID property = PropertyID::Name;
-                PropertyValue newValue = nullptr;
 
-                Instance* i = nullptr;
+                Instance* i;
 
                 while (!b.isEndedOrBroken()) {
                     try {
@@ -282,19 +278,13 @@ class GameClient {
                         if (!i) return;
 
                         property = (PropertyID)b.read<uint8_t>();
-                                
-                        // Вот тут нам надо как-то узнать тип
-                        // Ладно, тогда мы вручную достаем получаемый тип
-                        if (i) {
-                            StrictPropertyType p = i->PropertiesData[property].type;
-                            //if (p == StrictPropertyType::String) std::cout << "[Client] Got a value" << std::endl;
-                            newValue = readPropertyValue(b, p);
-                        }
+                        
+                        auto& p = i->getPropertyData(property);
                                 
                                 
                                 
                         bool canReplicate = true;
-                        if (i->PropertiesData[property].ownableByPlayer && i->OwnerID == LocalPlayer->InstanceID) {
+                        if (p.ownableByPlayer && i->OwnerID == LocalPlayer->InstanceID) {
                             canReplicate = false;
                         }
 
@@ -304,8 +294,7 @@ class GameClient {
                             << ". Known type: "
                             << magic_enum::enum_name(i->PropertiesData[property].type);*/
 
-                        //if (std::holds_alternative<std::string>(newValue)) std::cout << "[Client] Got a value" << std::endl;
-                        if (canReplicate) i->setProperty(property, newValue, true, true, "sync");
+                        if (canReplicate) BinaryPropertyWR::readProperty(b, i, property, p);
                     } catch(const std::exception& err) {
                         std::cerr << "[Client] Oh!! I got a error during the instance mutation resolving: " << err.what() << std::endl;
                     }
@@ -389,14 +378,15 @@ class GameClient {
             this->LocalPlayer->onPropertyChanged.connect([this](PropertyID key, const std::string& whoami) {
                 if (this->LocalPlayer->InstanceID != Root->si->PlayerID) return;
                 std::cout << "[Client] We're updated!!" << std::endl;
+
                 if (key == PropertyID::Character) {
-                    InstancePointer& p = std::get<InstancePointer>(LocalPlayer->getCorrectlyProperty(key));
+                    Player* player = static_cast<Player*>(LocalPlayer);
 
                     std::cout << "[Client] Wow. We got Character" << std::endl;
-                    std::cout << "[Client] I am now physical " << std::to_string(p.InstanceID) << std::endl;
+                    std::cout << "[Client] I am now physical " << std::to_string(player->character.InstanceID) << std::endl;
                     this->CameraInstance->setProperty(PropertyID::Mode, (int)PlayerCameraMode::Orbital);
 
-                    this->CameraInstance->setProperty(PropertyID::PinnedTo, InstancePointer{p.InstanceID});
+                    this->CameraInstance->setProperty(PropertyID::PinnedTo, InstancePointer{player->character.InstanceID});
                 }
             });
         }
@@ -485,9 +475,9 @@ class GameClient {
             // asstsMngr по-умолчаниб local
             
             this->OutputOptions->onPropertyChanged.connect([this](const PropertyID& type, const std::string& whoami) {
+                ClientOutputOptions* cuo = static_cast<ClientOutputOptions*>(this->OutputOptions);
                 if (type == PropertyID::Camera) {
-                    auto a = std::get<InstancePointer>(this->OutputOptions->getCorrectlyProperty(PropertyID::Camera));
-                    Instance* resolved = a.resolve();
+                    Instance* resolved = cuo->camera.resolve();
                     if (resolved) {
                         this->CameraInstance = static_cast<PlayerCamera*>(resolved);
                     }

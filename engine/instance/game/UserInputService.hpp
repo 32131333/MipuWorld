@@ -30,11 +30,11 @@ class UserInputService : public Instance {
         
         Signal<const std::string&, bool> onKeyInput;
 
-
+        InstancePointer camera{0};
         UserInputService() : Instance() {
             classNames.push_back("UserInputService");
 
-            registerProperty(PropertyID::Camera, InstancePointer::zero());
+            registerProperty(PropertyID::Camera, &UserInputService::camera);
 
             destroyable = false;
             saveable = false;
@@ -61,8 +61,7 @@ class UserInputService : public Instance {
             onMouseMove.fire(newX, newY, nX, nY);
 
             if (isMouseButtonPressed((uint8_t)3)) {
-                InstancePointer& CameraID = std::get<InstancePointer>((*this)[PropertyID::Camera]);
-                Instance* Camera = CameraID.resolve();
+                Instance* Camera = camera.resolve();
 
                 //std::cout << "[System] " << std::to_string(CameraID.InstanceID) << " " << Camera << std::endl;
 

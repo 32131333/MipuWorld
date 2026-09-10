@@ -70,42 +70,42 @@ class GameServer {
             Instance* World = InstanceFactory::getInstance().create("World");
             //std::cout << "Creating Part" << std::endl;
             Instance* BasePlate = InstanceFactory::getInstance().create("Part");
-            BasePlate->setProperty("CFrame", CFrame{{0, -30, 0}, {0,0,0}});
-            BasePlate->setProperty("Size", Vec3{1024, 60, 1024});
-            BasePlate->setProperty("Color", Color4{255, 255, 255, 255});
-            BasePlate->setProperty("Anchored", true);
+            BasePlate->setProperty(PropertyID::CFrame, CFrame{{0, -30, 0}, {0,0,0}});
+            BasePlate->setProperty(PropertyID::Size, Vec3{1024, 60, 1024});
+            BasePlate->setProperty(PropertyID::Color, Color4{255, 255, 255, 255});
+            BasePlate->setProperty(PropertyID::Anchored, true);
             World->appendChild(*BasePlate);
             DreamModel->appendChild(*World);
 
 
             Instance* p1 = InstanceFactory::getInstance().create("Part");
-            p1->setProperty("CFrame", CFrame{0, 250, 110, {0, 0, 0}});
-            p1->setProperty("Color", Color4{168, 166, 50});
-            p1->setProperty("Size", Vec3{30, 30, 30});
+            p1->setProperty(PropertyID::CFrame, CFrame{0, 250, 110, {0, 0, 0}});
+            p1->setProperty(PropertyID::Color, Color4{168, 166, 50});
+            p1->setProperty(PropertyID::Size, Vec3{30, 30, 30});
 
             Instance* p2 = InstanceFactory::getInstance().create("Part");
-            p2->setProperty("CFrame", CFrame{-20, 100, 120, {0, 0, 0}});
-            p2->setProperty("Color", Color4{255, 0, 76});
-            p2->setProperty("Size", Vec3{10, 10, 10});
-            p2->setProperty("Shape", 2);
+            p2->setProperty(PropertyID::CFrame, CFrame{-20, 100, 120, {0, 0, 0}});
+            p2->setProperty(PropertyID::Color, Color4{255, 0, 76});
+            p2->setProperty(PropertyID::Size, Vec3{10, 10, 10});
+            p2->setProperty(PropertyID::Shape, 2);
             
             Instance* p3 = InstanceFactory::getInstance().create("Part");
-            p3->setProperty("CFrame", CFrame{10, 75, 105, {0, 0, 0}});
-            p3->setProperty("Color", Color4{255, 0, 208});
-            p3->setProperty("Size", Vec3{10, 10, 10});
-            p3->setProperty("Shape", 1);
+            p3->setProperty(PropertyID::CFrame, CFrame{10, 75, 105, {0, 0, 0}});
+            p3->setProperty(PropertyID::Color, Color4{255, 0, 208});
+            p3->setProperty(PropertyID::Size, Vec3{10, 10, 10});
+            p3->setProperty(PropertyID::Shape, 1);
 
             Instance* p4 = InstanceFactory::getInstance().create("MeshPart");
-            p4->setProperty("Asset", "asset://can.glb");
-            p4->setProperty("CFrame", CFrame{10, 10, 10, {0, 0, 0}});
-            p4->setProperty("Color", Color4{255, 0, 208});
-            p4->setProperty("Size", Vec3{0.5, 0.5, 0.5});
+            p4->setProperty(PropertyID::Asset, "asset://can.glb");
+            p4->setProperty(PropertyID::CFrame, CFrame{10, 10, 10, {0, 0, 0}});
+            p4->setProperty(PropertyID::Color, Color4{255, 0, 208});
+            p4->setProperty(PropertyID::Size, Vec3{0.5, 0.5, 0.5});
 
             Instance* p5 = InstanceFactory::getInstance().create("MeshPart");
-            p5->setProperty("Asset", "asset://test.glb");
-            p5->setProperty("CFrame", CFrame{10, 10, 20, {0, 0, 0}});
-            p5->setProperty("Color", Color4{255, 255, 255});
-            p5->setProperty("Size", Vec3{20, 20, 20});
+            p5->setProperty(PropertyID::Asset, "asset://test.glb");
+            p5->setProperty(PropertyID::CFrame, CFrame{10, 10, 20, {0, 0, 0}});
+            p5->setProperty(PropertyID::Color, Color4{255, 255, 255});
+            p5->setProperty(PropertyID::Size, Vec3{20, 20, 20});
             //Instance* p4 = InstanceFactory::getInstance().create("Part");
             //p4->setProperty("CFrame", CFrame{10, 1000, 105, {0, 0, 0}});
             //p4->setProperty("Color", Color4{255, 0, 208});
@@ -113,10 +113,10 @@ class GameServer {
             //p4->setProperty("Mass", 10.0f);
 
             Instance* p6 = InstanceFactory::getInstance().create("Part");
-            p6->setProperty("CFrame", CFrame{-100, 300, -100, {0, 120, 0}});
-            p6->setProperty("Color", Color4{20, 20, 60});
-            p6->setProperty("Size", Vec3{300, 20, 60});
-            p6->setProperty("Shape", 4);
+            p6->setProperty(PropertyID::CFrame, CFrame{-100, 300, -100, {0, 120, 0}});
+            p6->setProperty(PropertyID::Color, Color4{20, 20, 60});
+            p6->setProperty(PropertyID::Size, Vec3{300, 20, 60});
+            p6->setProperty(PropertyID::Shape, 4);
 
 
             World->appendChild(*p1);
@@ -188,7 +188,6 @@ class GameServer {
             if (packetID == ClientPacketType::REPLICATE_INSTANCE_MUTATION) {
                 uint64_t instanceID = 0;
                 PropertyID property = PropertyID::Name;
-                PropertyValue newValue = nullptr;
 
                 Instance* i;
 
@@ -196,24 +195,16 @@ class GameServer {
                     try {
                         instanceID = b.read<uint64_t>();
                         i = Instance::findInstanceByID(instanceID);
-
-                        // Она вернёт nullptr, еслио объекта не существует или был удалён
                         if (!i) return;
 
                         property = (PropertyID)b.read<uint8_t>();
-                                
-                        // Вот тут нам надо как-то узнать тип
-                        // Ладно, тогда мы вручную достаем получаемый тип
-                        if (i) {
-                            StrictPropertyType p = i->PropertiesData[property].type;
-                            //if (p == StrictPropertyType::String) std::cout << "[Client] Got a value" << std::endl;
-                            newValue = readPropertyValue(b, p);
-                        }
+                        
+                        auto& p = i->getPropertyData(property);
                                 
                                 
                                 
                         bool canReplicate = false;
-                        if (i->PropertiesData[property].ownableByPlayer && i->OwnerID == playerObj->InstanceID) {
+                        if (p.ownableByPlayer && i->OwnerID == playerObj->InstanceID) {
                             canReplicate = true;
                         }
 
@@ -223,31 +214,12 @@ class GameServer {
                             << ". Known type: "
                             << magic_enum::enum_name(i->PropertiesData[property].type);*/
 
-                        //if (std::holds_alternative<std::string>(newValue)) std::cout << "[Client] Got a value" << std::endl;
-                        if (canReplicate) i->setProperty(property, newValue, true, false, "sync");
+                        if (canReplicate) BinaryPropertyWR::readProperty(b, i, property, p);
                     } catch(const std::exception& err) {
                         std::cerr << "[Server] Oh!! I got a error during the instance mutation resolving(client): " << err.what() << std::endl;
                     }
                 }
             }
-            
-            
-            
-            /*if (packetID == ClientPacketType::REPLICATE_INSTANCE_MUTATION && playerObj != nullptr) {
-                std::string InstanceID = data["InstanceID"];
-                PropertyID Key = data["Key"];
-                PropertyValue newValue = string_to_property(data["NewValue"]);
-
-                try {
-                    Instance& i = DreamModel->getInstanceByID(InstanceID);
-
-                    bool isReplicateable = i.PropertiesData[Key].ownableByPlayer;
-
-                    if (i.getOwner() == playerObj && isReplicateable) {
-                        i.setProperty(Key, newValue, true, false, "sync");
-                    }
-                } catch (...) {}
-            }*/
         }
 
         void handleDisconnect(ENetPeer* peer) {
@@ -291,7 +263,7 @@ class GameServer {
             if (!i) return;
 
             // Убираем все свойства этого конкретного объекта из очереди
-            for (auto const& [key, p] : i->getPropertiesName()) {
+            for (auto const& [key, p] : i->getPropertiesData()) {
                 dirtyProperties.erase({i, key});
                 reliableProperties.erase({i, key});
             }
@@ -335,38 +307,30 @@ class GameServer {
             broadcastPacket(ServerPacketType::INSTANCE_CREATE, b.buffer);
         }
 
-        /*void handleOnInstanceMutation(Instance* i, std::string key) {
-            nlohmann::json j;
-            j["InstanceID"] = i->InstanceID;
-            j["Key"] = key;
-            j["NewValue"] = property_to_json((*i)[key]);
-
-            broadcastPacket(ServerPacketType::INSTANCE_MUTATION, j.dump(), i->isPropertyReliable(key));
-        }*/
 
         void handleOnInstanceMutation(Instance* i, PropertyID key, std::string whoami = "idk") {
             if (i->local) return;
 
+            auto& pdata = i->getPropertyData(key);
+
             long long now = std::chrono::duration_cast<std::chrono::milliseconds>(
 				std::chrono::system_clock::now().time_since_epoch()
 			).count();
-            long long delta = now - i->PropertiesData[key].lastChanged;
+            long long delta = now - pdata.lastChanged;
 
             ENetPeer *peerOwn = nullptr;
             if (i->Owner && connectedPlayersByInstance.count(i->Owner)) {
                 peerOwn = connectedPlayersByInstance[i->Owner];
             }
 
-            if (delta < 100 && !i->PropertiesData[key].cannotBeDirty) { // Если долбят часто
-                i->PropertiesData[key].isStreaming = true;
-                i->PropertiesData[key].isStramingEarlyWent = false;
-                //broadcastPacket(ServerPacketType::INSTANCE_MUTATION, j.dump(), false, peerOwn); // Unreliable
+            if (delta < 100 && !pdata.cannotBeDirty) { // Если долбят часто
+                pdata.isStreaming = true;
+                pdata.isStramingEarlyWent = false;
         
                 // Добавляем в очередь на проверку "остывания"
                 dirtyProperties.insert({i, key});
             } else {
                 // Обычное редкое изменение
-                //broadcastPacket(ServerPacketType::INSTANCE_MUTATION, j.dump(), true, peerOwn); // Reliable
                 reliableProperties.insert({i, key});
             }
         }
@@ -395,13 +359,17 @@ class GameServer {
                 // если какие-нибудь свойства постоянно обновлялись(например, позиия CFrame)
                 // Однако, я наконец-то нашёл софт для отслеживания SegFault
                 // им стал... оператор индекса (operator[]) у хэш-мапа
-                auto it = i->PropertiesData.find(key);
+                /*auto it = i->PropertiesData.find(key);
                 if (it == i->PropertiesData.end()) {
                     // Аномальный случай
                     continue;
-                } 
+                }
+                    
+                
+                PropertyData& propdata = it->second;*/
 
-                PropertyData& propdata = it->second;
+                auto& propdata = i->getPropertyData(key);
+
                 if (!clearly) {
                     // Если свойство не транслируется или уже улетело ненадежным пакетом
 
@@ -411,13 +379,12 @@ class GameServer {
                     propdata.isStramingEarlyWent = true;
                 }
 
-                auto& prop = i->getCorrectlyProperty(key);
-                if (prop.valueless_by_exception()) continue; // Аномалия: variant оказался valueless
-
                 // Записываем данные в буфер пакета
                 b.write(i->InstanceID);
                 b.write((uint8_t)key);
-                writePropertyValue(b, prop, propdata.type);
+                BinaryPropertyWR::writeProperty(b, i, propdata); 
+
+
 
                 processed.push_back(pair);
                 writes++;
@@ -455,24 +422,16 @@ class GameServer {
                 Instance* i = it->first;
                 PropertyID key = it->second;
         
-                long long delta = now - i->PropertiesData[key].lastChanged;
+                auto& pdata = i->getPropertyData(key);
+                long long delta = now - pdata.lastChanged;
         
                 if (delta > 200) { // Объект "остыл" (не менялся 200мс)
-                    if (i->PropertiesData[key].isStreaming) {
+                    if (pdata.isStreaming) {
                         // Шлем ФИНАЛЬНЫЙ Reliable пакет, чтобы зафиксировать состояние
-
-                        
-                        /*nlohmann::json j;
-                        j["InstanceID"] = i->InstanceID;
-                        j["Key"] = key;
-                        j["NewValue"] = property_to_json((*i)[key]);
-                        
-                        broadcastPacket(INSTANCE_MUTATION, j.dump(), true);*/
-                        //handleOnInstanceMutation(i, key);
 
                         reliableProperties.insert({i, key});
 
-                        i->PropertiesData[key].isStreaming = false;
+                        pdata.isStreaming = false;
                     }
                     it = dirtyProperties.erase(it); // Убираем из очереди на проверку
                 } else {

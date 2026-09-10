@@ -14,181 +14,191 @@
 
 #include "Instance.hpp"
 
-PropertyValue readPropertyValue(BinaryReader& reader, StrictPropertyType type) {
-    switch (type) {
-        case StrictPropertyType::Integer:
-            return reader.read<int>();
 
-        case StrictPropertyType::Float:
-            return reader.read<float>();
 
-        case StrictPropertyType::Bool:
-            return reader.read<uint8_t>() != 0;
 
-        case StrictPropertyType::String:
-            return reader.readString();
 
-        case StrictPropertyType::InstancePointer: {
-            uint64_t InstanceID = reader.read<uint64_t>();
-            return InstancePointer{ InstanceID };
+
+namespace BinaryPropertyWR { // Binary Property Write & Read
+template<class> inline constexpr bool always_false_v = false;
+
+template<typename T>
+T readBinaryDataBy(BinaryReader& reader) {
+    if constexpr (std::is_same_v<T, CFrame>) {
+        float px = reader.read<float>();
+        float py = reader.read<float>();
+        float pz = reader.read<float>();
+
+        float rx = reader.read<float>();
+        float ry = reader.read<float>();
+        float rz = reader.read<float>();
+        float rw = reader.read<float>();
+
+        return CFrame{Vec3{px, py, pz}, Rotation{rx, ry, rz, rw}};
+    } else if constexpr (std::is_same_v<T, Vec3>) {
+        // Трёхмерный вектор
+        float x = reader.read<float>();
+        float y = reader.read<float>();
+        float z = reader.read<float>();
+
+        return Vec3{x,y,z};
+    } else if constexpr (std::is_same_v<T, Rotation>) {
+        // Кватернион, а также близкий родственник четырёхзначного вектора
+        float x = reader.read<float>();
+        float y = reader.read<float>();
+        float z = reader.read<float>();
+        float w = reader.read<float>();
+
+        return Rotation{x,y,z,w};
+    } else if constexpr (std::is_same_v<T, InstancePointer>) {
+        // Передаётся только uint64_t
+        return InstancePointer{ reader.read<uint64_t>() };
+    } else if constexpr (std::is_same_v<T, Color4>) {
+        // Цвет. Близкий родственник четырёхзначного вектора, но не настолько
+        uint8_t fromBytes = reader.read<uint8_t>();
+        if (fromBytes) {
+            // Если пришёл из HEX, лучше передавать, как целые
+            uint8_t r = reader.read<uint8_t>();
+            uint8_t g = reader.read<uint8_t>();
+            uint8_t b = reader.read<uint8_t>();
+            uint8_t a = reader.read<uint8_t>();
+            return Color4{r, g, b, a};
+        } else {
+            float r = reader.read<float>();
+            float g = reader.read<float>();
+            float b = reader.read<float>();
+            float a = reader.read<float>();
+            return Color4::fromFloats(r, g, b, a);
         }
-
-        case StrictPropertyType::BinaryOrText: {
-            uint8_t t = reader.read<uint8_t>();
-            //std::variant<std::vector<uint8_t>, std::string> data;
-
-            switch (t) {
-                case 1:
-                    //std::string data = reader.readString();
-                    return BinaryOrText{t,reader.readString()};
-                    break;
-                case 0:
-                    //std::vector<uint8_t> data = reader.readRawBinary();
-                    return BinaryOrText{t,reader.readRawBinary()};
-                    break;
-            }
-            //return BinaryOrText{t,data};
-        }
+    } /* И обычные типы */ else if constexpr(std::is_same_v<T, std::string>) {
+        // Нормальная строка
+        // Но размером в максимальное значение беззнакового 16-битного числа
         
-        case StrictPropertyType::Vector3: {
-            float x = reader.read<float>();
-            float y = reader.read<float>();
-            float z = reader.read<float>();
-            return Vec3{x, y, z};
-        }
+        return reader.readString();
+    } else if constexpr(std::is_same_v<T, bool>) {
+        // Булеан
+        // Хотя и кодируется буквально одним битом
+        // Но обычно занимает 1 байт
 
-        case StrictPropertyType::CFrame: {
-            float px = reader.read<float>();
-            float py = reader.read<float>();
-            float pz = reader.read<float>();
-            /*float pitch = reader.read<float>();
-            float yaw = reader.read<float>();
-            float roll = reader.read<float>();*/
+        return reader.read<uint8_t>() != 0;
+    } else if constexpr(std::is_same_v<T, int>) {
+        // Или int32_t
+        return reader.read<int>();
+    } else if constexpr(std::is_same_v<T, float>) {
+        return reader.read<float>();
+    } else {
+        static_assert(always_false_v<T>, "readBinaryDataBy: I dont know what is this. Its mean I cant read this type from network packet");
+    }
+    return T{}; // Чтобы компилятор не жаловался
+}
 
-            float rx = reader.read<float>();
-            float ry = reader.read<float>();
-            float rz = reader.read<float>();
-            float rw = reader.read<float>();
 
-            return CFrame{Vec3{px, py, pz}, Rotation{rx, ry, rz, rw}};
-        }
+template<typename T>
+void writePropertyToPacketByType(BinaryPacket& b, const T& prop) {
+    // b.write является шаблонным
+    // но, скорее всего, компилятор сам подберёт тип из шаблонной для шаблонной
 
-        case StrictPropertyType::Rotation: {
-            float x = reader.read<float>();
-            float y = reader.read<float>();
-            float z = reader.read<float>();
-            float w = reader.read<float>();
-            return Rotation{x, y, z, w};
-        }
+    // Базовые типы
+    if constexpr (std::is_same_v<T, int>) b.write<T>(prop);
+    else if constexpr (std::is_same_v<T, float>) b.write(prop);
+    else if constexpr (std::is_same_v<T, bool>) b.write<uint8_t>(prop ? 1 : 0);
+    else if constexpr (std::is_same_v<T, std::string>) b.writeString(prop);
 
-        case StrictPropertyType::Color: {
-            uint8_t fromBytes = reader.read<uint8_t>();
-            if (fromBytes) {
-                uint8_t r = reader.read<uint8_t>();
-                uint8_t g = reader.read<uint8_t>();
-                uint8_t b = reader.read<uint8_t>();
-                uint8_t a = reader.read<uint8_t>();
-                return Color4{r, g, b, a};
-            } else {
-                float r = reader.read<float>();
-                float g = reader.read<float>();
-                float b = reader.read<float>();
-                float a = reader.read<float>();
-                return Color4::fromFloats(r, g, b, a);
-            }
-        }
+    // Типы самого приложения
+    else if constexpr (std::is_same_v<T, InstancePointer>) b.write(prop.InstanceID);
+    else if constexpr (std::is_same_v<T, CFrame>) {
+        b.write(prop.position.x); b.write(prop.position.y); b.write(prop.position.z);
+        b.write(prop.rotation.x); b.write(prop.rotation.y); b.write(prop.rotation.z); b.write(prop.rotation.w);
+    }
+    else if constexpr (std::is_same_v<T, Vec3>) {
+        b.write(prop.x); b.write(prop.y); b.write(prop.z);
+    }
+    else if constexpr (std::is_same_v<T, Rotation>) {
+        b.write(prop.x); b.write(prop.y); b.write(prop.z); b.write(prop.w);
+    }
+    else if constexpr (std::is_same_v<T, Color4>) {
+        b.write<uint8_t>(prop.fromBytes ? 1 : 0);
 
-        default:
-            return nullptr;
+        if (prop.fromBytes) {
+            // Если инициализация пришла из байтов
+            // Ради экономии можно отправить просто байтами числа от 0 до 255
+            uint8_t _r,_g,_b,_a;
+            prop.toBytes(_r,_g,_b,_a);
+            b.write(_r);b.write(_g);b.write(_b);b.write(_a);
+        } else {
+            b.write(prop.r);b.write(prop.g);b.write(prop.b);b.write(prop.a);
+        };
+    }
+    else {
+        static_assert(always_false_v<T>, "writePropertyToPacketByType: I dont know what is this. Its mean I cant write this type to network packet and replicate it");
     }
 }
 
-void writePropertyValue(BinaryPacket& b, const PropertyValue& prop, StrictPropertyType type) {
-    // auto st = magic_enum::enum_name(type);
-    // std::cout << "[System] Converting " << st << " to binary :D" << std::endl;
+// Более высокая абстрация
+void writeProperty(BinaryPacket& b, Instance* i, const PropertyData& data) {
+    const StrictPropertyType& type = data.type;
+
+    // i->getProperty должен вернуть адрес переменной
+    // и без никаких std::get и копирования, прочем
+    // Поэтому в аргументах нужен сам инстанс
+
+    #define WriteAs(Type) \
+        writePropertyToPacketByType(b, *i->getProperty<Type>(data, true)); \
+        break
 
     switch (type) {
-        case StrictPropertyType::Integer: b.write(std::get<int>(prop)); break;
-        case StrictPropertyType::Float:   b.write(std::get<float>(prop)); break;
-        case StrictPropertyType::Bool:    b.write((uint8_t)std::get<bool>(prop)); break;
-        case StrictPropertyType::String:  b.writeString(std::get<std::string>(prop)); break;
-        case StrictPropertyType::InstancePointer: {
-            auto& p = std::get<InstancePointer>(prop);
-            uint64_t id = p.InstanceID;
-            b.write(id);
+        case StrictPropertyType::Integer: WriteAs(int);
+        case StrictPropertyType::Float: WriteAs(float);
+        case StrictPropertyType::Bool: WriteAs(bool);
+        case StrictPropertyType::String: WriteAs(std::string);
+        case StrictPropertyType::CFrame: WriteAs(CFrame);
+        case StrictPropertyType::Vector3: WriteAs(Vec3);
+        case StrictPropertyType::Rotation: WriteAs(Rotation);
+        case StrictPropertyType::Color: WriteAs(Color4);
+        case StrictPropertyType::InstancePointer: WriteAs(InstancePointer);
+        default: {
+            throw std::runtime_error("writeProperty: idk what this is type");
             break;
         }
-        case StrictPropertyType::BinaryOrText: {
-            //std::cout << "[System] Serializing BinaryOrText... ";
-            auto& p = std::get<BinaryOrText>(prop);
-
-            // Я уже полдня пытаюсь отследить ошибку std::get
-            // но самое странное, что я нигде не могу его найти
-            // она... просто меня победила
-            // Я сейчас определил, что краш происходит после вероятной сериализации BinaryOrText
-            // но погоди... всмысле
-
-            // Я попробую отчаянный метод... просто скопировать значение
-            // Потому что у меня больше не получается ничего изменить
-            //auto p = std::get<BinaryOrText>(prop);
-
-            // Это не помогло...
-
-            uint8_t t = p.type;
-            b.write(t);
-
-            switch (t) {
-                case 1:
-                    b.writeString(p.getString());
-                    break;
-                case 0:
-                    b.writeRawBinary(p.getBinary());
-                    break;
-            }
-            //std::cout << "OKAY :33" << std::endl;
-            break; // <- я дебил, я забыл добавить его. я ебанный день пытался найти баг, 
-                    // пока я не скинул код нейросети
-                    // да, такой себе из меня разработчик...
-        }
-        case StrictPropertyType::Vector3: {
-            auto& v = std::get<Vec3>(prop);
-            b.write(v.x); b.write(v.y); b.write(v.z);
-            break;
-        }
-        case StrictPropertyType::CFrame: {
-            auto& cf = std::get<CFrame>(prop);
-            b.write(cf.position.x); b.write(cf.position.y); b.write(cf.position.z);
-            //b.write(cf.rotation.pitch); b.write(cf.rotation.yaw); b.write(cf.rotation.roll);
-            b.write(cf.rotation.x); b.write(cf.rotation.y); b.write(cf.rotation.z); b.write(cf.rotation.w);
-            break;
-        }
-		
-        case StrictPropertyType::Rotation: {
-            auto& d = std::get<Rotation>(prop);
-			b.write(d.x);b.write(d.y);b.write(d.z);b.write(d.w);
-			break;
-		}
-
-        case StrictPropertyType::Color: {
-            auto& d = std::get<Color4>(prop);
-			//b.write(d.r);b.write(d.g);b.write(d.b);b.write(d.a);
-
-            b.write<uint8_t>(d.fromBytes ? 1 : 0);
-
-            if (d.fromBytes) {
-                // Если инициализация пришла из байтов
-                // Ради экономии можно отправить просто байтами числа от 0 до 256
-                uint8_t _r,_g,_b,_a;
-                d.toBytes(_r,_g,_b,_a);
-                b.write(_r);b.write(_g);b.write(_b);b.write(_a);
-            } else {
-                b.write(d.r);b.write(d.g);b.write(d.b);b.write(d.a);
-            };
-
-			break;
-		}
     }
+    
+    #undef WriteAs
 }
+
+void readProperty(BinaryReader& r, Instance* i, const PropertyID& key, const PropertyData& data) {
+    const StrictPropertyType& type = data.type;
+
+    #define ReadAs(Type) \
+        i->setProperty<Type>(key, readBinaryDataBy<Type>(r), true, true, "sync"); \
+        break
+
+    switch (type) {
+        case StrictPropertyType::Integer: ReadAs(int);
+        case StrictPropertyType::Float: ReadAs(float);
+        case StrictPropertyType::Bool: ReadAs(bool);
+        case StrictPropertyType::String: ReadAs(std::string);
+        case StrictPropertyType::CFrame: ReadAs(CFrame);
+        case StrictPropertyType::Vector3: ReadAs(Vec3);
+        case StrictPropertyType::Rotation: ReadAs(Rotation);
+        case StrictPropertyType::Color: ReadAs(Color4);
+        case StrictPropertyType::InstancePointer: ReadAs(InstancePointer);
+        default: {
+            throw std::runtime_error("readProperty: idk what this is type");
+            break;
+        }
+    }
+
+    #undef ReadAs
+}
+}
+
+
+
+
+
+
+
+
 
 Instance* deserializeInstanceRecursive(BinaryReader& reader) {
     // 1. Читаем заголовок объекта
@@ -199,7 +209,7 @@ Instance* deserializeInstanceRecursive(BinaryReader& reader) {
     // 2. Создаем пустой объект нужного класса через фабрику
     Instance* obj = InstanceFactory::getInstance().create(classId, instanceID);
     if (!obj) {
-        std::cout << "[Deserializer] ERROR: Unknown instance id" << std::to_string((uint64_t)classId) << std::endl;
+        std::cout << "[Deserializer] ERROR: Unknown instance class id" << std::to_string((uint16_t)classId) << std::endl;
         return nullptr;
     }
 
@@ -209,13 +219,23 @@ Instance* deserializeInstanceRecursive(BinaryReader& reader) {
     // 3. Считываем и применяем свойства
     uint16_t propertyCount = reader.read<uint16_t>();
     for (uint16_t i = 0; i < propertyCount; ++i) {
-        PropertyID propID = static_cast<PropertyID>(reader.read<uint16_t>());
-        StrictPropertyType propType = static_cast<StrictPropertyType>(reader.read<uint8_t>());
+        /*PropertyID propID = static_cast<PropertyID>(reader.read<uint16_t>());
+        StrictPropertyType propType = static_cast<StrictPropertyType>(reader.read<uint8_t>());*/
 
-        PropertyValue val = readPropertyValue(reader, propType);
+        /*PropertyValue val = readPropertyValue(reader, propType);
         
         // false — чтобы изменение свойств при инициализации мира не пыталось реплицироваться обратно на сервер
-        obj->setProperty(propID, val, true); 
+        obj->setProperty(propID, val, true); */
+
+        // Нулевое доверие
+        // если std::varitant позволял слепо поставить другой тип
+        // К сожалению, здесь нельзя
+        // Хотя клиент заранее всегда знал строгий тип
+        
+        PropertyID propID = static_cast<PropertyID>(reader.read<uint16_t>());
+        const PropertyData& data = obj->getPropertyData(propID);
+
+        BinaryPropertyWR::readProperty(reader, obj, propID, data);
     }
 
     // 4. Рекурсивно считываем и добавляем детей
@@ -243,13 +263,15 @@ void serializeInstanceRecursive(Instance* i, BinaryPacket& b) {
     b.write(i->OwnerID); 
 
     // 3. Свойства
-    auto& props = i->getPropertiesName();
+    auto& props = i->getPropertiesData();
     // Пишем количество свойств. uint16_t хватит за глаза
     b.write((uint16_t)props.size()); 
     
-    for (auto const& [id, value] : props) {
+    for (auto const& [id, data] : props) {
         // Записываем ID свойства (это enum)
         b.write((uint16_t)id); 
+
+        /*
         
         // Записываем ТИП свойства перед значением. 
         // Это КРИТИЧНО для клиента, чтобы он знал, как парсить variant!
@@ -257,6 +279,9 @@ void serializeInstanceRecursive(Instance* i, BinaryPacket& b) {
         b.write((uint8_t)pType); 
 
         writePropertyValue(b, value, pType);
+        */
+
+        BinaryPropertyWR::writeProperty(b, i, data);
     }
 
     // 4. Дети (Рекурсия)
@@ -293,7 +318,29 @@ Instance* dInstance(const nlohmann::json& j) {
     if (j.contains("Properties")) {
         for (auto it = j["Properties"].begin(); it != j["Properties"].end(); ++it) {
             // Используем твою функцию string_to_property из Instance.hpp
-            obj->setProperty(it.key(), string_to_property(it.value()), false);
+            //obj->setProperty(it.key(), string_to_property(it.value()), false);
+
+            #define set(TYPE, Type) \
+                case StrictPropertyType::TYPE: obj->setProperty<Type>(key, string_to_property<Type>(it.value()), false); break
+
+            const auto& keyName = it.key();
+            auto eid = magic_enum::enum_cast<PropertyID>(keyName);
+            if (eid.has_value()) { 
+                const auto& key = eid.value();
+                const auto& propData = obj->getPropertyData(key);
+                switch (propData.type) {
+                    set(CFrame, CFrame);
+                    set(Color, Color4);
+                    set(Vector3, Vec3);
+                    set(Rotation, Rotation);
+                    set(Integer, int);
+                    set(Float, float);
+                    set(Bool, bool);
+                    set(String, std::string);
+                }
+            } 
+            
+            #undef set
         }
     }
     

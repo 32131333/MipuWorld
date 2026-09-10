@@ -271,7 +271,7 @@ public:
                     for (const auto& [name, type] : _bindedProperties) {
                         manager->use(
                             _self,
-                            std::get<std::string>(_self->getCorrectlyProperty(name)),
+                            *_self->getProperty<std::string>(name),
                             type
                         );
                         _isBound = true;
@@ -283,7 +283,7 @@ public:
                     for (const auto& [name, type] : _bindedProperties) {
                         manager->use(
                             _self,
-                            std::get<std::string>(_self->getCorrectlyProperty(name))
+                            *_self->getProperty<std::string>(name)
                         );
                     }
                 }
@@ -298,7 +298,7 @@ public:
                     for (const auto& [name, type] : _bindedProperties) {
                         manager->use(
                             _self,
-                            std::get<std::string>(_self->getCorrectlyProperty(name)),
+                            *_self->getProperty<std::string>(name),
                             type
                         );
                         _isBound = true;
@@ -307,7 +307,7 @@ public:
                     for (const auto& [name, type] : _bindedProperties) {
                         manager->use(
                             _self,
-                            std::get<std::string>(_self->getCorrectlyProperty(name))
+                            *_self->getProperty<std::string>(name)
                         );
                         _isBound = false;
                     }
@@ -320,7 +320,7 @@ public:
             // whoami вообще не нужен, как думаю
             if (_bindedProperties.count(p)) {
                 request(
-                    std::get<std::string>(_self->getCorrectlyProperty(p)),
+                    *_self->getProperty<std::string>(p),
                     _bindedProperties[p]
                 );
             }
@@ -328,7 +328,7 @@ public:
         _self->onBeforePropertyChanged.connect([this](const PropertyID& p, const std::string& whoami) {
             // Функция вызывается еще до готовки перезаписать(если код гарантирует вызов Signal)
             if (_bindedProperties.count(p)) {
-                std::string assetPath = std::get<std::string>(_self->getCorrectlyProperty(p));
+                std::string assetPath = *_self->getProperty<std::string>(p);
                 if (!assetPath.empty()) {
                     release(
                         assetPath
@@ -362,7 +362,7 @@ public:
     // Хорошо. А теперь дай мне реализовать привязку свойств по-своему
     void bindPropertyWithAsset(const PropertyID& propertyName, int type = 0) {
         _bindedProperties[propertyName] = type;
-        std::string s = std::get<std::string>(_self->getCorrectlyProperty(propertyName));
+        std::string s = *_self->getProperty<std::string>(propertyName);
         request(s);
     }
 
@@ -375,7 +375,7 @@ public:
             for (const auto& [name, type] : _bindedProperties) {
                 manager->use(
                     _self,
-                    std::get<std::string>(_self->getCorrectlyProperty(name))
+                    *_self->getProperty<std::string>(name)
                 );
             }
         }

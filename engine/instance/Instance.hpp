@@ -22,6 +22,7 @@
 #include <chrono>
 #include <cstdint>
 #include <memory>
+#include <typeindex>
 
 #include <random>
 #include <sstream>
@@ -39,93 +40,19 @@
 
 #include "../structures/coords.hpp"
 #include "../structures/color.hpp"
-#include "../structures/BinaryOrText.hpp"
 
 #include "../utils/trash.hpp"
 
 #include "InstancePointer.hpp"
 #include "Signal.hpp"
 
-using FunctionRawType = void(*)(); // Если когда-нибудь это станет возможным
-using AnyTypeFunction = std::function<std::any(const std::vector<std::any>&)>;
+template<class> inline constexpr bool always_false_v = false;
 
 using PropertyValue = std::variant<
 	int, float, std::string, bool, std::nullptr_t,
-	Vec3, Rotation, CFrame, Color4, InstancePointer,
-	BinaryOrText
+	Vec3, Rotation, CFrame, Color4, InstancePointer
 >;
-		
-// Функция для конвертации PropertyValue в JSON
-nlohmann::json property_to_json(const PropertyValue& prop) {
-	return std::visit([](auto&& arg) -> nlohmann::json {
-		using T = std::decay_t<decltype(arg)>;
-		if constexpr (std::is_same_v<T, std::string>) {
-			auto j = nlohmann::json::parse("\"" + arg + "\"", nullptr, false, true);
-    
-    		if (j.is_discarded()) {
-        		return nlohmann::json::binary(std::vector<uint8_t>(arg.begin(), arg.end()));
-    		}
-    
-    		return j;
-		}
-		else if constexpr (std::is_same_v<T, int>) return arg;
-		else if constexpr (std::is_same_v<T, float>) return arg;
-		else if constexpr (std::is_same_v<T, bool>) return arg;
-		else if constexpr (std::is_same_v<T, InstancePointer>) {
-			return arg.toString();
-		}
-		else if constexpr (std::is_same_v<T, BinaryOrText>) {
-			// Бинарные данные преобразуются в текст
-			// по похожему на base64 алгоритму 
-
-			// А если это текст...
-			// будет текст
-			return arg.toString();
-		}
-		else if constexpr (std::is_same_v<T, Color4>) {
-			if (arg.fromBytes) return arg.toHEXString();
-			else return arg.toFloatTypeString();
-		}
-		else if constexpr (std::is_same_v<T, Vec3>) {
-			//return {{"x", arg.x}, {"y", arg.y}, {"z", arg.z}};
-			return arg.toString();
-		}
-		else if constexpr (std::is_same_v<T, Rotation>) {
-			//return {{"pitch", arg.pitch}, {"yaw", arg.yaw}, {"roll", arg.roll}};
-			return arg.toString();
-		}
-		else if constexpr (std::is_same_v<T, CFrame>) {
-			//return {
-			//	{"x", arg.position.x}, {"y", arg.position.y}, {"z", arg.position.z},
-			//	{"pitch", arg.rotation.pitch}, {"yaw", arg.rotation.yaw}, {"roll", arg.rotation.roll}
-			//};
-			return arg.toString();
-		}
-		/*else if constexpr (std::is_same_v<T, Instance>) {
-			return "i:"+arg.InstanceID;
-		}*/
-		return nullptr;
-	}, prop);
-};
-
-PropertyValue string_to_property(const nlohmann::json& val) {
-    if (val.is_string()) {
-        std::string s = val.get<std::string>();
-        if (s.starts_with("v:")) return Vec3::fromString(s);
-        if (s.starts_with("r:")) return Rotation::fromString(s);
-        if (s.starts_with("cf:")) return CFrame::fromString(s);
-        if (s.starts_with("#")) return Color4::fromHEXString(s);
-        if (s.starts_with("colfloat:")) return Color4::fromFloatTypeString(s);
-		if (s.starts_with("inst:")) return InstancePointer::fromString(s); // Я не знаю, как это прочитывать
-        if (s.starts_with("binaryortext:")) return BinaryOrText::fromString(s);
-		return s;
-    }
-    if (val.is_number_integer()) return val.get<int>();
-    if (val.is_number_float()) return val.get<float>();
-    if (val.is_boolean()) return val.get<bool>();
-    
-    return nullptr;
-}
+using AnyTypeFunction = std::function<std::any(const std::vector<std::any>&)>;
 
 struct PropertyData {
 	bool canLerp = false;
@@ -136,9 +63,48 @@ struct PropertyData {
 	long long lastChanged = 0;
 	bool isStreaming = false;
 	bool isStramingEarlyWent = false;
-	PropertyValue lerpEnd = nullptr;
+	//PropertyValue lerpEnd = nullptr;
 	bool lerping = false;
+
+	//void* realPointer;
+	std::type_index realType = typeid(int);
+	size_t offset = 0;
+	size_t lerpEndValueOffset = 0;
 };
+
+template<typename T>
+T string_to_property(const nlohmann::json& val) {
+    if (val.is_string()) {
+        std::string s = val.get<std::string>();
+        if constexpr (std::is_same_v<T, Vec3>) return Vec3::fromString(s);
+        else if constexpr (std::is_same_v<T, Rotation>) return Rotation::fromString(s);
+        else if constexpr (std::is_same_v<T, CFrame>) return CFrame::fromString(s);
+		else if constexpr (std::is_same_v<T, Color4>) {
+	        if (s.starts_with("#")) return Color4::fromHEXString(s);
+    	    if (s.starts_with("colfloat:")) return Color4::fromFloatTypeString(s);
+		}
+		else if constexpr (std::is_same_v<T, InstancePointer>) return InstancePointer::fromString(s);
+		else if constexpr (std::is_same_v<T, std::string>) return s;
+    }
+	else {
+		if constexpr (std::is_same_v<T, int>) {
+			if (val.is_number_integer()) return val.get<int>();
+			return 0;
+		}
+		else if constexpr (std::is_same_v<T, float>) {
+			if (val.is_number_float()) return val.get<float>();
+			return 0.f;
+		}
+		else if constexpr (std::is_same_v<T, bool>) {
+			if (val.is_boolean()) return val.get<bool>();
+			return false;
+		}
+	}
+
+	// Если ничто не удовлетворено...
+	// Я не знаю, что делать
+	return T{};
+}
 
 struct SideInfo {
 	uint8_t Side = 0;
@@ -146,10 +112,48 @@ struct SideInfo {
 };
 
 class Instance {
+	private:
+		nlohmann::json property_data_to_json(Instance* i, PropertyID key, const PropertyData& prop) const {
+			#define mkToString(Type) \
+				return i->getProperty<Type>(key, true)->toString()
+			#define doNot(Type) \
+				return *i->getProperty<Type>(key, true)
+	
+			switch (prop.type) {
+				case StrictPropertyType::CFrame: mkToString(CFrame);
+				case StrictPropertyType::Rotation: mkToString(Rotation);
+				case StrictPropertyType::Vector3: mkToString(Vec3);
+				case StrictPropertyType::InstancePointer: mkToString(InstancePointer);
+				case StrictPropertyType::Color: {
+					Color4& col = *i->getProperty<Color4>(key);
+			
+					if (col.fromBytes) return col.toHEXString();
+					else return col.toFloatTypeString();
+				}
+				case StrictPropertyType::Integer: doNot(int);
+				case StrictPropertyType::Float: doNot(float);
+				case StrictPropertyType::Bool: doNot(bool);
+				case StrictPropertyType::String: {
+					std::string& arg = *i->getProperty<std::string>(key);
+					auto j = nlohmann::json::parse("\"" + arg + "\"", nullptr, false, true);
+    
+		    		if (j.is_discarded()) {
+		        		return nlohmann::json::binary(std::vector<uint8_t>(arg.begin(), arg.end()));
+		    		}
+    
+		    		return j;
+				}
+				default:
+					return nullptr;
+			}
+
+			#undef mkToString
+			#undef doNot
+		};
 	protected:
-		std::unordered_map<PropertyID, PropertyValue> RegisteredProperties;
 		std::unordered_map<std::string, SoRawSignal*> SignalRegistry;
 		std::unordered_map<std::string, AnyTypeFunction> anyRegisteredMethods;
+		/*std::unordered_map<PropertyID, PropertyValue> RegisteredProperties;
 
 
 		void registerProperty(PropertyID Name, PropertyValue defaultValue, PropertyData data = PropertyData{}) {
@@ -179,7 +183,7 @@ class Instance {
 			} else {
 				throw std::out_of_range("Property ID doesnt exists");
 			}
-		}
+		}*/
 
 
 		/*
@@ -205,25 +209,41 @@ class Instance {
 
 
 
+		template<class> inline constexpr bool always_false_v = false;
+
+		template <typename T>
+		constexpr StrictPropertyType determinePropertyType() {
+		    if constexpr (std::is_same_v<T, std::string>) return StrictPropertyType::String;
+		    else if constexpr (std::is_same_v<T, float>) return StrictPropertyType::Float;
+		    else if constexpr (std::is_same_v<T, int>) return StrictPropertyType::Int;
+		    else if constexpr (std::is_same_v<T, bool>) return StrictPropertyType::Bool;
+		    else if constexpr (std::is_same_v<T, Vec3>) return StrictPropertyType::Vec3;
+		    else if constexpr (std::is_same_v<T, CFrame>) return StrictPropertyType::CFrame;
+		    else if constexpr (std::is_same_v<T, Color4>) return StrictPropertyType::Color;
+		    else if constexpr (std::is_same_v<T, InstancePointer>) return StrictPropertyType::InstancePointer;
+		    else {
+		        // Вернёт ошибку ещё на этапе компиляции
+				// Либо полный ноль :p
+		        static_assert(always_false_v<T>, "Instance: Unsupported property type");
+		        return StrictPropertyType::Null; 
+		    }
+		}
+
 		template<typename ClassType, typename T>
-		registerProperty(const PropertyID& Name, T ClassType::* memberOffset, PropertyData data = PropertyData{}) {
-			StrictPropertyType determinedType = StrictPropertyType::Null;
-			
-			if constexpr (std::is_same_v<T, std::string>) determinedType = StrictPropertyType::String;
-			else if constexpr (std::is_same_v<T, float>) determinedType = StrictPropertyType::Float;
-			else if constexpr (std::is_same_v<T, int>) determinedType = StrictPropertyType::Int;
-			else if constexpr (std::is_same_v<T, bool>) determinedType = StrictPropertyType::Bool;
-			else if constexpr (std::is_same_v<T, Vec3>) determinedType = StrictPropertyType::Vec3;
-			else if constexpr (std::is_same_v<T, CFrame>) determinedType = StrictPropertyType::CFrame;
-			else if constexpr (std::is_same_v<T, Color4>) determinedType = StrictPropertyType::Color;
-			else if constexpr (std::is_same_v<T, InstancePointer>) determinedType = StrictPropertyType::InstancePointer;
-			else throw std::runtime_error("Instance in initialization: Unsupported property type");
+		void registerProperty(const PropertyID& Name, T ClassType::* memberOffset, PropertyData data = PropertyData{}) {
+			constexpr StrictPropertyType determinedType = determinePropertyType<T>();
 
 		    data = std::move(data);
 
+
+
+
 			data.type = determinedType; // Важен для сетевой репликации и проверок некоторых вещей
-			data.realType = typeid(T);// Сохраняет реальный тип, т.к. в структуру запишется сырой адрес void*
-			data.realPointer = static_cast<void*>(addr);
+			data.realType = std::type_index(typeid(T));
+
+			data.offset = static_cast<std::size_t>(
+    			reinterpret_cast<std::uintptr_t>(&(reinterpret_cast<ClassType const volatile*>(0)->*memberOffset))
+			);
 
 			auto it = std::lower_bound(PropertiesData.begin(), PropertiesData.end(), Name,
     			[](const auto& element, const PropertyID& value) {
@@ -231,40 +251,97 @@ class Instance {
 			    }
 			);
 
-			getOffsetPtr = [this]() -> void* {
-		        ClassType* castedObj = static_cast<ClassType*>(this);
-		        return static_cast<void*>(&(castedObj->*memberOffset));
-		    };
 
 			PropertiesData.insert(it, {Name, std::move(data)});
 		}
 
+
+		PropertyData getPropertyData(const PropertyID& Name) {
+			auto it = std::lower_bound(PropertiesData.begin(), PropertiesData.end(), Name,
+    			[](const auto& element, const PropertyID& value) {
+			        return element.first < value;
+			    }
+			);
+				
+			if (it != PropertiesData.end() && it->first == Name) {
+				return it->second;
+			}
+
+			throw std::out_of_range("Property doesnt exists");
+		}
+
 		template<typename T>
-		T* getProperty(const PropertyID& Name, bool dontlerping = false) {
+		T* getProperty(const PropertyData& data, bool dontlerping = false) {
+			if (std::type_index(typeid(T)) != data.realType) throw std::runtime_error("Instance: Incorrect property type");
+
+			if (data.lerping && data.canLerp && dontlerping) {
+				// Без интерполяции. Если интерполируется, возвращается конечное значение из структуры
+				return &std::get<T>(data.lerpEnd);
+			}
+
+			return reinterpret_cast<T*>(reinterpret_cast<uint8_t*>(this) + data.offset);
+		}
+
+		template<typename T>
+		T* getProperty(const PropertyID& Name, bool lerping) {
+			const auto& data = getPropertyData(Name);
+			return getProperty<T>(data, lerping);
+		}
+
+		*/
+
+		std::vector<std::pair<PropertyID, PropertyData>> PropertiesData;
+
+		template <typename T>
+		constexpr StrictPropertyType determinePropertyType() {
+		    if constexpr (std::is_same_v<T, std::string>) return StrictPropertyType::String;
+		    else if constexpr (std::is_same_v<T, float>) return StrictPropertyType::Float;
+		    else if constexpr (std::is_same_v<T, int>) return StrictPropertyType::Integer;
+		    else if constexpr (std::is_same_v<T, bool>) return StrictPropertyType::Bool;
+		    else if constexpr (std::is_same_v<T, Vec3>) return StrictPropertyType::Vector3;
+		    else if constexpr (std::is_same_v<T, CFrame>) return StrictPropertyType::CFrame;
+		    else if constexpr (std::is_same_v<T, Color4>) return StrictPropertyType::Color;
+		    else if constexpr (std::is_same_v<T, InstancePointer>) return StrictPropertyType::InstancePointer;
+		    else {
+		        // Вернёт ошибку ещё на этапе компиляции
+				// Либо полный ноль :p
+		        static_assert(always_false_v<T>, "Instance: Unsupported property type");
+		        return StrictPropertyType::Null; 
+		    }
+		}
+
+		template<typename ClassType, typename T>
+		void registerProperty(const PropertyID& Name, T ClassType::* memberOffset, PropertyData data = PropertyData{}, T ClassType::* lerpEndMemberOffset = nullptr) {
+			constexpr StrictPropertyType determinedType = determinePropertyType<T>();
+
+		    data = std::move(data);
+
+
+
+
+			data.type = determinedType; // Важен для сетевой репликации и проверок некоторых вещей
+			data.realType = std::type_index(typeid(T));
+
+			data.offset = static_cast<std::size_t>(
+    			reinterpret_cast<std::uintptr_t>(&(reinterpret_cast<ClassType const volatile*>(0)->*memberOffset))
+			);
+
+			if (lerpEndMemberOffset != nullptr) {
+				data.canLerp = true;
+				data.lerpEndValueOffset = static_cast<size_t>(
+					reinterpret_cast<std::uintptr_t>(&(reinterpret_cast<ClassType const volatile*>(0)->*lerpEndMemberOffset))
+				);
+			}
+
 			auto it = std::lower_bound(PropertiesData.begin(), PropertiesData.end(), Name,
     			[](const auto& element, const PropertyID& value) {
 			        return element.first < value;
 			    }
 			);
 
-			if (it != PropertiesData.end() && it->first == id) {
-				if (typeid(T) != data.realType) throw std::runtime_error("Instance: Incorrect property type");
 
-				const auto& data = it->second;
-				if (data.lerping && data.canLerp && dontlerping) {
-					// Без интерполяции. Если интерполируется, возвращается конечное значение из структуры
-					return &std::get<T>(data.lerpEnd);
-				}
-
-				void* rawPtr = data.getVariablePtr(obj);
-				return static_cast<T*>(rawPtr);
-			}
-			throw std::out_of_range("Property doesnt exists");
+			PropertiesData.insert(it, {Name, std::move(data)});
 		}
-		// Нужен и с std::variant со своим PropertyValue для других задач, но я это потом достану остатки из кода
-		*/
-
-
 
 		void registerSignal(const std::string& Name, SoRawSignal* s) {
 			SignalRegistry[Name] = s;
@@ -329,7 +406,7 @@ class Instance {
 
 
 
-		std::unordered_map<PropertyID, PropertyData> PropertiesData;
+		//std::unordered_map<PropertyID, PropertyData> PropertiesData;
 		std::vector<Instance*> children;
 		std::vector<std::string> classNames;
 
@@ -369,10 +446,13 @@ class Instance {
 		/*std::string hllo() {
 			return "Hewwo world :3!!";
 		}*/
+
+		std::string name = "Instance";
+
 		Instance() {
 			classNames.push_back("Instance");
-			
-			registerProperty("Name", std::string("Instance"));
+
+			registerProperty(PropertyID::Name, &Instance::name);
 
 			registerSignal("onPropertyChanged", static_cast<SoRawSignal*>(&onPropertyChanged));
 			registerSignal("onBeforePropertyChanged", static_cast<SoRawSignal*>(&onBeforePropertyChanged));
@@ -395,6 +475,41 @@ class Instance {
 			// Это сделано т.к. класс ещё не успевает приобретать своё айди
 			Instance::InstancesByID[this->InstanceID] = this;
 		}
+
+
+		PropertyData& getPropertyData(const PropertyID& Name) {
+			auto it = std::lower_bound(PropertiesData.begin(), PropertiesData.end(), Name,
+    			[](const auto& element, const PropertyID& value) {
+			        return element.first < value;
+			    }
+			);
+				
+			if (it != PropertiesData.end() && it->first == Name) {
+				return it->second;
+			}
+
+			throw std::out_of_range("Property doesnt exists");
+		}
+
+		template<typename T>
+		T* getProperty(const PropertyData& data, bool dontLerping = false) {
+			if (std::type_index(typeid(T)) != data.realType) throw std::runtime_error("Instance: Incorrect property type");
+
+			if (dontLerping && data.canLerp) {
+				T* result = reinterpret_cast<T*>(reinterpret_cast<uint8_t*>(this) + data.lerpEndValueOffset);
+				return result;
+			}
+
+			T* result = reinterpret_cast<T*>(reinterpret_cast<uint8_t*>(this) + data.offset);
+			return result;
+		}
+
+		template<typename T>
+		T* getProperty(const PropertyID& Name, bool dontLerping = false) {
+			const auto& data = getPropertyData(Name);
+			return getProperty<T>(data);
+		}
+
 
 		std::any callAny(const std::string& funcName, const std::vector<std::any>& args) {
 			auto it = anyRegisteredMethods.find(funcName);
@@ -464,7 +579,7 @@ class Instance {
 			return this->getOwner()->InstanceID == iid.value();
 		}
 
-		bool isA(std::string className) const {
+		bool isA(const std::string& className) const {
 			//return this->classNames.count(className) > 0;
 		    auto it = std::find(this->classNames.begin(), this->classNames.end(), className);
 
@@ -484,20 +599,20 @@ class Instance {
 			return this->isAncestorOf(other);
 		}
 
-		Instance* findFisrtChild(std::string Name) {
+		Instance* findFisrtChild(const std::string& Name) {
 			for (Instance* a : children) {
-				if (std::get<std::string>(a->getCorrectlyProperty(PropertyID::Name)) == Name) return a;
+				if (this->name == Name) return a;
 			}
 			return nullptr;
 		}
-		Instance* findFirstChildWhichIsA(std::string Name) {
+		Instance* findFirstChildWhichIsA(const std::string& Name) {
 			for (Instance* a : children) {
 				if (a->isA(Name)) return a;
 			}
 			return nullptr;
 		}
 
-		Instance* getParentUntilIsA(std::string className) {
+		Instance* getParentUntilIsA(const std::string& className) {
 			Instance* current = this->Parent;
 			while (current != nullptr) {
 				if (current->isA(className)) {
@@ -604,22 +719,27 @@ class Instance {
 			throw std::out_of_range("Instance not found :<");
         }
 
-		bool propertyExists(PropertyID key) const {
-			return this->RegisteredProperties.count(key) > 0;
-		}
-		// фаллбэк
-		bool propertyExists(const std::string& key) const {
-			auto result = magic_enum::enum_cast<PropertyID>(key);
-			if (result.has_value()) {
-				return propertyExists(result.value());
-			} else {
-				throw std::out_of_range("Property ID doesnt exists");
+		/*bool propertyExists(PropertyID key) const {
+			try {
+				this->getPropertyData(key);
+				return true;
+			} catch(...) {
+				return false;
 			}
-		}
+		}*/
 
-		const std::unordered_map<PropertyID, PropertyValue>& getPropertiesName() { return this->RegisteredProperties; };
-		bool setProperty(PropertyID key, PropertyValue value, bool f = true, bool l = false, const std::string& whoami = "idk") {
-			if (!propertyExists(key)) return false;
+		const std::vector<std::pair<PropertyID, PropertyData>>& getPropertiesData() { return this->PropertiesData; };
+
+		template<typename T>
+		void setProperty(PropertyID key, T value, bool f = true, bool l = false, const std::string& whoami = "idk") {
+			auto& data = getPropertyData(key);
+			T* ptr = getProperty<T>(data);
+
+			T* leptr = nullptr;
+			if (data.canLerp) {
+				leptr = getProperty<T>(data, true);
+			}
+			
 
 			if (f) {
 				onBeforePropertyChanged.fire(key, whoami);
@@ -630,18 +750,25 @@ class Instance {
 					current = current->Parent;
 				}
 			}
-			
-			if (l && PropertiesData[key].canLerp) {
-				PropertiesData[key].lerping = true;
-				PropertiesData[key].lerpEnd = value;
+
+#if defined(CLIENT)
+			if (l && data.canLerp) {
+				data.lerping = true;
+				*leptr = value;
 			} else {
-				if (PropertiesData[key].lerping) {
-					PropertiesData[key].lerping = false;
-					PropertiesData[key].lerpEnd = nullptr;
-				};
-				this->RegisteredProperties[key] = value;
+				if (data.lerping) {
+					data.lerping = false;
+				}
+				*ptr = value;
+				if (leptr != nullptr) *leptr = value;
 			}
-			
+#else
+			// Для сервера.
+			// Интерполяция будет лишней нагрузкой, поэтому достаточно применить сами данные
+			*ptr = value;
+			if (leptr != nullptr) *leptr = value;
+#endif
+
 			if (f) {
 				onPropertyChanged.fire(key, whoami);
 				onPropertyLerping.fire(key);
@@ -654,90 +781,15 @@ class Instance {
 			}
 
 
-			this->PropertiesData[key].lastChanged = std::chrono::duration_cast<std::chrono::milliseconds>(
+			data.lastChanged = std::chrono::duration_cast<std::chrono::milliseconds>(
 				std::chrono::system_clock::now().time_since_epoch()
 			).count();
-			
-			return true;
-		}
-		// фаллбэк
-		bool setProperty(const std::string& key, PropertyValue value, bool f = true, bool l = false, const std::string& whoami = "idk") {
-			auto result = magic_enum::enum_cast<PropertyID>(key);
-			if (result.has_value()) {
-				return setProperty(result.value(), value, f, l, whoami);
-			} else {
-				throw std::out_of_range("Property ID doesnt exists");
-			}
 		}
 
-		PropertyValue& getCorrectlyProperty(PropertyID key) {
-			if (!propertyExists(key)) throw std::out_of_range("Propetry not found :<");
-			return this->RegisteredProperties[key];
+		inline void setProperty(PropertyID key, const char* value, bool f = true, bool l = false, const std::string& whoami = "idk") {
+			return setProperty<std::string>(key, value ? value : "", f, l, whoami);
 		}
 		
-		// фаллбэк
-		PropertyValue& getCorrectlyProperty(const std::string& key) {
-			auto result = magic_enum::enum_cast<PropertyID>(key);
-			if (result.has_value()) {
-				return getCorrectlyProperty(result.value());
-			} else {
-				throw std::out_of_range("Property ID doesnt exists");
-			}
-		}
-		
-		PropertyValue& operator[](PropertyID key) {
-			if (!propertyExists(key)) throw std::out_of_range("Propetry not found :<");
-			if (PropertiesData[key].lerping) return PropertiesData[key].lerpEnd;
-			return this->RegisteredProperties[key];
-		}
-		// фаллбэк
-		PropertyValue& operator[](const std::string& key) {
-			auto result = magic_enum::enum_cast<PropertyID>(key);
-			if (result.has_value()) {
-				return (*this)[result.value()];
-			} else {
-				throw std::out_of_range("Property ID doesnt exists");
-			}
-		}
-
-
-		// Другая версия получения свойства
-		PropertyValue* getVariantProperty(PropertyID key, bool getIfLerping = true, bool failIfNotExists = true) {
-			if (!propertyExists(key)) {
-				if (failIfNotExists) {
-					throw std::out_of_range("Propetry not found :<");
-				}
-				return nullptr;
-			}
-
-			PropertyValue* v = &this->RegisteredProperties[key];
-			// Крч, если значения нету или отсутствует, лучше заранее объявлять, как nullptr
-			// иначе тут может быть ваще случайный мусор, приводящий к Segmentation Fault
-
-			// Хотя тут лучше сократить и заранее написать адрес
-
-			if (getIfLerping && PropertiesData[key].lerping) {
-				v = &PropertiesData[key].lerpEnd;
-			}
-
-			return v;
-		}
-
-		
-		// C++ онли апи
-		template<typename A>
-		A& getProperty(PropertyID key, bool getIfLerping = true) {
-			auto* v = getVariantProperty(key, getIfLerping, true);
-
-			if (auto* val = std::get_if<A>(*v)) {
-				return *val;
-    		} else {
-        		// Если там не строка или пустота — программа не упадет
-				std::string_view a = magic_enum::enum_name(key);
-				std::cerr << "[System] Wait... The " << a << " property of " << classNames.back() << " isn't a correct type..." << std::endl;
-				throw std::runtime_error("Instance Properties: Incorrect type");
-    		}
-		}
 		
 		// Сериализация(JSON)
 		nlohmann::json toJSON() {
@@ -748,15 +800,12 @@ class Instance {
 			j["OwnerID"] = this->OwnerID;
 			
 			// Свойства экземпляра в JSON
-			for (auto const& [name, value] : RegisteredProperties) {
-				std::string_view NameStr = magic_enum::enum_name(name);
+			for (auto const& [key, data] : PropertiesData) {
+				std::string_view NameStr = magic_enum::enum_name(key);
+
 				//if (!NameStr) continue;
 				try {
-					if (PropertiesData[name].lerping) {
-						j["Properties"][NameStr] = property_to_json(PropertiesData[name].lerpEnd);
-					} else {
-						j["Properties"][NameStr] = property_to_json(value);
-					}
+					j["Properties"][NameStr] = property_data_to_json(this, key, data);
 				} catch(const std::exception& ex) {
 					j["Properties"][NameStr] = std::string("[ Exception: ")
 							 + ex.what() + 
@@ -772,16 +821,6 @@ class Instance {
 			
 			return j;
 		}
-
-
-
-
-
-		/*void _trash() {
-			if (trashed) return;
-			trashed = true;
-			getGarbage().push(this);
-		}*/
 
 		void destroy() {
 			if (destroying) return;
@@ -802,54 +841,45 @@ class Instance {
 			//if (d) delete this;
 			getGarbage().push_back(this);
 		}
-		void destroy(bool d) {
-			// Фолбэк
-			// функция больше не содержит аргументов
-			return destroy();
-		}
 
 		virtual void update(float dt) {
+			#define INTERPOLATED(Type, RealType) \
+				case StrictPropertyType::Type: { \
+					bool tooClose = false; \
+					\
+					RealType* d = getProperty<RealType>(data); \
+					RealType* end = getProperty<RealType>(data, true); \
+					\
+					RealType interpolated = d->lerp(*end, alpha); \
+					\
+					tooClose = (interpolated - *end).length() <= 0.01; \
+					\
+					*d = interpolated; \
+					\
+					if (tooClose) { \
+						*d = *end; \
+						data.lerping = false; \
+					} \
+					\
+					onPropertyLerping.fire(name);\
+					break; \
+				} 
+
+#if defined(CLIENT)	
     		for (auto& [name, data] : PropertiesData) {
         		if (data.canLerp && data.lerping) {
-					//std::cout << "[System] Lerping something :b" << std::endl;
-        		    // Берем текущее значение и цель
-        		    auto& current = RegisteredProperties[name];
-    	    	    auto& target = data.lerpEnd;
-
-					bool tooClose = false;
-
 					float alpha = 1.0f - exp(-5.0f * dt);
-					if (std::holds_alternative<Vec3>(target)) {
-						this->RegisteredProperties[name] = 
-							std::get<Vec3>(current)
-								.lerp(std::get<Vec3>(target), alpha);
-						tooClose = (
-							std::get<Vec3>(this->RegisteredProperties[name])
-							-
-							std::get<Vec3>(target)
-						).length() <= 0.01;
-					}
-					if (std::holds_alternative<CFrame>(target)) {
-						this->RegisteredProperties[name] = 
-							std::get<CFrame>(current)
-								.lerp(std::get<CFrame>(target), alpha);
-						tooClose = (
-							std::get<CFrame>(this->RegisteredProperties[name]).position
-							-
-							std::get<CFrame>(target).position
-						).length() <= 0.01;
-					}
 
-					if (tooClose) {
-						this->RegisteredProperties[name] = data.lerpEnd;
-						data.lerping = false;
-						data.lerpEnd = nullptr;
+					switch (data.type) {
+						INTERPOLATED(Vector3, Vec3)
+						INTERPOLATED(CFrame, CFrame)
 					}
-
-
-					onPropertyLerping.fire(name);
     		    }
     		}
+#endif
+			
+			#undef INTERPOLATED
+			
     		// Рекурсия по детям
     		for (auto child : children) child->update(dt);
 		}

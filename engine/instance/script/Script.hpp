@@ -8,7 +8,6 @@
 
 #include "../Instance.hpp"
 #include "../../scripting/LuaSolVM.hpp"
-#include "../../structures/BinaryOrText.hpp"
 
 class Script : public Instance {
     protected:
@@ -34,9 +33,14 @@ class Script : public Instance {
     public:
         uint8_t state = 0;
 
+        bool enabled = true;
+        int side = 0;
+
+        std::string code = "";
+
         Script() : Instance() {
 			classNames.push_back("Script");
-			setProperty("Name", "Script");
+			setProperty<std::string>(PropertyID::Name, "Script");
 
 
             PropertyData d;
@@ -44,20 +48,20 @@ class Script : public Instance {
 
             registerProperty(
                 PropertyID::Content,
-                BinaryOrText::zero(),
+                &Script::code,
                 std::move(d)
             );
             // Я такое узнал. В отличии от ванильного Lua, 
             // LuaJIT сделал байт-код кроссплатформенным
             // Единственное различие это только в режиме (GC64 или 32-битный)
 
-            registerProperty(PropertyID::Enabled, true);
-            registerProperty(PropertyID::Side, 0);
+            registerProperty(PropertyID::Enabled, &Script::enabled);
+            registerProperty(PropertyID::Side, &Script::side);
 
             //VM = LuaSolVM();
 
             onPropertyChanged.connect([this](PropertyID p, const std::string& whoami) {
-                if (p == PropertyID::Content && whoami != "event") {
+                if ((p == PropertyID::Content || p == PropertyID::Side) && whoami != "event") {
                     state = 0;
                 }
             });
@@ -66,7 +70,6 @@ class Script : public Instance {
         void scriptTick(float dt) {
             if (!VM.ready) return;
 
-            bool enabled = std::get<bool>(getCorrectlyProperty(PropertyID::Enabled));
             if (!enabled || VM.ended) {
                 return;
             }
@@ -97,71 +100,23 @@ class Script : public Instance {
             
             SideInfo* si = whoami();
 
-            // Главные маркеры того, что скрипт должен работать
-            int side = std::get<int>(getCorrectlyProperty(PropertyID::Side));
-            bool enabled = std::get<bool>(getCorrectlyProperty(PropertyID::Enabled));
 
-
-            if (state == 2) {
+            if (state == 1) {
                 // Инициализирован
                 // Тик самого скрипта
                 if (si->Side == side) scriptTick(dt);
                 return;
             }
-
-            //std::cout << "[System] BinaryOrText + Script test: 1";
-            BinaryOrText& data = std::get<BinaryOrText>(getCorrectlyProperty(PropertyID::Content));
-
-            uint8_t ContentType = 0;
-            std::vector<uint8_t>* ByteCodeBuffer = nullptr;
-            std::string* RawTextCode = nullptr;
-
-            bool isEmpty = false;
-            if (data.type == 0) {
-                //std::cout << "2";
-                // Бинарник
-                ByteCodeBuffer = &data.getBinary();
-                isEmpty = ByteCodeBuffer->size() == 0;
-            } else {
-                //std::cout << "3";
-                ContentType = 1;
-                RawTextCode = &data.getString();
-                isEmpty = RawTextCode->empty();
-            }
             
-            // Должен быть активен как раз для меня
-            // Ну или если контент пустой, нету смысла проверять его
-            bool isShouldActiveForMe = 
-                side == si->Side
-                &&
-                enabled
-                &&
-                isEmpty;
-            
-            if (ContentType == 1) {
-                // Текст
-                // Сервер преобразовывает его в байт-код
-                // чтобы отослать клиенту
+            if (state == 0 && si->Side == side) {
+                VM.readyFromString(code);
 
-                // Опустошаем свойство
-                // Но для начала скопируем код, чтобы после очищения не было так тихо
-                if (si->Side != side) return;
-
-                std::string copied = *RawTextCode;
-
-#if defined(SERVER)
+/*#if defined(SERVER)
                 // Некая защита от полного копирования сцены
-                setProperty(PropertyID::Content, BinaryOrText::zero(), true, false, "event");
-#endif
-
-                VM.readyFromString(copied);
+                setProperty(PropertyID::Content, "", true, false, "event");
+#endif*/
                 onReady();
-                state = 2;
-            } else {
-                // Уже готов к использованию
-                // VM.loadCode(*ByteCodeBuffer, true);
-                std::cerr << "[System] !! Cannot load script from byte-code for security !!" << std::endl;
-                state = 2;
+                state = 1;
             }
         }
 };

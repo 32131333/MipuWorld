@@ -13,7 +13,7 @@ mpJtWorld* setupMpJtWorld(Instance* i, Instance* asstsMngr, Instance* whoami = n
         std::cout << "[System] Initialized class" << std::endl;
         w->whoami = whoami;
         //Worlds[i] = w;
-        w->mpSetGravity(std::get<Vec3>(i->getCorrectlyProperty(PropertyID::Gravity)));
+        w->mpSetGravity(*i->getProperty<Vec3>(PropertyID::Gravity));
 
         AssetManager* am = dynamic_cast<AssetManager*>(asstsMngr);
         am->onAssetUse.connect([i, w, am](const std::string& n, bool u) {
@@ -24,7 +24,7 @@ mpJtWorld* setupMpJtWorld(Instance* i, Instance* asstsMngr, Instance* whoami = n
 
         i->onPropertyChanged.connect([i, w](PropertyID key, const std::string& whoami) {
             if (key == PropertyID::Gravity) {
-                w->mpSetGravity(std::get<Vec3>(i->getCorrectlyProperty(PropertyID::Gravity)));
+                w->mpSetGravity(*i->getProperty<Vec3>(PropertyID::Gravity));
             }
         });
 
@@ -66,7 +66,6 @@ mpJtWorld* setupMpJtWorld(Instance* i, Instance* asstsMngr, Instance* whoami = n
             }
         };
         i->_onChildMoved.connect([i, handleOnWorldChMoved](Instance* ch, std::string state) {
-            //std::cout << "[System] Oh! Is a " << std::get<std::string>(ch->getCorrectlyProperty("Name")) << " :P" << std::endl;
             handleOnWorldChMoved(ch, state, handleOnWorldChMoved);
         });
 

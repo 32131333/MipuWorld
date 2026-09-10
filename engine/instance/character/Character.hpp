@@ -12,20 +12,18 @@
 
 class Character : public Instance {
     public:
-        bool dead = false;
+        float walkspeed = 16.f;
+        float runmultipler = 10.f;
+        float jumppower = 16.f;    
+
         Character() : Instance() {
             classNames.push_back("Character");
             setProperty(PropertyID::Name, "Character");
-
-            registerProperty(PropertyID::Health, 100.0f);
-            registerProperty(PropertyID::MaxHealth, 100.0f);
-
-            registerProperty(PropertyID::RegenerationSpeed, 0.1f);
             
-            registerProperty(PropertyID::WalkSpeed, 16.0f);
-            registerProperty(PropertyID::RunSpeedMultipler, 10.0f);
+            registerProperty(PropertyID::WalkSpeed, &Character::walkspeed);
+            registerProperty(PropertyID::RunSpeedMultipler, &Character::runmultipler);
 
-            registerProperty(PropertyID::JumpPower, 16.0f);
+            registerProperty(PropertyID::JumpPower, &Character::jumppower);
         }
         void walk(Vec3 dir, bool jumping = false) {
             Instance* RawModel = this->getParentUntilIsA("Model");
@@ -40,17 +38,15 @@ class Character : public Instance {
 
 
             if (jumping) {
-                Vec3 vel = std::get<Vec3>(part->getCorrectlyProperty("Velocity"));
+                const Vec3& vel = part->velocity;
                 if (std::abs(vel.y) < 0.01f) {
-                    dir.y += std::get<float>(this->getCorrectlyProperty("JumpPower"));
+                    dir.y += jumppower;
                 };
             }
             part->fireOnAny(std::string("imp;")+dir.toString());
         }
         void update(float dt) override {
             Instance::update(dt);
-            //return;
-            if (this->dead) return;
 
             SideInfo* inf = this->whoami();
             Instance* owner = this->getOwner();
@@ -65,20 +61,17 @@ class Character : public Instance {
 
             
             if (owner) {
-                InstancePointer& PlayerControlling = std::get<InstancePointer>(owner->getCorrectlyProperty(PropertyID::Character));
-                if (RawModel->InstanceID != PlayerControlling.InstanceID) {
+                InstancePointer* PlayerControlling = owner->getProperty<InstancePointer>(PropertyID::Character);
+                if (RawModel->InstanceID != PlayerControlling->InstanceID) {
                     return;
                 }
             }
 
             // Передвижение
+            float WalkSpeed=walkspeed;
+            float JumpPower=jumppower;
 
-            float WalkSpeed = std::get<float>(this->getCorrectlyProperty("WalkSpeed"));
-            float RunSpeedMultipler = std::get<float>(this->getCorrectlyProperty("RunSpeedMultipler"));
-
-            float JumpPower = std::get<float>(this->getCorrectlyProperty("JumpPower"));
-
-            if (WalkSpeed == 0 && JumpPower == 0) return;
+            if (walkspeed == 0 && jumppower == 0) return;
 
             Instance* Root = this->getRoot();
             if (!Root) return;
@@ -87,7 +80,8 @@ class Character : public Instance {
             Instance* RawUserInputService = Root->findFirstChildWhichIsA("UserInputService");
             if (!Camera || !RawUserInputService) return;
 
-            CFrame cf = std::get<CFrame>(Camera->getCorrectlyProperty("CFrame"));
+            Transformable* tfcam = static_cast<Transformable*>(Camera);
+
             UserInputService* uis = dynamic_cast<UserInputService*>(RawUserInputService);
 
             /*Vec3 dirF = Vec3::fromRotation({0, cf.rotation.yaw, 0});
@@ -95,7 +89,7 @@ class Character : public Instance {
             dirF.y = 0.0f;*/
             
             // Направление взгляда без учета наклона по вертикали (проекция на плоскость XZ)
-            Vec3 forward = rotateVector(cf.rotation, {0.0f, 0.0f, -1.0f}); // или {0, 0, 1} в зависимости от вашей оси Z
+            Vec3 forward = rotateVector(tfcam->cf.rotation, {0.0f, 0.0f, -1.0f}); // или {0, 0, 1} в зависимости от вашей оси Z
             Vec3 dirF{ forward.x, 0.0f, forward.z };
 
             // Нормализуем, если камера смотрела строго вверх/вниз
@@ -118,7 +112,7 @@ class Character : public Instance {
             if (uis->isKeyPressed("A")) moveDir -= dirR; 
             moveDir = moveDir.normalized();
 
-            if (uis->isKeyPressed("Left Shift")) WalkSpeed *= RunSpeedMultipler;
+            if (uis->isKeyPressed("Left Shift")) WalkSpeed *= runmultipler;
 
             moveDir = moveDir * WalkSpeed;
 
@@ -128,20 +122,5 @@ class Character : public Instance {
                 walk(moveDir, jumping);
             }*/
             walk(moveDir, jumping);
-
-            
-            // Здоровье
-            /*float rg = std::get<float>(getCorrectlyProperty("RegenerationSpeed"));
-            float h = std::get<float>(getCorrectlyProperty("Health"));
-            float hm = std::get<float>(getCorrectlyProperty("MaxHealth"));
-
-            if (h <= 0) {
-                this->dead = true;
-                return;
-            }
-
-            if (rg > 0 && hm>h) {
-                setProperty("Health", std::max(h+rg*dt, hm), "update");
-            }*/
         }
 };
