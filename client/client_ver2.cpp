@@ -27,7 +27,7 @@
 extern Instance* CRASH_HANDLER_ROOT_POINTER;
 
 typedef std::unordered_map<std::string, ImportedToMipuWorldModel> ImportedModelsMap;
-typedef std::unordered_map<std::string, std::vector<Mesh>> MeshMap;
+//typedef std::unordered_map<std::string, std::vector<Mesh>> MeshMap;
 
 const int WIDTH = 800;
 const int HEIGHT = 450;
@@ -36,8 +36,10 @@ bool isInstancingSupported;
 
 int drawableWidth, drawableHeight;
 
-MeshMap Meshes;
+//MeshMap Meshes;
+
 ImportedModelsMap ImportedModels;
+std::vector<Mesh> GeometricalPrimitives;
 
 #include "idk/shaderloader.hpp"
 
@@ -208,7 +210,7 @@ int main(int argc, char* argv[]) {
     std::cout << "[Client] isInstancingSupported is " << (isInstancingSupported ? "true" : "false") << std::endl;
 
     PosColorVertex::init();
-    Meshes["Primitive"] = initiliazePrimitives();
+    initiliazePrimitives(GeometricalPrimitives);
     initQuad();
     initializeUniformHandle();
 

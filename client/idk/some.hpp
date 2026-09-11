@@ -74,6 +74,9 @@ struct PosTexCoordVertex {
 };
 bgfx::VertexLayout PosTexCoordVertex::ms_layout;
 
+
+
+struct ImportedToMipuWorldModel; // Опережающее объявление
 struct Mesh {
     bgfx::VertexBufferHandle vert = BGFX_INVALID_HANDLE;
     bgfx::IndexBufferHandle indx = BGFX_INVALID_HANDLE;
@@ -88,6 +91,8 @@ struct Mesh {
     std::unordered_set<uint16_t> skinningIndices;
     uint16_t maxSkinningIndice;
     int skinIndex = -1;
+
+    ImportedToMipuWorldModel* importedModelParent = nullptr;
 
     template <size_t N, size_t M>
     static Mesh create(const PosColorVertex (&vertices)[N], const uint16_t (&indices)[M]) {
@@ -181,8 +186,7 @@ void initQuad() {
 }
 
 
-std::vector<Mesh> initiliazePrimitives() {
-    std::vector<Mesh> result;
+void initiliazePrimitives(std::vector<Mesh>& result) {
     const float PI = std::numbers::pi_v<float>;
 
     /* По старому порядку, работает всё так:
@@ -421,8 +425,6 @@ std::vector<Mesh> initiliazePrimitives() {
         coneIndices.push_back(baseCenterIdx + i);
     }
     result.push_back(Mesh::create(coneVerts, coneIndices));
-
-    return result;
 }
 
 
@@ -691,7 +693,9 @@ static void processNode(
     const tinygltf::Model& model,
     int nodeIdx,
     const glm::mat4& parentTransform,
-    std::vector<Mesh>& loadedMeshes) 
+    std::vector<Mesh>& loadedMeshes,
+    ImportedToMipuWorldModel* parent
+) 
 {
     if (nodeIdx < 0 || nodeIdx >= static_cast<int>(model.nodes.size())) return;
     std::unordered_map<int, bgfx::TextureHandle> texturesByIndex; // Кэш при использовании одинаковых индексов
@@ -921,6 +925,8 @@ static void processNode(
             newMesh.maxSkinningIndice = maxSkinningIndice;
             newMesh.skinningIndices = std::move(skinningIndices);
 
+            newMesh.importedModelParent = parent;
+
             // Текстура
             if (primitive.material >= 0 && primitive.material < static_cast<int>(model.materials.size())) {
                 const auto& mat = model.materials[primitive.material];
@@ -986,7 +992,7 @@ static void processNode(
 
     // Рекурсивно идем в дочерние ноды, передавая текущую матрицу как родительскую
     for (int childIdx : node.children) {
-        processNode(model, childIdx, globalTransform, loadedMeshes);
+        processNode(model, childIdx, globalTransform, loadedMeshes, parent);
     }
 }
 
@@ -1019,7 +1025,7 @@ ImportedToMipuWorldModel ImportGLTF(const std::vector<std::byte>& data) {
         const auto& scene = model.scenes[sceneIdx];
         
         for (int rootNodeIdx : scene.nodes) {
-            processNode(model, rootNodeIdx, glm::mat4(1.0f), result.meshes);
+            processNode(model, rootNodeIdx, glm::mat4(1.0f), result.meshes, &result);
         }
     }
 

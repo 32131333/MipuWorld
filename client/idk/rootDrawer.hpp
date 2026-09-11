@@ -24,7 +24,7 @@
 #include "../../engine/structures/color.hpp"
 #include "../../engine/structures/coords.hpp"
 
-extern MeshMap Meshes;
+//extern MeshMap Meshes;
 extern ImportedModelsMap ImportedModels;
 
 
@@ -42,6 +42,8 @@ extern bgfx::IndexBufferHandle s_quadIB;
 extern int drawableWidth, drawableHeight;
 extern bool isInstancingSupported;
 
+extern std::vector<Mesh> GeometricalPrimitives;
+
 std::vector<BaseLight*> lights;
 std::vector<Instance*> transparency;
 
@@ -57,10 +59,14 @@ struct InstanceInfo {
     float transform[16];
     float color[4];
 };
-std::unordered_map<Mesh*, std::vector<Instance*>> Instancing;
-std::unordered_map<Mesh*, std::vector<Instance*>> TInstancing;
-//std::unordered_map<Instance*, glm::mat4> cachedWorldTransformByInstances;
-std::unordered_map<Mesh*, ImportedToMipuWorldModel*> ModelByMeshes;
+
+
+using InstancingInstanceEntity = std::pair<Mesh*, Instance*>;
+std::vector<InstancingInstanceEntity> Instancing;
+std::vector<InstancingInstanceEntity> TInstancing;
+
+
+
 
 void setPartDrawState(bool a = false, bool t = false, bool deepthOnly = false) {
     if (deepthOnly) {
@@ -129,7 +135,7 @@ void DrawPart(Instance* Part, bool t = false, int vid = 0, bgfx::ProgramHandle* 
 
     if (Part->isA("MeshPart") && ImportedModels.count(*Part->getProperty<std::string>(PropertyID::Asset))) {
         MeshPart* mp = static_cast<MeshPart*>(p);
-        std::string assetName = mp->asset;
+        const std::string& assetName = mp->asset;
 
         auto& mdl = ImportedModels.at(assetName);
         auto& meshes = mdl.meshes;
@@ -145,9 +151,8 @@ void DrawPart(Instance* Part, bool t = false, int vid = 0, bgfx::ProgramHandle* 
         setPartDrawState(true, t, d);
 
         // А вот здесь совсем примитивные (Part и BasePart)
-        auto& primitives = Meshes.at("Primitive");
-        int i = primitiveType >= primitives.size() ? 0 : primitiveType;
-        primitives[i].set(true, false);
+        int i = primitiveType >= GeometricalPrimitives.size() ? 0 : primitiveType;
+        GeometricalPrimitives[i].set(true, false);
         
         bgfx::submit(vid, *shdr);
     }
@@ -155,6 +160,7 @@ void DrawPart(Instance* Part, bool t = false, int vid = 0, bgfx::ProgramHandle* 
 
 void InstancePart(Instance* Part) {
     std::vector<Mesh*> usingMeshes;
+    
     BasePart* p = static_cast<BasePart*>(Part);
 
     Color4& color = p->color;
@@ -163,32 +169,33 @@ void InstancePart(Instance* Part) {
     
     if (p->isA("MeshPart") && ImportedModels.count(*Part->getProperty<std::string>(PropertyID::Asset))) {
         MeshPart* mp = static_cast<MeshPart*>(p);
-        std::string assetName = mp->asset;
+        const std::string& assetName = mp->asset;
 
         auto& mdl = ImportedModels.at(assetName);
         auto& meshes = mdl.meshes;
         for(size_t i = 0; i < meshes.size(); ++i) {
             auto* ptr = &meshes[i];
-            ModelByMeshes[ptr] = &mdl;
             usingMeshes.push_back(ptr);
         }
     } else {
         int& primitiveType = p->shape;
         
-        auto& primitives = Meshes.at("Primitive");
-        int i = primitiveType >= primitives.size() ? 0 : primitiveType;
+        int i = primitiveType >= GeometricalPrimitives.size() ? 0 : primitiveType;
 
-        usingMeshes.push_back(&primitives[i]);
+        usingMeshes.push_back(&GeometricalPrimitives[i]);
     }
 
     // Вторая фаза
     for (auto* mesh : usingMeshes) {
-        if (!t) { Instancing[mesh].push_back(Part); }
-        else TInstancing[mesh].push_back(Part);
+        if (!t) Instancing.push_back({mesh, Part});
+        else TInstancing.push_back({mesh, Part});
     }
 }
 
-
+void resortInstancing() {
+    std::sort(Instancing.begin(), Instancing.end());
+    std::sort(TInstancing.begin(), TInstancing.end());
+}
 
 
 /*
@@ -196,7 +203,6 @@ void InstancePart(Instance* Part) {
 САМАЯ ГОРЯЧАЧ ТОЧКА ЦИКЛА (тика)
 ЭТА ФУНКЦИЯ ВЫЗЫВАЕТ НУ ОЧЕНЬ НИЗКУЮ ПРОИЗВОДИТЕЛЬНОСТЬ
 
-*/
 glm::mat4 getTrasnform(Instance* i) {
     Transformable* TransformableInstance = static_cast<Transformable*>(i);
     return TransformableInstance->getMatrix();
@@ -210,10 +216,9 @@ void generateBoneMapForInstancing(bool t) {
     for (const auto& [m, Instances] : CurrentInstancing) {
         if (!m->hasSkinning || Instances.empty()) continue;
 
-        auto it = ModelByMeshes.find(m);
-        if (it == ModelByMeshes.end()) continue;
+        auto* mdl = m->importedModelParent;
+        if (mdl == nullptr) return;
 
-        auto* mdl = it->second;
         if (m->skinIndex >= static_cast<int>(mdl->skeletons.size())) continue;
 
         const auto& skeleton = mdl->skeletons.at(m->skinIndex);
@@ -280,7 +285,72 @@ bgfx::TextureHandle* getBoneMapForInstancing(Mesh* whoami) {
     }
     return nullptr;
 }
+    */
 
+
+void DrawInstancing(bool t, int vid = 0, bgfx::ProgramHandle* shdrPtr = nullptr, bool d = false) {
+    bgfx::ProgramHandle* shdr = shdrPtr;
+    if (!shdr) {
+        if (!t) {
+            shdr = &shaderProgram;
+        } else {
+            shdr = &transparencyProgram;
+        }
+    }
+
+    const auto& CurrentInstancing = t ? TInstancing : Instancing;
+    const uint32_t MAX_BATCH_SIZE = 16384;
+
+    Mesh* currentMesh;
+
+    uint32_t fromindx = 0;
+
+    while (fromindx < CurrentInstancing.size()) {
+        currentMesh = CurrentInstancing[fromindx].first;
+        uint32_t size = 0;
+
+        while ((fromindx + size) < CurrentInstancing.size() && 
+               CurrentInstancing[fromindx + size].first == currentMesh && 
+               size < MAX_BATCH_SIZE) 
+        {
+            size++;
+        }
+
+        bool isPrimitive = currentMesh->importedModelParent != nullptr;
+        setPartDrawState(!isPrimitive, t, d);
+
+        // Теперь известно fromindx - где заканчивается список
+        // И size - размер, до начала
+        bgfx::InstanceDataBuffer idb;
+        bgfx::allocInstanceDataBuffer(&idb, size, sizeof(InstanceInfo));
+        InstanceInfo* inst = (InstanceInfo*)idb.data;
+
+        // Заполняем буффер инстансинга крч
+        for (uint32_t i = 0; i < size; i++) {
+            BasePart* Part = static_cast<BasePart*>(CurrentInstancing[fromindx+i].second);
+            
+            std::memcpy(inst[i].transform, glm::value_ptr(Part->getMatrix()), sizeof(float) * 16);
+
+            // Цвет. Просто копирование
+            Part->color.copy(inst[i].color);
+
+
+            inst[i].transform[3]  = Part->emissive;  // i_data0.w
+            inst[i].transform[7]  = Part->roughness; // i_data1.w
+            inst[i].transform[11] = Part->specular;  // i_data2.w
+            inst[i].transform[15] = Part->metalness; // i_data3.w
+        }
+        currentMesh->set(true, false); // Временно без карты костей
+
+        bgfx::setInstanceDataBuffer(&idb);
+
+        bgfx::submit(vid, *shdr);
+
+        fromindx += size;
+    }
+}
+
+/*
 void DrawInstancing(Mesh* m, bool t, int vid = 0, bgfx::ProgramHandle* shdrPtr = nullptr, bool d = false) {
     auto& CurrentInstancing = t ? TInstancing : Instancing;
     if (!CurrentInstancing.count(m)) return;
@@ -290,11 +360,9 @@ void DrawInstancing(Mesh* m, bool t, int vid = 0, bgfx::ProgramHandle* shdrPtr =
 
     // Вот тут проблема: кастомные меши и примитивы имеют разные направления (CW, CCW)
     //bool p = Meshes.at("Primitive").count(m) != 0; // std::vector поддерживает? Судя по всему, нет
-    const auto& primitives = Meshes.at("Primitive");
+    const auto& primitives = GeometricalPrimitives;
     // Ищем, принадлежит ли текущий меш к примитивам (сравниваем адреса)
-    bool isPrimitive = std::any_of(primitives.begin(), primitives.end(), [m](const Mesh& prim) {
-        return &prim == m;
-    });
+    bool isPrimitive = m->importModelParent != nullptr;
 
     setPartDrawState(isPrimitive, t, d);
 
@@ -349,7 +417,7 @@ void DrawInstancing(Mesh* m, bool t, int vid = 0, bgfx::ProgramHandle* shdrPtr =
         
         processed += currentBatchSize;
     }
-}
+}*/
 
 
 void DrawLighting(Instance* L) {
@@ -412,10 +480,12 @@ void DrawWorld(Instance* World, Instance* ch = nullptr, int vid = 0, bgfx::Progr
             _ch = child;
         };
 
+        /*
         if (isInstancingSupported) {
             generateBoneMapForInstancing(false);
             generateBoneMapForInstancing(true);
         }
+        */
 
         if (child->isA("BaseLight")) {
             auto* l = static_cast<BaseLight*>(child);
@@ -485,16 +555,8 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
 
     lights.clear();
     transparency.clear();
-
-    for (auto& [mesh, instanceVector] : Instancing) {
-        instanceVector.clear(); 
-    }
-    for (auto& [mesh, instanceVector] : TInstancing) {
-        instanceVector.clear();
-    }
-    
-    //cachedWorldTransformByInstances.clear();
-    ModelByMeshes.clear();
+    Instancing.clear();
+    TInstancing.clear();
 
     bgfx::setViewFrameBuffer(0, gBuffer);
     bgfx::setViewClear(0, BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH, 0x000000ff, 1.0f, 0);
@@ -519,9 +581,8 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
     DrawWorld(World, nullptr, 0);
     
     if (isInstancingSupported) {
-        for (auto& [mesh, instanceVector] : Instancing) {
-            DrawInstancing(mesh, false, 0);
-        }
+        resortInstancing();
+        DrawInstancing(false, 0);
     }
 
 
@@ -563,9 +624,7 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
         bgfx::touch(1);
 
         if (isInstancingSupported) {
-            for (auto& [mesh, instanceVector] : Instancing) {
-                DrawInstancing(mesh, false, 1, &shadowMapProgram, true);
-            }
+            DrawInstancing(false, 1, &shadowMapProgram, true);
         } else {
             DrawWorld(World, nullptr, 1, &shadowMapProgram, true);
         }
@@ -592,7 +651,7 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
 
     // Свет
     
-    auto& primitives = Meshes.at("Primitive");
+    const auto& primitives = GeometricalPrimitives;
     for (auto* light : lights) {
         
         // Преобразую в матрицу
@@ -698,9 +757,7 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
     bgfx::setViewRect(3, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
 
     if (isInstancingSupported) {
-        for (auto& [mesh, instanceVector] : TInstancing) {
-            DrawInstancing(mesh, true, 3);
-        }
+        DrawInstancing(true, 3);
     }
     else {
         for (auto* t : transparency) {
