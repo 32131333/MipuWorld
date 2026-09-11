@@ -309,7 +309,7 @@ int main(int argc, char* argv[]) {
             BoneMap::tickUnused();
         }
 
-        client.delay();
+        //client.delay();
     }
 
     client.disconnect();
