@@ -11,9 +11,10 @@
       "ClassName": "World",
       "Properties": {},
       "Children": [
-        { "ClassName": "Script", "Properties": { "Side": 1, "Enabled": true, "Content": "binaryortext:1;local a = 0 while a < 100000 do SystemLog('Hewwwo MipuWorld!!! :3' .. ' Is a ' .. a .. ' iteration!!!') a = a+1 coroutine.yield() end SystemLog('Ohhhh... this is end... see you again, MipuWorld!! My honey pie OvO')" } },
+        { "ClassName": "Script", "Properties": { "Side": 1, "Enabled": false, "Content": "local a = 0 while a < 100000 do SystemLog('Hewwwo MipuWorld!!! :3' .. ' Is a ' .. a .. ' iteration!!!') a = a+1 coroutine.yield() end SystemLog('Ohhhh... this is end... see you again, MipuWorld!! My honey pie OvO')" } },
+        { "ClassName": "Script", "Properties": { "Side": 1, "Content": "SystemLog('Script test 1') local i = game:findInstanceByID(12345) SystemLog(i.InstanceID) local li = game:findInstanceByID(12346)  local k = 0 while true do k = k + coroutine.yield() if k >= 1 then local col = Color4.new(255*math.random(), 255*math.random(), 255*math.random()) --[[SystemLog(tostring(col))]] i:setProperty(Enum.PropertyID.Color, col, false) li:setProperty(Enum.PropertyID.Color, col, false) end end" } },
         { "ClassName": "MeshPart", "Properties": {"Roughness": 0.5, "Specular": 0.5, "Color": "#FAFAFA", "Asset": "asset://field1.glb", "Anchored": true, "CollisionShapeType": 1, "Friction": 0.0, "Restitution": 0.0 } },
-        { "ClassName": "Part", "Properties": { "CFrame": "cf:0.0,10.0,0.0;0.0,0.0,0.0", "Color": "#FFFFFF", "Emissive": 1.0, "Size": "v:5.0,5.0,5.0", "Shape": 1, "Restitution": 1.0 }, "Children": [ { "ClassName": "PointLight", "Properties": { "Color": "#FFFFFF" } } ] }
+        { "ClassName": "Part", "InstanceID": 12345, "Properties": { "CFrame": "cf:0.0,10.0,0.0;0.0,0.0,0.0", "Color": "#FFFFFF", "Emissive": 1.0, "Size": "v:5.0,5.0,5.0", "Shape": 1, "Restitution": 1.0 },  "Children": [ { "ClassName": "PointLight", "InstanceID": 12346, "Properties": { "Color": "#FFFFFF" } } ] }
       ]
     }
   ]

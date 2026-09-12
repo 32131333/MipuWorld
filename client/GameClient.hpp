@@ -500,21 +500,28 @@ class GameClient {
         };
 
         void runENetEvent() {
+            static constexpr int mt = 17; // Таймаут в случае простоя
+            // 17 мс - примерно ожидаемое время между кадрами при 60фпс
+
+
+
             while (!disconnected) {
-                while (enet_host_service(client, &event, 0) > 0) {
-                    switch (event.type) {
-                        case ENET_EVENT_TYPE_RECEIVE:
-                            handlePacket(event);
-                            enet_packet_destroy(event.packet);
-                            break;
-                        case ENET_EVENT_TYPE_DISCONNECT:
-                            std::cout << "[Client] ITS SO BAD!!! WE ARE DISCONNECTED " <<
-                                                "(Data: " << event.data << ")";
-                            disconnected = true;
-                            break;
-                        default:
-                            break;
-                    }
+                if (enet_host_service(client, &event, mt) > 0) {
+                    do {
+                        switch (event.type) {
+                            case ENET_EVENT_TYPE_RECEIVE:
+                                handlePacket(event);
+                                enet_packet_destroy(event.packet);
+                                break;
+                            case ENET_EVENT_TYPE_DISCONNECT:
+                                std::cout << "[Client] ITS SO BAD!!! WE ARE DISCONNECTED "
+                                          << "(Data: " << event.data << ")";
+                                disconnected = true;
+                                break;
+                            default:
+                                break;
+                        }
+                    } while (enet_host_service(client, &event, 0) > 0); 
                 }
             }
         }

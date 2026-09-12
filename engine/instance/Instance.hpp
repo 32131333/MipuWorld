@@ -601,7 +601,7 @@ class Instance {
 
 		Instance* findFisrtChild(const std::string& Name) {
 			for (Instance* a : children) {
-				if (this->name == Name) return a;
+				if (a->name == Name) return a;
 			}
 			return nullptr;
 		}
