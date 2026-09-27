@@ -11,6 +11,7 @@
   - Лишние накладные ресурсы при импорте
   - Необходимость поиска инстанса AssetManager
    - В этой реализации она просто доступна глобально, не как инициализированный класс
+  - Необходимость наследования от класса UsingAssets, чтобы привязывать ассеты к свойствам
 3. Но идея остаётся такой же:
  - Принцип идентичности:
   - Практически без разницы, через что было импортировано
@@ -107,12 +108,15 @@ public:
 #include <future>
 
 #include "IOGetter.hpp"
+#include "AssetType.hpp"
 
 // Ассет менеджер длья MipuWorld
 namespace MipuWorldAssetManager {
     struct ImportedAssetEntity {
         void release();
-    };
+    }; // Опережающее объявление
+
+
     constexpr size_t MAX_IMPORTED_SIZE = 5;
 
     struct Asset {
@@ -127,6 +131,8 @@ namespace MipuWorldAssetManager {
         bool isSuccesfullyLoaded = false;
         bool notUsing = true;
         bool dataIsHandled = false;
+
+        AssetType confirmedType = AssetType::IDK;
 
         // 1. Данные готовы
         // 2. Асинхронность больше не задействуется
