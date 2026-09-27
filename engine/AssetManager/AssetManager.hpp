@@ -99,10 +99,14 @@ public:
 #pragma once
 
 #include <vector>
+#include <deque>
 #include <string>
 #include <cstdint>
 #include <atomic>
 #include <thread>
+#include <future>
+
+#include "IOGetter.hpp"
 
 // Ассет менеджер длья MipuWorld
 namespace MipuWorldAssetManager {
@@ -122,6 +126,7 @@ namespace MipuWorldAssetManager {
 
         bool isSuccesfullyLoaded = false;
         bool notUsing = true;
+        bool dataIsHandled = false;
 
         // 1. Данные готовы
         // 2. Асинхронность больше не задействуется
@@ -132,6 +137,17 @@ namespace MipuWorldAssetManager {
 
         ImportedAssetEntity Imported[MAX_IMPORTED_SIZE];
 
+        void whenReady(bool isSuccess) {
+            // Технически, whenReady является асинхронным вызовом(но вооббщем в другом потоке) во время асинхронного вызова
+            // Надо что-то такое сделать
+            
+            // Ладно не знаю как
+            // Но далее обработка сырых данных уже синхронная
+            isSuccesfullyLoaded = isSuccess;
+
+            isRawReady.store(true, std::memory_order_release);
+        }
+        void whenDataReady() {}
         void load(const std::string& addr) {
             if (!notUsing) return;
 
@@ -139,8 +155,12 @@ namespace MipuWorldAssetManager {
             AssetName = addr;
 
 
-            // Процесс загрузки
-            // Но пока что не готово
+            // Процесс получения данных
+            std::thread([this]() {
+                IOGetter::handle(AssetName, rawData, [this](bool success) {
+                    this->whenReady(success);
+                });
+            }).detach();
         }
         void releaseImported() {
             for (auto& i : Imported) {
@@ -201,7 +221,8 @@ namespace MipuWorldAssetManager {
     };
 
 
-    std::vector<Asset> loadedAssets; // Плоский массив
+    //std::vector<Asset> loadedAssets; // Плоский массив
+    std::deque<Asset> loadedAssets;
     using AssetAddr = std::pair<size_t, Asset*>;
 
     AssetAddr createFreeSlot() {
@@ -243,7 +264,7 @@ namespace MipuWorldAssetManager {
         if (loadedAssets.size() <= idx) return nullptr;
 
         Asset& asset = loadedAssets[idx];
-        if (asset.notUsing || !asset.isRawReady.load()) return nullptr; // Слот освобождён или не готов. Запрашиваемый не увидит полезной информации
+        if (asset.notUsing || !asset.dataIsHandled) return nullptr; // Слот освобождён или не готов. Запрашиваемый не увидит полезной информации
 
         return std::addressof(asset);
     }
@@ -262,11 +283,32 @@ namespace MipuWorldAssetManager {
     }
 
     void unuse(size_t idx) {
-        Asset* asset = get(idx);
-        if (asset->usedCount != 0) asset->usedCount--;
+        if (loadedAssets.size() <= idx) return;
+
+        Asset& asset = loadedAssets[idx];
+        if (asset.notUsing) return;
+
+        if (asset.usedCount != 0) asset.usedCount--;
         else {
             // Освобождение
-            asset->unusedTickLeft = 255;
+            asset.unusedTickLeft = 255;
+        }
+    }
+
+    void tickGetted() {
+        if (loadedAssets.empty()) return;
+
+        auto it = loadedAssets.begin();
+        while (it != loadedAssets.end()) {
+            if (!it->notUsing && it->isRawReady.load() && !it->dataIsHandled) {
+                if (it->isSuccesfullyLoaded) {
+                    it->whenDataReady();
+                }
+                else {
+                    it->dataIsHandled = true;
+                }
+            }
+            it++;
         }
     }
 
@@ -276,7 +318,7 @@ namespace MipuWorldAssetManager {
         // Отложенное освобождение с учётом, что ассеты могут до сих пор асинхронно получать данные
         auto it = loadedAssets.begin();
         while (it != loadedAssets.end()) {
-            if (!it->notUsing && it->usedCount==0 && !it->isRawReady.load()) {
+            if (!it->notUsing && it->usedCount==0 && it->isRawReady.load()) {
                 it->unusedTickLeft--;
                 if (it->unusedTickLeft == 0) {
                     it->free();
