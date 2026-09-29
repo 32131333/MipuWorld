@@ -153,7 +153,14 @@ namespace MipuWorldAssetManager {
 
             isRawReady.store(true, std::memory_order_release);
         }
-        void whenDataReady() {}
+
+        void finalize() {
+            // Будет вызываться, если определён:
+            // 1. Тип ассета
+            // 2. Да и вообщем данные, обработчик и всякое такое
+        }
+        void whenDataReady(); // Будет объявлен в Handler.hpp
+
         void load(const std::string& addr) {
             if (!notUsing) return;
 
@@ -310,9 +317,7 @@ namespace MipuWorldAssetManager {
                 if (it->isSuccesfullyLoaded) {
                     it->whenDataReady();
                 }
-                else {
-                    it->dataIsHandled = true;
-                }
+                it->dataIsHandled = true;
             }
             it++;
         }

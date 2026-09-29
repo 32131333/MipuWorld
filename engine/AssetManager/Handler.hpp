@@ -1,21 +1,41 @@
 #pragma once
 
-// Как это реализовывать
-// Хмм, может через C-макросы?
-
 #include "AssetType.hpp"
 #include "AssetManager.hpp"
 
+#include <unordered_map>
+
 /*
 Особенности:
-1. Без лямбда-функуий у основания:
+1. Без лямбда-функуий у основания (с макросами):
  - Привязывать события практически не нужно, ну типо как-то так
  - Возможно, на это уйдёт меньше обёрток
+ - Тогда с такой точки зрения, код будет просто линейным
+ - Теоретически это будет быстрее, а может и нет
+ - При раскрытии макросов это будет просто огромная ветка проверок if else
+ - Чем глубже лес, тем if else if else if else
 2. Проверка типа без известного объявления
+ - Логически это выглядит так:
+  1) Самая первая часть является подтвердительной.
+   - Ему предстоит либо обработать у себя
+   - Либо побайтово определить тип
+   - В конечном итоге функция записывает в `Asset->Imported[0] = { ..., ... };`, где:
+    - Сама { ..., ... } - сттруктура
+    - Чтобы получить адрес конкретного типа, можно просто обратмться у функции data.get<Type>();
+    - 1 адрес - ссылка на объект в памяти (void*). Тот, кто знает тип, может его преобразовать обратно
+    - 2 адрес - удалитель. Если ассет освободится(или объект будет уничтожен, ~Asset() {}), выполнится функция на удалитель ( void(*)(void*) ), аргументом будет передана сама структура
+    - Да, в итоге просто записывается сырой адрес аля Си
+  2) Не самая первая часть
+   - Теперь практически им будет дана задача в случае подтвеждённости типа ассета
+
 
 Проблемы:
 1. Как мне во время добавить какой-нибудь обработчик, не трогая код здесь?
 2. А это ваще безопасно?
+3. ПОГОДИ. Если я решусь добавить к инстансам ожидаемый тип, чтобы проверить его первее, с макросами этого я не смогу сделать
+ - Это рантайм-проверка
+4. Разделение ответственности. Если какой-нибудь тип ВООБЩЕ НЕ БУДЕТ ПОДДЕРЖИВАТЬСЯ(Например, серверу не нужно по пикселям загружать картинки, или звук, модель со всеми вершинами)
+ , это можно просто вырезать условными макросами. Но как именно? Внутри этого кода, или извне?
 
 bool ConfirmIDKType(Asset* asset) {
     Asset->Imported[0] = ...;
@@ -24,29 +44,53 @@ bool ConfirmIDKType(Asset* asset) {
 
 */
 
-#define SHOULD_CONFIRM_TYPE(EnumType, ImportFunc) \
-    if (ImportFunc(asset)) {\
-        asset->confirmedType = AssetType::EnumType;\
-        return;\
-    }
-
 
 namespace MipuWorldAssetManager {
 namespace Handler {
+    //std::vector<std::pair<AssetType, bool(*)(Asset*)>> handlers;
+    std::unordered_map<AssetType, std::vector<bool(*)(Asset*)>> handlers;
 
-    // 1 ЭТАП: Подтверждение типа
-    // Импортированый (asset->Imported[0] = ...;) пусть будет основным модулем, который опознал тип
-    void ConfirmType(Asset* asset) {
-        //SHOULD_CONFIRM_TYPE(Model, ...);
-
-        
-        // Никакой тип не подтверждён
-        // По-умолчанию стоит AssetType::IDK
+    void registerHandler(AssetType type, bool(*handler)(Asset*), bool isTheFirst = false) {
+        auto it = handlers.find(type);
+        if (it == handlers.end()) {
+            if (isTheFirst) {
+                handlers[type].push_back(handler);
+            }
+            else {
+                throw std::runtime_error("MipuWorldAssetManager::Handler: Handler is not the first but I even didnt got the first handler :p");
+            }
+        } else {
+            it->second.push_back(handler);
+        }
     }
+    
+    bool Handle(Asset* asset) {
+        bool isConfirmed = false;
+        for (const auto& [t, h] : handlers) {
+            for (size_t i = 0; i<h.size(); i++) {
+                bool isReal = h[i](asset);
+
+                if (i == 0) {
+                    if (isReal) {
+                        asset->confirmedType = t;
+                        isConfirmed = true;
+                    } else {
+                        break;
+                    }
+                }
+            }
+        }
+        return isConfirmed;
+    }
+};
+
+void Asset::whenDataReady()  {
+    bool isReady = Handler::Handle(this);
+    if (isReady) finalize();
+    dataIsHandled = true;
+}
 
 };
-};
 
-#undef SHOULD_CONFIRM_TYPE
 
 // Передайте моему крашу что я её люблю
