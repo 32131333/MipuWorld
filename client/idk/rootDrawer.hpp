@@ -25,7 +25,7 @@
 #include "../../engine/structures/coords.hpp"
 
 //extern MeshMap Meshes;
-extern ImportedModelsMap ImportedModels;
+//extern ImportedModelsMap ImportedModels;
 
 
 extern bgfx::ProgramHandle shaderProgram;
@@ -133,12 +133,17 @@ void DrawPart(Instance* Part, bool t = false, int vid = 0, bgfx::ProgramHandle* 
     }
 
 
-    if (Part->isA("MeshPart") && ImportedModels.count(*Part->getProperty<std::string>(PropertyID::Asset))) {
+    ImportedToMipuWorldModel* modelPtr = nullptr;
+    if (Part->isA("MeshPart")) {
         MeshPart* mp = static_cast<MeshPart*>(p);
-        const std::string& assetName = mp->asset;
+        MipuWorldAssetManager::Asset* ptr = mp->mdl;
+        if (ptr != nullptr && ptr->confirmedType == MipuWorldAssetManager::AssetType::Model) {
+            modelPtr = ptr->Imported[4].get<ClientMeshImport::Data>()->ptr;
+        }
+    }
 
-        auto& mdl = ImportedModels.at(assetName);
-        auto& meshes = mdl.meshes;
+    if (modelPtr) {
+        auto& meshes = modelPtr->meshes;
         for(size_t i = 0; i < meshes.size(); ++i) {
             bgfx::setTransform(glm::value_ptr(p->getMatrix()));
             setPartDrawState(false, t, d);
@@ -167,12 +172,17 @@ void InstancePart(Instance* Part) {
 
     bool t = color.transparent();
     
-    if (p->isA("MeshPart") && ImportedModels.count(*Part->getProperty<std::string>(PropertyID::Asset))) {
+    ImportedToMipuWorldModel* modelPtr = nullptr;
+    if (Part->isA("MeshPart")) {
         MeshPart* mp = static_cast<MeshPart*>(p);
-        const std::string& assetName = mp->asset;
+        MipuWorldAssetManager::Asset* ptr = mp->mdl;
+        if (ptr != nullptr && ptr->confirmedType == MipuWorldAssetManager::AssetType::Model) {
+            modelPtr = ptr->Imported[4].get<ClientMeshImport::Data>()->ptr;
+        }
+    }
 
-        auto& mdl = ImportedModels.at(assetName);
-        auto& meshes = mdl.meshes;
+    if (modelPtr) {
+        auto& meshes = modelPtr->meshes;
         for(size_t i = 0; i < meshes.size(); ++i) {
             auto* ptr = &meshes[i];
             usingMeshes.push_back(ptr);

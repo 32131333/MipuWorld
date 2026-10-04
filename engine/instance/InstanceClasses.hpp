@@ -17,7 +17,6 @@
 #include "game/UserInputService.hpp"
 #include "constraint/Constraint.hpp"
 #include "constraint/Weld.hpp"
-#include "assetmanager/assetmanager.hpp"
 #include "character/Character.hpp"
 #include "character/CharacterManagerService.hpp"
 #include "light/BaseLight.hpp"
@@ -39,7 +38,6 @@
 	X(Players) \
 	X(PlayerCamera) \
 	X(Lighting) \
-	X(AssetManager) \
 	X(Character) \
 	X(CharacterManagerService) \
 	X(PointLight) \

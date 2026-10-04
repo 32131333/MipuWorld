@@ -998,26 +998,12 @@ static void processNode(
 
 
 
-ImportedToMipuWorldModel ImportGLTF(const std::vector<std::byte>& data) {
-    tinygltf::Model model;
-    tinygltf::TinyGLTF loader;
-    std::string err, warn;
+ImportedToMipuWorldModel* ImportGLTF(tinygltf::Model& model) {
+    ImportedToMipuWorldModel result = new ImportedToMipuWorldModel();
 
-    bool success = loader.LoadBinaryFromMemory(
-        &model, &err, &warn,
-        reinterpret_cast<const unsigned char*>(data.data()),
-        static_cast<unsigned int>(data.size())
-    );
-
-    if (!success) {
-        return {};
-    }
-
-    ImportedToMipuWorldModel result;
-
-    result.skeletons.reserve(model.skins.size());
+    result->skeletons.reserve(model.skins.size());
     for (const auto& skin : model.skins) {
-        result.skeletons.push_back(buildSkeleton(model, skin));
+        result->skeletons.push_back(buildSkeleton(model, skin));
     }
 
     int sceneIdx = model.defaultScene >= 0 ? model.defaultScene : 0;
@@ -1025,7 +1011,7 @@ ImportedToMipuWorldModel ImportGLTF(const std::vector<std::byte>& data) {
         const auto& scene = model.scenes[sceneIdx];
         
         for (int rootNodeIdx : scene.nodes) {
-            processNode(model, rootNodeIdx, glm::mat4(1.0f), result.meshes, &result);
+            processNode(model, rootNodeIdx, glm::mat4(1.0f), result->meshes, result);
         }
     }
 

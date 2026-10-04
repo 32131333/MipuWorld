@@ -455,7 +455,7 @@ class GameServer {
         }
 
         void InitialiseWorld(Instance* i) {
-            Worlds[i] = setupMpJtWorld(i, asstsMngr);
+            Worlds[i] = setupMpJtWorld(i);
             i->onDestroy.connect([this,i] {
                 mpJtWorld* w = Worlds[i];
                 Worlds.erase(i);
@@ -476,12 +476,12 @@ class GameServer {
             Players = InstanceFactory::getInstance().create("Players");
             DreamModel->appendChild(*Players);
 
-            std::cout << "[Server] Creating Asset Manager" << std::endl;
-            asstsMngr = InstanceFactory::getInstance().create("AssetManager");
-            std::cout << "[Server] Appending Asset Manager" << std::endl;
+            //std::cout << "[Server] Creating Asset Manager" << std::endl;
+            //asstsMngr = InstanceFactory::getInstance().create("AssetManager");
+            //std::cout << "[Server] Appending Asset Manager" << std::endl;
             // asstsMngr по-умолчаниб local
-            DreamModel->appendChild(*asstsMngr);
-            std::cout << "[Server] Done! 0w0" << std::endl;
+            //DreamModel->appendChild(*asstsMngr);
+            //std::cout << "[Server] Done! 0w0" << std::endl;
 
             DreamModel->_onChildMoved.connect([this](Instance* i, std::string state) {
                 this->handleOnInstanceMove(i, state);
@@ -509,7 +509,7 @@ class GameServer {
         Instance* DreamModel;
         Instance* Players;
 
-        Instance* asstsMngr = nullptr;
+        //Instance* asstsMngr = nullptr;
 
         GameServer(std::optional<int> port = std::nullopt, std::optional<std::string> Dream = std::nullopt) {
             std::cout << "[Server] Hewwooooo!! OwO" << std::endl;

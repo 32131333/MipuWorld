@@ -22,11 +22,13 @@
 #include "idk/some.hpp"
 #include "idk/values.hpp"
 
+#include "idk/ClientMeshImport.hpp"
+
 #include "../engine/utils/crash_handler.hpp"
 
 extern Instance* CRASH_HANDLER_ROOT_POINTER;
 
-typedef std::unordered_map<std::string, ImportedToMipuWorldModel> ImportedModelsMap;
+//typedef std::unordered_map<std::string, ImportedToMipuWorldModel> ImportedModelsMap;
 //typedef std::unordered_map<std::string, std::vector<Mesh>> MeshMap;
 
 const int WIDTH = 800;
@@ -38,7 +40,7 @@ int drawableWidth, drawableHeight;
 
 //MeshMap Meshes;
 
-ImportedModelsMap ImportedModels;
+//ImportedModelsMap ImportedModels;
 std::vector<Mesh> GeometricalPrimitives;
 
 #include "idk/shaderloader.hpp"
@@ -232,33 +234,7 @@ int main(int argc, char* argv[]) {
     GameClient client(addr); // Инициализаия клиента
 
     // Поддержка ассетов
-    AssetManager* am = static_cast<AssetManager*>(client.asstsMngr);
-    am->onAssetUse.connect([&](const std::string& assetName, bool u) {
-        std::cout << "[Client] Working with " << assetName << "(" << (u ? "" : "not ") << "using)" << std::endl;
-        if (u) {
-            RawAsset* asset = am->getAsset(assetName);
-            if (asset && asset->type==AssetType::Mesh) {
-                std::cout << "[Client] Okay. Is a Mesh :b" << std::endl;
-                try {
-                    /*std::vector<Mesh> m = ImportGLTF(asset->data);
-                    Meshes[assetName] = std::move(m);*/
-
-                    auto mdl = ImportGLTF(asset->data);
-                    ImportedModels[assetName] = std::move(mdl);
-
-                    std::cout << "[Client] Yay!!! Mesh are imported!! uvu" << std::endl;
-                } catch(...) {
-                    std::cerr << "[Client] Something happened while importing gltf :<" << std::endl;
-                }
-            }
-        } else {
-            for (const auto& [n,v] : ImportedModels) {
-                if (n.starts_with(assetName)) {
-                    ImportedModels.erase(n);
-                }
-            }
-        }
-    });
+    ClientMeshImport::Init();
 
     
     updateGBuffer(drawableWidth, drawableHeight);

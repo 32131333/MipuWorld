@@ -6,7 +6,7 @@
 
 #include <iostream>
 
-mpJtWorld* setupMpJtWorld(Instance* i, Instance* asstsMngr, Instance* whoami = nullptr) {
+mpJtWorld* setupMpJtWorld(Instance* i, Instance* whoami = nullptr) {
     initialiseJolt();
     if (i->isA("World")) {
         mpJtWorld* w = new mpJtWorld();
@@ -15,12 +15,12 @@ mpJtWorld* setupMpJtWorld(Instance* i, Instance* asstsMngr, Instance* whoami = n
         //Worlds[i] = w;
         w->mpSetGravity(*i->getProperty<Vec3>(PropertyID::Gravity));
 
-        AssetManager* am = dynamic_cast<AssetManager*>(asstsMngr);
+        /*AssetManager* am = dynamic_cast<AssetManager*>(asstsMngr);
         am->onAssetUse.connect([i, w, am](const std::string& n, bool u) {
             if (const auto& asst = am->getAsset(n)) {
                 w->onAssetUse(n, asst, u);
             }
-        });
+        });*/
 
         i->onPropertyChanged.connect([i, w](PropertyID key, const std::string& whoami) {
             if (key == PropertyID::Gravity) {

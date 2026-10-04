@@ -46,6 +46,8 @@
 #include "InstancePointer.hpp"
 #include "Signal.hpp"
 
+#include "../assetmanager/AssetManager.hpp"
+
 template<class> inline constexpr bool always_false_v = false;
 
 using PropertyValue = std::variant<
@@ -70,6 +72,9 @@ struct PropertyData {
 	std::type_index realType = typeid(int);
 	size_t offset = 0;
 	size_t lerpEndValueOffset = 0;
+
+	bool bindedWithAssetManager = false;
+	size_t assetPtrOffset = 0;
 };
 
 template<typename T>
@@ -343,6 +348,19 @@ class Instance {
 			PropertiesData.insert(it, {Name, std::move(data)});
 		}
 
+		template<typename ClassType>
+		void bindPropertyWithAsset(const PropertyID& key, MipuWorldAssetManager::Asset* ClassType::* assetptr = nullptr) {
+			auto& prop = getPropertyData(key);
+			if (prop.type == StrictPropertyType::String) {
+				prop.bindedWithAssetManager = true;
+				prop.assetPtrOffset = static_cast<size_t>(
+					reinterpret_cast<std::uintptr_t>(&(reinterpret_cast<ClassType const volatile*>(0)->*assetptr))
+				);
+			} else {
+				throw std::runtime_error("Proptype is not a string");
+			}
+		}
+
 		void registerSignal(const std::string& Name, SoRawSignal* s) {
 			SignalRegistry[Name] = s;
 		}
@@ -502,6 +520,17 @@ class Instance {
 
 			T* result = reinterpret_cast<T*>(reinterpret_cast<uint8_t*>(this) + data.offset);
 			return result;
+		}
+
+		template<MipuWorldAssetManager::AssetType awaitedType = MipuWorldAssetManager::AssetType::IDK>
+		MipuWorldAssetManager::Asset** getAsset(const PropertyData& propData) {
+			if (!propData.bindedWithAssetManager) return nullptr;
+
+			auto* r = reinterpret_cast<MipuWorldAssetManager::Asset**>(reinterpret_cast<uint8_t*>(this) + propData.assetPtrOffset);
+			if constexpr (awaitedType != MipuWorldAssetManager::AssetType::IDK) {
+				if (*r && (*r)->confirmedType != awaitedType) return nullptr; // Тип не подтверждён
+			}
+			return r;
 		}
 
 		template<typename T>
@@ -740,6 +769,22 @@ class Instance {
 				leptr = getProperty<T>(data, true);
 			}
 			
+			// Рефлексия выглядит таким красивым OvO
+			if constexpr(std::is_same_v<T, std::string>) {
+				if (data.bindedWithAssetManager) {
+					auto* assetPtr = getAsset(data);
+
+					if (!ptr->empty()) {
+						MipuWorldAssetManager::unuse(*ptr);
+						*assetPtr = nullptr;
+					}
+					if (!value.empty()) {
+						auto& p = MipuWorldAssetManager::use(*ptr);
+						*assetPtr = p.second;
+					}
+				}
+			}
+
 
 			if (f) {
 				onBeforePropertyChanged.fire(key, whoami);
@@ -779,7 +824,6 @@ class Instance {
 					current = current->Parent;
 				}
 			}
-
 
 			data.lastChanged = std::chrono::duration_cast<std::chrono::milliseconds>(
 				std::chrono::system_clock::now().time_since_epoch()

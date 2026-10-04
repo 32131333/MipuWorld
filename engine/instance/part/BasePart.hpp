@@ -2,7 +2,6 @@
 
 #include "../Instance.hpp"
 #include "../Transformable/Transformable.hpp"
-#include "../assetmanager/assetmanager.hpp"
 #include <string>
 #include <vector>
 #include <algorithm>
@@ -129,7 +128,7 @@ class Part : public BasePart {
 		}
 };
 
-class MeshPart : public BasePart, public UsingAssets {
+class MeshPart : public BasePart {
 	public:
 #if defined(CLIENT)
 		// Данная мапа врядли будет доступна скриптам
@@ -141,15 +140,16 @@ class MeshPart : public BasePart, public UsingAssets {
 		std::vector<Instance*> InstancesByIndices;
 #endif
 		std::string asset = "";
+		MipuWorldAssetManager::Asset* mdl = nullptr;
 		int collisionshapetype = 0;
 		bool forcephysicsbodytoprimitive = false;
 
-		MeshPart() : BasePart(), UsingAssets(this) {
+		MeshPart() : BasePart() {
 			classNames.push_back("MeshPart");
 			setProperty<std::string>(PropertyID::Name, "MeshPart");
 
 			registerProperty(PropertyID::Asset, &MeshPart::asset);
-			bindPropertyWithAsset(PropertyID::Asset, 1); // type 1 is a GLB Mesh
+			bindPropertyWithAsset(PropertyID::Asset, &MeshPart::mdl); // type 1 is a GLB Mesh
 
 			registerProperty(PropertyID::CollisionShapeType, &MeshPart::collisionshapetype);
 			// 0 - convex hull

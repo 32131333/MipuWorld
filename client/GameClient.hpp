@@ -339,7 +339,7 @@ class GameClient {
 
 
         void InitialiseWorld(Instance* i) {
-            Worlds[i] = setupMpJtWorld(i, asstsMngr, LocalPlayer);
+            Worlds[i] = setupMpJtWorld(i, LocalPlayer);
 
             i->onDestroy.connect([this,i] {
                 mpJtWorld* w = Worlds[i];
@@ -353,7 +353,6 @@ class GameClient {
                 
             this->Root->appendChild(*(this->uis));
             this->Root->appendChild(*(this->CameraInstance));
-            this->Root->appendChild(*(this->asstsMngr));
 
 
             Root->_onPropertyChanged.connect([this](Instance* i, PropertyID key, std::string whoami) {
@@ -394,7 +393,6 @@ class GameClient {
         Instance* Root = nullptr;
         PlayerCamera* CameraInstance = nullptr;
         Instance* uis = nullptr;
-        Instance* asstsMngr = nullptr;
         Instance* LocalPlayer = nullptr;
         Instance* OutputOptions = nullptr;
 
@@ -465,14 +463,6 @@ class GameClient {
             this->OutputOptions = InstanceFactory::getInstance().create(InstanceClassID::ClientOutputOptions);
             this->OutputOptions->local = true;
             this->OutputOptions->setProperty(PropertyID::Camera, InstancePointer{ this->CameraInstance->InstanceID });
-
-            this->asstsMngr = InstanceFactory::getInstance().create(InstanceClassID::AssetManager);
-            AssetManager* dddd = dynamic_cast<AssetManager*>(this->asstsMngr);
-            /*dddd->onAssetUse.connect([this](const std::string& n, bool u) {
-                this->handleOnNewAsset(n,u);
-            });*/
-            //onAssetUse = &dddd->onAssetUse;
-            // asstsMngr по-умолчаниб local
             
             this->OutputOptions->onPropertyChanged.connect([this](const PropertyID& type, const std::string& whoami) {
                 ClientOutputOptions* cuo = static_cast<ClientOutputOptions*>(this->OutputOptions);

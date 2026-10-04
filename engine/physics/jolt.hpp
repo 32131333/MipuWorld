@@ -280,7 +280,7 @@ class mpJtWorld {
 
         Instance* whoami;
 
-        static std::vector<mpJtWorld*> registry() {
+        static std::vector<mpJtWorld*>& registry() {
             static std::vector<mpJtWorld*> reg;
             return reg;
         }
@@ -833,13 +833,13 @@ class mpJtWorld {
 };
 
 
-mpJtWorldMdlImport::onAssetImported(mpJtWorldMdlImport::Data* data) {
+void mpJtWorldMdlImport::onAssetImported(mpJtWorldMdlImport::Data* data) {
     auto& reg = mpJtWorld::registry();
     for (auto* ptr : reg) {
         ptr->onAssetUse(data->AssetName, true);
     }
 }
-mpJtWorldMdlImport::onAssetDestroying(mpJtWorldMdlImport::Data* data) {
+void mpJtWorldMdlImport::onAssetDestroying(mpJtWorldMdlImport::Data* data) {
     auto& reg = mpJtWorld::registry();
     for (auto* ptr : reg) {
         ptr->onAssetUse(data->AssetName, false);
