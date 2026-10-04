@@ -3,7 +3,7 @@
 #include "AssetType.hpp"
 #include "AssetManager.hpp"
 
-#include <unordered_map>
+#include <map>
 
 /*
 Особенности:
@@ -47,8 +47,62 @@ bool ConfirmIDKType(Asset* asset) {
 
 namespace MipuWorldAssetManager {
 namespace Handler {
-    //std::vector<std::pair<AssetType, bool(*)(Asset*)>> handlers;
-    std::unordered_map<AssetType, std::vector<bool(*)(Asset*)>> handlers;
+    /*std::vector<std::pair<AssetType, bool(*)(Asset*)>> handlers;
+    void registerHandler(AssetType type, bool(*handler)(Asset*), bool isTheFirst = false) {
+        auto it = std::lower_bound(handlers.begin(), handlers.end(), type,
+    		[](const auto& element, const AssetType& value) {
+		        return element.first < value;
+		    }
+		);
+		
+        auto found = it != handlers.end() && it->first == type;
+		if (found) {
+            while (it != handlers.end() && it->first == type) {
+                it++;
+            }
+            handlers.insert(it, {type, handler});
+		} else {
+            if (isTheFirst) handlers.push_back({type, handler});
+            else throw std::runtime_error("MipuWorldAssetManager::Handler: Handler is not the first but I even didnt got the first handler :p");
+        }
+    }
+
+    bool Handle(Asset* asset) {
+        bool isConfirmed = false;
+        AssetType confirmedType = AssetType::IDK;
+        size_t localidx = 0;
+
+        auto it = handlers.begin();
+        while (it != handlers.end()) {
+            if (it->first != confirmedType) {
+                if (isConfirmed) break;
+                localidx = 0;
+                confirmedType = it->first;
+            } else {
+                localidx++;
+            }
+
+            if (localidx == 0 && !isConfirmed) {
+                bool isReal = it->second(asset);
+                if (isReal) {
+                    isConfirmed = true;
+                    asset->confirmedType = t;
+                }
+            } else if (isConfirmed) {
+                bool isReal = it->second(asset);
+                if (!isReal) std::cerr << "[System] " << "MipuWorldAssetManager::Handler::Handle > For something reason the Handler"
+                    << std::to_string(localidx) << " failed his work" << std::endl;
+                // Обработчики i>0 сами по себе независимы, и их нарушение выполнения мало что меняет
+                // Если их работа по какой-либо причине нарушена, вернётся false
+            }
+
+            it++;
+        }
+
+        return isConfirmed;
+    }*/
+
+    std::map<AssetType, std::vector<bool(*)(Asset*)>> handlers;
 
     void registerHandler(AssetType type, bool(*handler)(Asset*), bool isTheFirst = false) {
         auto it = handlers.find(type);
@@ -75,10 +129,19 @@ namespace Handler {
                         asset->confirmedType = t;
                         isConfirmed = true;
                     } else {
+                        // Тип не подтверждён поетому йа выхажу из циккккккла
                         break;
                     }
+                } else {
+                    if (!isReal) std::cerr << "[System] " << "MipuWorldAssetManager::Handler::Handle > For something reason the Handler"
+                                    << std::to_string(i) << " failed." << std::endl;
                 }
+                // Когда i == 0, его занимает главный подтверждаемый
+                // Если тип не подтверждён, следовательно, бесполезно говорить о том, что следующие обработчики прочитают данные
+                // А если последующие по какой-то причине не смогли прочесть данные, их результат вообще не важен
+                // Пометка для анализа: ВСЕ ОБРАБОТЧИКИ i>0 ТЕХНИЧЕСКИ НЕЗАВИСИМЫ 
             }
+            if (isConfirmed) break;
         }
         return isConfirmed;
     }
