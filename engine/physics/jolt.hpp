@@ -27,6 +27,7 @@
 #include "../structures/coords.hpp"
 #include "../packets.hpp"
 #include "jsome.hpp"
+#include "mdlImport.hpp"
 
 float meters2my = 1.0f;
 
@@ -279,9 +280,12 @@ class mpJtWorld {
 
         Instance* whoami;
 
+        static std::vector<mpJtWorld*> registry() {
+            static std::vector<mpJtWorld*> reg;
+            return reg;
+        }
+
         std::unordered_map<Instance*, JPH::BodyID> BodyByInstance; 
-        std::unordered_map<std::string, JPH::RefConst<JPH::Shape>> CollisionShapesByMipuAsset;
-        std::unordered_map<std::string, JPH::RefConst<JPH::Shape>> MeshCollisionShapesByMipuAsset;
         
         // ИСПРАВЛЕНО: Используем JPH::Ref для автоматического управления жизненным циклом связей
         std::unordered_map<Instance*, JPH::Ref<JPH::FixedConstraint>> WeldByInstance;
@@ -326,7 +330,12 @@ class mpJtWorld {
             this->mpjtcontact = new mpJtContactListener();
             this->PhysicsSystem.SetContactListener(this->mpjtcontact);
 
-            std::cout << "4" << std::endl;
+            std::cout << "4";
+
+            mpJtWorldMdlImport::Init();
+            std::cout << "5" << std::endl;
+
+            registry().push_back(this);
         }
 
         bool mpHas(Instance* i) {
@@ -381,7 +390,7 @@ class mpJtWorld {
                 ForcePhysicsBodyToPrimitive = mp->forcephysicsbodytoprimitive;
                 CollisionShapeType = mp->collisionshapetype;
             }
-            auto& Meshes = CollisionShapeType == 0 ? CollisionShapesByMipuAsset : MeshCollisionShapesByMipuAsset;
+            auto& Meshes = CollisionShapeType == 0 ? mpJtWorldMdlImport::CollisionShapes : mpJtWorldMdlImport::MeshCollisionShapes;
 
             JPH::RefConst<JPH::Shape> shape = nullptr;
 
@@ -531,7 +540,7 @@ class mpJtWorld {
             }
         }
 
-        void mpRefreshCollisionShape(Instance* part) {
+        void mpRefreshCollisionShape(Instance* part, bool fp = false) {
             auto it = BodyByInstance.find(part);
             if (it == BodyByInstance.end()) return;
 
@@ -548,7 +557,7 @@ class mpJtWorld {
             bool ForcePhysicsBodyToPrimitive = false;
             std::string meshAsset = "";
 
-            if (part->isA("MeshPart")) {
+            if (part->isA("MeshPart") && !fp) {
                 MeshPart* mp = static_cast<MeshPart*>(p);
                 meshAsset = mp->asset;
                 ForcePhysicsBodyToPrimitive = mp->forcephysicsbodytoprimitive;
@@ -557,7 +566,7 @@ class mpJtWorld {
 
             JPH::RefConst<JPH::Shape> newShape = nullptr;
 
-            auto& Meshes = CollisionShapeType == 0 ? CollisionShapesByMipuAsset : MeshCollisionShapesByMipuAsset;
+            auto& Meshes = CollisionShapeType == 0 ? mpJtWorldMdlImport::CollisionShapes : mpJtWorldMdlImport::MeshCollisionShapes;
 
             if (
                 !meshAsset.empty() && !ForcePhysicsBodyToPrimitive && (
@@ -650,48 +659,25 @@ class mpJtWorld {
             }
         }
 
-        void onAssetUse(const std::string& name, const RawAsset* asset, bool usingd) {
+        void onAssetUse(const std::string& name, bool usingd) {
             if (usingd) {
-                if (asset->type == AssetType::Mesh) {
-                    if (CollisionShapesByMipuAsset.count(name)) return;
-                    std::cout << "[System] Trying to import Mesh as CollisionShape" << std::endl;
-                    
-                    try {
-                        auto mdl = _loadGLBFromBytes(asset->data);
-                    
-                        if (mdl.has_value()) {
-                            CollisionShapesByMipuAsset[name] = createCollisionConvexHullShapeFromGltfBuffer(mdl.value());
-                            MeshCollisionShapesByMipuAsset[name] = createCollisionMeshShapeFromGltfBuffer(mdl.value());
+                for (auto const& [part, bodyID] : BodyByInstance) {
+                    if (part->isA("MeshPart")) {
+                        MeshPart* mp = static_cast<MeshPart*>(part);
+                        const std::string& currentAsset = mp->asset;
+                        if (currentAsset == name) {
+                            mpRefreshCollisionShape(part);
                         }
-
-                        for (auto const& [part, bodyID] : BodyByInstance) {
-                            if (part->isA("MeshPart")) {
-                                MeshPart* mp = static_cast<MeshPart*>(part);
-                                const std::string& currentAsset = mp->asset;
-                                if (currentAsset == name) {
-                                    mpRefreshCollisionShape(part);
-                                }
-                            }
-                        }
-                    } catch(const std::exception& err) {
-                        std::cout << "[System] Cannot import :< (" << err.what() << ")" << std::endl;
-                        return;
                     }
                 }
             } else {
-                if (asset->type == AssetType::Mesh) {
-                    if (CollisionShapesByMipuAsset.count(name) || MeshCollisionShapesByMipuAsset.count(name)) {
-                        for (auto const& [part, bodyID] : BodyByInstance) {
-                            if (part->isA("MeshPart")) {
-                                MeshPart* mp = static_cast<MeshPart*>(part);
-                                const std::string& currentAsset = mp->asset;
-                                if (currentAsset == name) {
-                                    mpRefreshCollisionShape(part);
-                                }
-                            }
+                for (auto const& [part, bodyID] : BodyByInstance) {
+                    if (part->isA("MeshPart")) {
+                        MeshPart* mp = static_cast<MeshPart*>(part);
+                        const std::string& currentAsset = mp->asset;
+                        if (currentAsset == name) {
+                            mpRefreshCollisionShape(part, true);
                         }
-                        CollisionShapesByMipuAsset.erase(name);
-                        MeshCollisionShapesByMipuAsset.erase(name);
                     }
                 }
             }
@@ -825,8 +811,8 @@ class mpJtWorld {
 
             WeldByInstance.clear();
             BodyByInstance.clear();
-            CollisionShapesByMipuAsset.clear();
-            MeshCollisionShapesByMipuAsset.clear();
+            mpJtWorldMdlImport::CollisionShapes.clear();
+            mpJtWorldMdlImport::MeshCollisionShapes.clear();
 
             delete JobSystem;
             delete temp_allocator;
@@ -834,5 +820,28 @@ class mpJtWorld {
             delete broad_phase_layer_interface;
             delete object_vs_broad_phase_layer_filter;
             delete object_vs_object_layer_filter;
+
+            auto& reg = registry();
+            auto it = reg.begin();
+            while (it != reg.end()) {
+                if (*it == this) {
+                    reg.erase(it);
+                    break;
+                }
+            }
         }
 };
+
+
+mpJtWorldMdlImport::onAssetImported(mpJtWorldMdlImport::Data* data) {
+    auto& reg = mpJtWorld::registry();
+    for (auto* ptr : reg) {
+        ptr->onAssetUse(data->AssetName, true);
+    }
+}
+mpJtWorldMdlImport::onAssetDestroying(mpJtWorldMdlImport::Data* data) {
+    auto& reg = mpJtWorld::registry();
+    for (auto* ptr : reg) {
+        ptr->onAssetUse(data->AssetName, false);
+    }
+}
