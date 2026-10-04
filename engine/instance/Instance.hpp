@@ -75,6 +75,7 @@ struct PropertyData {
 
 	bool bindedWithAssetManager = false;
 	size_t assetPtrOffset = 0;
+	size_t assetIdx = 0;
 };
 
 template<typename T>
@@ -775,12 +776,14 @@ class Instance {
 					auto* assetPtr = getAsset(data);
 
 					if (!ptr->empty()) {
-						MipuWorldAssetManager::unuse(*ptr);
+						MipuWorldAssetManager::unuse(data.assetIdx);
 						*assetPtr = nullptr;
+						data.assetIdx = 0;
 					}
 					if (!value.empty()) {
-						auto& p = MipuWorldAssetManager::use(*ptr);
+						auto p = MipuWorldAssetManager::use(value);
 						*assetPtr = p.second;
+						data.assetIdx = p.first;
 					}
 				}
 			}

@@ -112,9 +112,33 @@ public:
 
 // Ассет менеджер длья MipuWorld
 namespace MipuWorldAssetManager {
+    using rmver = void(*)(void*);
     struct ImportedAssetEntity {
-        void release();
-    }; // Опережающее объявление
+        void* ptr = nullptr;
+        rmver rmv = nullptr;
+        
+        template<typename T>
+        T* get() const { return static_cast<T*>(ptr); }
+
+        template<typename T>
+        void write(T* addr) {
+            ptr = static_cast<void*>(addr);
+        }
+
+        /*template<typename T>
+        void writeRemover(void(*rmvptr)(T*)) {
+            rmv = reinterpret_cast<rmver>(rmvptr);
+        }*/
+        void writeRemover(rmver rmvptr) {
+            rmv = rmvptr;
+        }
+
+        void release() {
+            if (ptr && rmv) rmv(ptr);
+            ptr = nullptr;
+            rmv = nullptr;
+        }
+    };
 
 
     constexpr size_t MAX_IMPORTED_SIZE = 5;
@@ -122,6 +146,51 @@ namespace MipuWorldAssetManager {
     struct Asset {
         // Счётчик использований
         // А также счётчик тиков перед освобождением
+        Asset() = default;
+
+        
+// Запрещаем копирование, чтобы компилятор не путался
+    Asset(const Asset&) = delete;
+    Asset& operator=(const Asset&) = delete;
+
+    // РАЗРЕШАЕМ ПЕРЕПИСЫВАНИЕ/ПЕРЕМЕЩЕНИЕ для std::deque
+    Asset(Asset&& other) noexcept 
+        : usedCount(other.usedCount),
+          unusedTickLeft(other.unusedTickLeft),
+          rawData(std::move(other.rawData)),
+          AssetName(std::move(other.AssetName)),
+            isSuccesfullyLoaded(std::move(other.isSuccesfullyLoaded)),
+          notUsing(other.notUsing),
+          dataIsHandled(other.dataIsHandled),
+          confirmedType(other.confirmedType),
+          isRawReady(other.isRawReady.load()) // Безопасно переносим состояние атомика
+    {
+        // Копируем массив Imported (если Imported это обычный массив, он просто скопируется)
+        for(size_t i = 0; i < MAX_IMPORTED_SIZE; ++i) {
+            Imported[i] = std::move(other.Imported[i]);
+        }
+    }
+
+    // Оператор перемещающего присваивания (на всякий случай)
+    Asset& operator=(Asset&& other) noexcept {
+        if (this != &other) {
+            usedCount = other.usedCount;
+            unusedTickLeft = other.unusedTickLeft;
+            rawData = std::move(other.rawData);
+            AssetName = std::move(other.AssetName);
+            isSuccesfullyLoaded = std::move(other.isSuccesfullyLoaded);
+            notUsing = other.notUsing;
+            dataIsHandled = other.dataIsHandled;
+            confirmedType = other.confirmedType;
+            isRawReady.store(other.isRawReady.load());
+            for(size_t i = 0; i < MAX_IMPORTED_SIZE; ++i) {
+                Imported[i] = std::move(other.Imported[i]);
+            }
+        }
+        return *this;
+    }
+
+
         uint16_t usedCount = 0;
         uint8_t unusedTickLeft = 255;
 
@@ -202,34 +271,6 @@ namespace MipuWorldAssetManager {
             // Плевать, готова ли структура
             // Единственный неудалённый мусор - импортированный контент
             releaseImported();
-        }
-    };
-
-    using rmver = void(*)(void*);
-    struct ImportedAssetEntity {
-        void* ptr = nullptr;
-        rmver rmv = nullptr;
-        
-        template<typename T>
-        T* get() const { return static_cast<T*>(ptr); }
-
-        template<typename T>
-        void write(T* addr) {
-            ptr = static_cast<void*>(addr);
-        }
-
-        /*template<typename T>
-        void writeRemover(void(*rmvptr)(T*)) {
-            rmv = reinterpret_cast<rmver>(rmvptr);
-        }*/
-        void writeRemover(rmver rmvptr) {
-            rmv = rmvptr;
-        }
-
-        void release() {
-            if (ptr && rmv) rmv(ptr);
-            ptr = nullptr;
-            rmv = nullptr;
         }
     };
 

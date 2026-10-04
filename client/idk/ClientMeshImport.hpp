@@ -7,22 +7,22 @@
 #include "../../engine/assetmanager/AssetTypes/Model.hpp"
 
 namespace ClientMeshImport {
-    struct MpWrldMdlImportedData {
+    struct Data {
         ImportedToMipuWorldModel* ptr;
 
-        ~MpWrldMdlImportedData() {
+        ~Data() {
             delete ptr;
         }
     };
 
     void Remove(void* rwptr) {
-        delete static_cast<MpWrldMdlImportedData*>(rwptr);
+        delete static_cast<Data*>(rwptr);
     }
 
     bool Handle(MipuWorldAssetManager::Asset* asset) {
-        auto* state = asset->Imported[0].get<MipuWorldAssetManager::AssetTypes::Model::State*>();
+        auto* state = asset->Imported[0].get<MipuWorldAssetManager::AssetTypes::Model::State>();
 
-        MpWrldMdlImportedData* data = new MpWrldMdlImportedData{};
+        Data* data = new Data{};
         data->ptr = ImportGLTF(state->model);
 
         asset->Imported[4].write(data);
@@ -32,8 +32,8 @@ namespace ClientMeshImport {
     }
 
     void Init() {
-        MipuWorldAssetManaget::Handler::registerHandler(
-            AssetType::Model, Handle
+        MipuWorldAssetManager::Handler::registerHandler(
+            MipuWorldAssetManager::AssetType::Model, Handle
         );
     }
 };

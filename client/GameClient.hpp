@@ -26,7 +26,6 @@
 #include "../engine/instance/game/PlayerCamera.hpp"
 #include "../engine/instance/part/BasePart.hpp"
 #include "../engine/instance/model/Model.hpp"
-#include "../engine/instance/assetmanager/assetmanager.hpp"
 #include "../engine/instance/InstanceDeserialize.hpp"
 #include "../engine/instance/InstanceFactory.hpp"
 #include "../engine/instance/InstanceClasses.hpp"
@@ -548,6 +547,7 @@ class GameClient {
                 if (this->Root) {
                     this->Root->update(dt);
                 }
+                MipuWorldAssetManager::tickGetted();
 
 
                 float clampedDt = std::min(dt, 0.1f);
@@ -557,7 +557,9 @@ class GameClient {
 
                 if (t % 7200 == 0) {
                     Instance::ClearGarbage();
+                    MipuWorldAssetManager::tickUnused();
                 }
+
                 if (t % 3600 == 0) {
                     this->processCooldowns();
                 }

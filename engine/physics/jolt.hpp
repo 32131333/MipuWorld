@@ -21,7 +21,6 @@
 #include <mutex>
 
 #include "../instance/Instance.hpp"
-#include "../instance/assetmanager/assetmanager.hpp"
 #include "../instance/constraint/Weld.hpp"
 #include "../instance/part/BasePart.hpp"
 #include "../structures/coords.hpp"

@@ -2,7 +2,6 @@
 
 #include "jolt.hpp"
 #include "../packets.hpp"
-#include "../instance/assetmanager/AssetManager.hpp"
 
 #include <iostream>
 

@@ -21,8 +21,6 @@
 #include "../engine/instance/InstanceDeserialize.hpp"
 #include "../engine/instance/InstanceFactory.hpp"
 
-#include "../engine/instance/assetmanager/assetmanager.hpp"
-
 #include "../engine/structures/coords.hpp"
 #include "../engine/structures/color.hpp"
 
@@ -603,8 +601,10 @@ class GameServer {
                     world->mpSimulationAndUpdate(clampedDt);
                 }
 
+                MipuWorldAssetManager::tickGetted();
                 if (ms % 7200 == 0) {
                     Instance::ClearGarbage();
+                    MipuWorldAssetManager::tickUnused();
                 }
 
                 if (ms % 60 == 0) {

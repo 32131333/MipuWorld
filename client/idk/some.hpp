@@ -999,7 +999,7 @@ static void processNode(
 
 
 ImportedToMipuWorldModel* ImportGLTF(tinygltf::Model& model) {
-    ImportedToMipuWorldModel result = new ImportedToMipuWorldModel();
+    ImportedToMipuWorldModel* result = new ImportedToMipuWorldModel();
 
     result->skeletons.reserve(model.skins.size());
     for (const auto& skin : model.skins) {
