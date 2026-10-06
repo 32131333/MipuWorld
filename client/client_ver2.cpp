@@ -284,6 +284,7 @@ int main(int argc, char* argv[]) {
     }
 
     client.disconnect();
+    MipuWorldAssetManager::freeAllAssets();
     bgfx::shutdown();
     SDL_DestroyWindow(window);
     SDL_Quit();
