@@ -26,6 +26,8 @@
 
 #include "../engine/physics/jsetup.hpp"
 
+#include "../engine/assetmanager/finalize.hpp"
+
 
 const int defaultPort = 2104; // Выбрана неспроста !!
 
@@ -510,6 +512,15 @@ class GameServer {
         //Instance* asstsMngr = nullptr;
 
         GameServer(std::optional<int> port = std::nullopt, std::optional<std::string> Dream = std::nullopt) {
+            static bool once = true;
+            if (once) {
+                once = false;
+                
+                MipuWorldAssetManager::finalize();
+                mpJtWorldMdlImport::Init();
+            }
+
+
             std::cout << "[Server] Hewwooooo!! OwO" << std::endl;
 
             loadInstanceClasses(); // На всякий случай

@@ -32,8 +32,12 @@
 #include "../engine/packets.hpp"
 #include "../engine/binarypackets.hpp"
 
+#include "../engine/assetmanager/finalize.hpp"
+
 // Модуль с физическим движком
 #include "../engine/physics/jsetup.hpp"
+
+#include "idk/ClientMeshImport.hpp"
 
 SideInfo inf{
     0, 0
@@ -403,6 +407,16 @@ class GameClient {
         std::atomic<bool> disconnected{false};
 
         GameClient(std::optional<std::string> straddress = std::nullopt) {
+            static bool once = true;
+            if (once) {
+                once = false;
+        
+                // Поддержка ассетов. СТРОГО ДО ПОЛНОЙ ИНИЦИАЛИЗАЦИИ КЛАССА
+                MipuWorldAssetManager::finalize();
+                ClientMeshImport::Init();
+                mpJtWorldMdlImport::Init();
+            }
+
             loadInstanceClasses();
 
             if (enet_initialize() != 0) {

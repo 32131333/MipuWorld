@@ -433,10 +433,10 @@ class Instance {
 
 		// Даем Instance айди, которое важно для репликации
 		uint64_t InstanceID;
-		uint64_t ParentID;
-		uint64_t OwnerID;
+		uint64_t ParentID = 0;
+		uint64_t OwnerID = 0;
 
-		uint16_t InstanceClassID = 0;
+		uint16_t InstanceClassID;
 
 		Instance* Owner = nullptr; // Тот, кто может реплицировать свойства
 		

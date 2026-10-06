@@ -125,10 +125,10 @@ namespace MipuWorldAssetManager {
             ptr = static_cast<void*>(addr);
         }
 
-        /*template<typename T>
-        void writeRemover(void(*rmvptr)(T*)) {
-            rmv = reinterpret_cast<rmver>(rmvptr);
-        }*/
+        void write(std::nullptr_t addr) {
+            ptr = addr;
+        }
+
         void writeRemover(rmver rmvptr) {
             rmv = rmvptr;
         }
@@ -388,6 +388,14 @@ namespace MipuWorldAssetManager {
         }
         if (crop > 0) {
             loadedAssets.resize(loadedAssets.size() - crop);
+        }
+    }
+
+    void freeAllAssets() {
+        auto it = loadedAssets.begin();
+        while (it != loadedAssets.end()) {
+            it->free();
+            it++;
         }
     }
 };

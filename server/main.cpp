@@ -35,5 +35,8 @@ int main() {
     CRASH_HANDLER_ROOT_POINTER = server.DreamModel;
 
     server.run();
+
+    // Освобождение перед закрытием (на всякий случай)
+    MipuWorldAssetManager::freeAllAssets();
     return 0;
 } 

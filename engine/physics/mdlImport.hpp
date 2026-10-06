@@ -39,6 +39,7 @@ namespace mpJtWorldMdlImport {
     void Remove(void* rwptr) {
         auto ptr = static_cast<Data*>(rwptr);
         onAssetDestroying(ptr);
+        //std::cout << "[System] Freeing the obj in addr " << ptr << std::endl;
         delete ptr;
     }
 
@@ -52,12 +53,15 @@ namespace mpJtWorldMdlImport {
             MeshCollisionShapes[asset->AssetName] = createCollisionMeshShapeFromGltfBuffer(mdl->model);
             //mdl->Model;
 
+            //std::cout << "[System] Writing the obj in addr " << data << std::endl;
             asset->Imported[3].write(data);
-            asset->Imported[3].writeRemover(Remove);
+            asset->Imported[3].writeRemover(Remove); // Записывается адрес функции
 
             onAssetImported(data);
         } catch(...) {
             delete data;
+            asset->Imported[3].write(nullptr);
+            asset->Imported[3].writeRemover(nullptr);
             return false;
         }
         return true;

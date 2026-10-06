@@ -331,10 +331,9 @@ class mpJtWorld {
 
             std::cout << "4";
 
-            mpJtWorldMdlImport::Init();
-            std::cout << "5" << std::endl;
-
             registry().push_back(this);
+            
+            std::cout << "5" << std::endl;
         }
 
         bool mpHas(Instance* i) {

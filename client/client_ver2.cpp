@@ -230,12 +230,7 @@ int main(int argc, char* argv[]) {
     bool quit = false;
     SDL_Event e;
 
-
     GameClient client(addr); // Инициализаия клиента
-
-    // Поддержка ассетов
-    ClientMeshImport::Init();
-
     
     updateGBuffer(drawableWidth, drawableHeight);
     
