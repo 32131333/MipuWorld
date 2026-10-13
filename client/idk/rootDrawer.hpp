@@ -59,6 +59,7 @@ static Vec3 SunDirection;
 static Color4 SunColor;
 static bool EnableWorldLight;
 static bool ShadowsEnabled;
+static bool Bloom;
 
 
 struct InstanceInfo {
@@ -446,6 +447,7 @@ void DrawLighting(Instance* L) {
     AOEnabled = l->ambientocclusion;
     Brightness = l->brightness;
     SunDirection = lightDir(l->time, l->worldlightheadingdegrees);
+    Bloom = l->bloom;
     
     float brightnessData[4] = { 
         l->brightness,
@@ -539,7 +541,7 @@ bgfx::TextureHandle* getBlueNoiseTexture() {
 }
 
 void drawRoot(Instance* Root, PlayerCamera* Camera) {
-    float frmidx = 0.0f;
+    //float frmidx = 0.0f;
     
     // Преобразуем в данные glm::mat4(вроде матрица4 из opengl math для bgfx)
     
@@ -585,7 +587,7 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
         float(drawableWidth),
         float(drawableHeight),
         isInstancingSupported ? 1.0f : 0.0f,
-        frmidx
+        Bloom ? 1.0f : 0.0f
     };
 
     bgfx::setUniform(u_ScreenSize, screenSizeData);
@@ -822,7 +824,7 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
         bgfx::setTexture(1, s_gBufferDepth,     gBufferTextures[3]);
         bgfx::setTexture(2, s_BlueNoise,        *getBlueNoiseTexture());
 
-        bgfx::setState(BGFX_STATE_WRITE_RGB);
+        bgfx::setState(BGFX_STATE_WRITE_R);
 
         bgfx::setVertexBuffer(0, s_quadVB);
         bgfx::setIndexBuffer(s_quadIB);
@@ -840,7 +842,7 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
         bgfx::setTexture(0, s_gBufferAO,        gBufferAOTextures[0]);
         bgfx::setTexture(1, s_gBufferDepth,     gBufferTextures[3]);
 
-        bgfx::setState(BGFX_STATE_WRITE_RGB);
+        bgfx::setState(BGFX_STATE_WRITE_R);
 
         bgfx::setVertexBuffer(0, s_quadVB);
         bgfx::setIndexBuffer(s_quadIB);
@@ -858,7 +860,7 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
         bgfx::setTexture(0, s_gBufferAO,        gBufferAOBLTextures[0]);
         bgfx::setTexture(1, s_gBufferDepth,     gBufferTextures[3]);
 
-        bgfx::setState(BGFX_STATE_WRITE_RGB);
+        bgfx::setState(BGFX_STATE_WRITE_R);
 
         bgfx::setVertexBuffer(0, s_quadVB);
         bgfx::setIndexBuffer(s_quadIB);
@@ -869,7 +871,7 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
     // Теперь, когда весь этап рендеринга в 3D окончен, можем идти к более простому этапу пост-ренлеринга
     // Это финальный этап, впринципе
     // Так что там будут все встроенные эффекты
-    bgfx::setViewFrameBuffer(7, BGFX_INVALID_HANDLE);
+    bgfx::setViewFrameBuffer(7, gBufferPost);
     //bgfx::setViewClear(2, BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH, 0x000000ff, 1.0f, 0); 
     bgfx::setViewRect(7, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
 
@@ -887,5 +889,98 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
     bgfx::setIndexBuffer(s_quadIB);
     bgfx::submit(7, postProgram);
 
-    frmidx += 1.0f;
+
+
+    if (Bloom) {
+        bgfx::setViewFrameBuffer(8, gBufferBrightPass);
+        bgfx::setViewRect(8, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
+        bgfx::setTexture(0, s_gBufferAlbedo, gBufferPostTextures[0]);
+
+        bgfx::setState(BGFX_STATE_WRITE_RGB);
+
+        bgfx::setVertexBuffer(0, s_quadVB);
+        bgfx::setIndexBuffer(s_quadIB);
+        bgfx::submit(8, brightPassProgram);
+
+        
+        bgfx::setViewFrameBuffer(9, gBufferDownSamplePass);
+        bgfx::setViewRect(9, 0, 0, uint16_t(halfWidth), uint16_t(halfHeight));
+        bgfx::setTexture(0, s_gBufferAlbedo, gBufferBrightPassTextures[0]);
+
+        bgfx::setState(BGFX_STATE_WRITE_RGB);
+
+        float pixSizeData[4] = {
+            static_cast<float>(drawableWidth), static_cast<float>(drawableHeight),
+            0.0f, 0.0f
+        };
+        bgfx::setUniform(u_pixelSize, pixSizeData);
+
+        bgfx::setVertexBuffer(0, s_quadVB);
+        bgfx::setIndexBuffer(s_quadIB);
+        bgfx::submit(9, downSampleProgram);
+        
+        
+        float dirData[4] = {1.0f, 0.0f, 0.0f, 0.0f};
+        bgfx::setViewFrameBuffer(10, gBufferBlurBlumPass);
+        bgfx::setViewRect(10, 0, 0, uint16_t(halfWidth), uint16_t(halfHeight));
+        bgfx::setTexture(0, s_gBufferAlbedo, gBufferDownSamplePassTextures[0]);
+
+        bgfx::setState(BGFX_STATE_WRITE_RGB);
+        
+        bgfx::setUniform(u_AOBLDir, dirData);
+
+        bgfx::setVertexBuffer(0, s_quadVB);
+        bgfx::setIndexBuffer(s_quadIB);
+        bgfx::submit(10, blurProgram);
+
+        bgfx::setViewFrameBuffer(11, gBufferBlurBlumPass1);
+        bgfx::setViewRect(11, 0, 0, uint16_t(halfWidth), uint16_t(halfHeight));
+        bgfx::setTexture(0, s_gBufferAlbedo, gBufferBlurBlumPassTextures[0]);
+
+        dirData[0] = 0.0f;
+        dirData[1] = 1.0f;
+        bgfx::setUniform(u_AOBLDir, dirData);
+
+        bgfx::setState(BGFX_STATE_WRITE_RGB);
+        
+        bgfx::setUniform(u_AOBLDir, dirData);
+
+        bgfx::setVertexBuffer(0, s_quadVB);
+        bgfx::setIndexBuffer(s_quadIB);
+        bgfx::submit(11, blurProgram);
+
+        
+        bgfx::setViewFrameBuffer(12, gBufferUpSamplePass);
+        bgfx::setViewRect(12, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
+        bgfx::setTexture(0, s_gBufferAlbedo, gBufferBlurBlumPass1Textures[0]);
+
+        float pixSizeData1[4] = {
+            static_cast<float>(halfWidth), static_cast<float>(halfHeight),
+            0.0f, 0.0f
+        };
+        bgfx::setUniform(u_pixelSize, pixSizeData1);
+
+        bgfx::setState(BGFX_STATE_WRITE_RGB);
+
+        bgfx::setVertexBuffer(0, s_quadVB);
+        bgfx::setIndexBuffer(s_quadIB);
+        bgfx::submit(12, upSampleProgram);
+    }
+
+
+
+    // Финал
+    bgfx::setViewFrameBuffer(13, BGFX_INVALID_HANDLE);
+    bgfx::setViewRect(13, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
+    bgfx::setState(BGFX_STATE_WRITE_RGB);
+
+    bgfx::setTexture(0, s_gBufferAlbedo, gBufferPostTextures[0]);
+    bgfx::setTexture(1, s_gBufferAO,     gBufferUpSamplePassTextures[0]); // Переиспользован
+
+    bgfx::setVertexBuffer(0, s_quadVB);
+    bgfx::setIndexBuffer(s_quadIB);
+    bgfx::submit(13, finalProgram);
+
+
+    //frmidx += 1.0f;
 }

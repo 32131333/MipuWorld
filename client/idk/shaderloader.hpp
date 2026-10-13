@@ -17,7 +17,11 @@ bgfx::ProgramHandle transparencyProgram = BGFX_INVALID_HANDLE;
 bgfx::ProgramHandle shadowMapProgram = BGFX_INVALID_HANDLE;
 bgfx::ProgramHandle AOProgram = BGFX_INVALID_HANDLE;
 bgfx::ProgramHandle AOBLProgram = BGFX_INVALID_HANDLE;
-
+bgfx::ProgramHandle finalProgram = BGFX_INVALID_HANDLE;
+bgfx::ProgramHandle upSampleProgram = BGFX_INVALID_HANDLE;
+bgfx::ProgramHandle blurProgram = BGFX_INVALID_HANDLE;
+bgfx::ProgramHandle downSampleProgram = BGFX_INVALID_HANDLE;
+bgfx::ProgramHandle brightPassProgram = BGFX_INVALID_HANDLE;
 
 
 // Загрузка шейдера
@@ -90,6 +94,11 @@ inline void loadShaders() {
     LOADSHDR(shadowMapProgram, vs_3d_simple1.bin, fs_depth_only.bin);
     LOADSHDR(AOProgram, vs_2d_simple.bin, fs_ao.bin);
     LOADSHDR(AOBLProgram, vs_2d_simple.bin, fs_aobl.bin);
+    LOADSHDR(finalProgram, vs_2d_simple.bin, fs_final.bin);
+    LOADSHDR(upSampleProgram, vs_2d_simple.bin, fs_upsample.bin);
+    LOADSHDR(blurProgram, vs_2d_simple.bin, fs_blur.bin);
+    LOADSHDR(downSampleProgram, vs_2d_simple.bin, fs_downsample.bin);
+    LOADSHDR(brightPassProgram, vs_2d_simple.bin, fs_brightpass.bin);
 
     std::cout << "\nHope that all shahers is OK :< \n\n" << std::endl;
 

@@ -55,6 +55,8 @@ bgfx::UniformHandle u_ScreenSize = BGFX_INVALID_HANDLE;
 
 bgfx::UniformHandle s_BoneInstancingMatricesMap = BGFX_INVALID_HANDLE;
 
+bgfx::UniformHandle u_pixelSize = BGFX_INVALID_HANDLE;
+
 bgfx::TextureHandle gBufferTextures[4] = {
     // Размер и высота достается в основном цикле
     BGFX_INVALID_HANDLE, BGFX_INVALID_HANDLE, BGFX_INVALID_HANDLE, BGFX_INVALID_HANDLE
@@ -89,6 +91,32 @@ bgfx::TextureHandle gBufferShadowMapTextures[1] = {
 };
 bgfx::FrameBufferHandle gBufferShadowMap = BGFX_INVALID_HANDLE;
 
+bgfx::FrameBufferHandle gBufferPost = BGFX_INVALID_HANDLE;
+bgfx::TextureHandle gBufferPostTextures[1] = {
+    BGFX_INVALID_HANDLE
+};
+
+
+bgfx::FrameBufferHandle gBufferBrightPass = BGFX_INVALID_HANDLE;
+bgfx::TextureHandle gBufferBrightPassTextures[1] = {
+    BGFX_INVALID_HANDLE
+};
+bgfx::FrameBufferHandle gBufferDownSamplePass = BGFX_INVALID_HANDLE;
+bgfx::TextureHandle gBufferDownSamplePassTextures[1] = {
+    BGFX_INVALID_HANDLE
+};
+bgfx::FrameBufferHandle gBufferUpSamplePass = BGFX_INVALID_HANDLE;
+bgfx::TextureHandle gBufferUpSamplePassTextures[1] = {
+    BGFX_INVALID_HANDLE
+};
+bgfx::FrameBufferHandle gBufferBlurBlumPass = BGFX_INVALID_HANDLE;
+bgfx::TextureHandle gBufferBlurBlumPassTextures[1] = {
+    BGFX_INVALID_HANDLE
+};
+bgfx::FrameBufferHandle gBufferBlurBlumPass1 = BGFX_INVALID_HANDLE;
+bgfx::TextureHandle gBufferBlurBlumPass1Textures[1] = {
+    BGFX_INVALID_HANDLE
+};
 
 void updateGBuffer(int width, int height) {
     halfWidth = width * 0.5;
@@ -124,20 +152,44 @@ void updateGBuffer(int width, int height) {
         bgfx::destroy(gBufferAOBL1Textures[0]);
         gBufferAOBL1Textures[0].idx = bgfx::kInvalidHandle;
     }
+    if (gBufferPostTextures[0].idx != bgfx::kInvalidHandle) {
+        bgfx::destroy(gBufferPostTextures[0]);
+        gBufferPostTextures[0].idx = bgfx::kInvalidHandle;
+    }
+    if (gBufferBrightPassTextures[0].idx != bgfx::kInvalidHandle) {
+        bgfx::destroy(gBufferBrightPassTextures[0]);
+        gBufferBrightPassTextures[0].idx = bgfx::kInvalidHandle;
+    }
+    if (gBufferDownSamplePassTextures[0].idx != bgfx::kInvalidHandle) {
+        bgfx::destroy(gBufferDownSamplePassTextures[0]);
+        gBufferDownSamplePassTextures[0].idx = bgfx::kInvalidHandle;
+    }
+    if (gBufferUpSamplePassTextures[0].idx != bgfx::kInvalidHandle) {
+        bgfx::destroy(gBufferUpSamplePassTextures[0]);
+        gBufferUpSamplePassTextures[0].idx = bgfx::kInvalidHandle;
+    }
+    if (gBufferBlurBlumPassTextures[0].idx != bgfx::kInvalidHandle) {
+        bgfx::destroy(gBufferBlurBlumPassTextures[0]);
+        gBufferBlurBlumPassTextures[0].idx = bgfx::kInvalidHandle;
+    }
+    if (gBufferBlurBlumPass1Textures[0].idx != bgfx::kInvalidHandle) {
+        bgfx::destroy(gBufferBlurBlumPass1Textures[0]);
+        gBufferBlurBlumPass1Textures[0].idx = bgfx::kInvalidHandle;
+    }
 
 
     // Текстурные флаги: для MRT буферов важен корректный сэмпл
     uint64_t textureFlags = BGFX_TEXTURE_RT | BGFX_SAMPLER_MIN_POINT | BGFX_SAMPLER_MAG_POINT;
     uint64_t depthTextureFlags = BGFX_TEXTURE_RT | BGFX_SAMPLER_MIN_POINT | BGFX_SAMPLER_MAG_POINT; 
-    uint64_t textureFlagsWithoutMinPoint = BGFX_TEXTURE_RT | BGFX_SAMPLER_MAG_POINT;
+    uint64_t textureFlagsWithoutMinPoint = BGFX_TEXTURE_RT | BGFX_SAMPLER_MIN_ANISOTROPIC;
 
 
     gBufferTextures[0] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA8, textureFlags); // Альбедо
     gBufferTextures[1] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA8, textureFlags); // Нормали
-    gBufferTextures[2] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA8, textureFlags); // Описание материала
+    gBufferTextures[2] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA16F, textureFlags); // Описание материала
     gBufferTextures[3] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::D24S8, depthTextureFlags); 
 
-    gBufferLightTextures[0] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA8,  textureFlags);
+    gBufferLightTextures[0] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA16F,  textureFlags);
     //gBufferLightTextures[1] = gBufferTextures[3];
 
     gBufferTransparencyTextures[0] = gBufferLightTextures[0];
@@ -146,6 +198,15 @@ void updateGBuffer(int width, int height) {
     gBufferAOTextures[0] = bgfx::createTexture2D(halfWidth, halfHeight, false, 1, bgfx::TextureFormat::R8, textureFlagsWithoutMinPoint);
     gBufferAOBLTextures[0] = bgfx::createTexture2D(halfWidth, halfHeight, false, 1, bgfx::TextureFormat::R8, textureFlagsWithoutMinPoint);
     gBufferAOBL1Textures[0] = bgfx::createTexture2D(halfWidth, halfHeight, false, 1, bgfx::TextureFormat::R8, textureFlagsWithoutMinPoint);
+
+
+    gBufferPostTextures[0] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA16F, textureFlags);
+
+    gBufferBrightPassTextures[0] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA16F, textureFlags);
+    gBufferDownSamplePassTextures[0] = bgfx::createTexture2D(halfWidth, halfHeight, false, 1, bgfx::TextureFormat::RGBA16F, textureFlagsWithoutMinPoint);
+    gBufferUpSamplePassTextures[0] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA16F, textureFlags);
+    gBufferBlurBlumPassTextures[0] = bgfx::createTexture2D(halfWidth, halfHeight, false, 1, bgfx::TextureFormat::RGBA16F, textureFlagsWithoutMinPoint);
+    gBufferBlurBlumPass1Textures[0] = bgfx::createTexture2D(halfWidth, halfHeight, false, 1, bgfx::TextureFormat::RGBA16F, textureFlagsWithoutMinPoint);
 
     static bool once = false;
     if (!once) {
@@ -160,6 +221,12 @@ void updateGBuffer(int width, int height) {
     gBufferAO = bgfx::createFrameBuffer(1, gBufferAOTextures, false);
     gBufferAOBL = bgfx::createFrameBuffer(1, gBufferAOBLTextures, false);
     gBufferAOBL1 = bgfx::createFrameBuffer(1, gBufferAOBL1Textures, false);
+    gBufferPost = bgfx::createFrameBuffer(1, gBufferPostTextures, false);
+    gBufferBrightPass = bgfx::createFrameBuffer(1, gBufferBrightPassTextures, false);
+    gBufferDownSamplePass = bgfx::createFrameBuffer(1, gBufferDownSamplePassTextures, false);
+    gBufferUpSamplePass = bgfx::createFrameBuffer(1, gBufferUpSamplePassTextures, false);
+    gBufferBlurBlumPass = bgfx::createFrameBuffer(1, gBufferBlurBlumPassTextures, false);
+    gBufferBlurBlumPass1 = bgfx::createFrameBuffer(1, gBufferBlurBlumPass1Textures, false);
 }
 
 void initializeUniformHandle() {
@@ -213,4 +280,6 @@ void initializeUniformHandle() {
     s_BoneInstancingMatricesMap = bgfx::createUniform("s_BoneInstancingMatricesMap",  bgfx::UniformType::Sampler);
 
     u_AOBLDir = bgfx::createUniform("u_AOBLDir", bgfx::UniformType::Vec4);
+
+    u_pixelSize = bgfx::createUniform("u_pixelSize", bgfx::UniformType::Vec4);
 }

@@ -41,7 +41,7 @@ enum class PropertyID : uint8_t {
     AmbientOcclusion, InnerCutoff, OuterCutoff, CollisionShapeType,
     Content, Enabled, Side,
     DayCycle, SunEnabled, MorningOrMidnightHorizonColor, Shadows,
-    Indice
+    Indice, Bloom
 };
 
 enum class StrictPropertyType : uint8_t {

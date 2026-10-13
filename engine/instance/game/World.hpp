@@ -48,6 +48,8 @@ class Lighting : public Instance {
 
 		bool shadows = false;
 
+		bool bloom = false;
+
 
 
 		Lighting() : Instance() {
@@ -79,5 +81,7 @@ class Lighting : public Instance {
 			registerProperty(PropertyID::MorningOrMidnightHorizonColor, &Lighting::morningormidnighthorizoncolor);
 
 			registerProperty(PropertyID::Shadows, &Lighting::shadows);
+
+			registerProperty(PropertyID::Bloom, &Lighting::bloom);
 		}
 };

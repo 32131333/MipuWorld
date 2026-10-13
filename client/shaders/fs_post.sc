@@ -339,7 +339,7 @@ void main() {
 
         solidColor = solidColor * (sunlight + light.rgb);
         if (Emissive > 0.0) {
-            solidColor = mix(solidColor, albedo.rgb, Emissive);
+            solidColor = mix(solidColor, albedo.rgb, min(Emissive*2, 1.0));
         }
 
         float transparentAlpha = light.a; 
@@ -364,5 +364,6 @@ void main() {
         }
     }
 
+    if (Emissive > 0.5) finalColor *= Emissive*2;
     gl_FragColor = finalColor;
 }

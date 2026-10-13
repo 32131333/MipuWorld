@@ -62,6 +62,7 @@ float getIGN(vec2 screenPos) {
     return fract(magic.z * fract(dot(screenPos, magic.xy))) * 6.2831853;
 }
 
+
 float makeOcclusion(vec3 fragPos, vec3 viewNormal, vec2 uv) {
     if (dot(viewNormal, -fragPos) < 0.0) {
         viewNormal = -viewNormal;
@@ -69,16 +70,18 @@ float makeOcclusion(vec3 fragPos, vec3 viewNormal, vec2 uv) {
 
     const int kernelSize = 16;
 
-    float radius    = 2.0;   // Ширина ореола тени (0.4 - 0.8)
+    float radius    = 0.8;   // Ширина ореола тени (0.4 - 0.8)
     float bias      = 0.0002; // Микро-порог (чем МЕНЬШЕ, тем ближе тень к щели)
     float intensity = 1.5;   // Множитель силы (2.0 - 3.5)
     float power     = 1.5;   // Контрастность: 1.0 = линейно, 2.0+ = сочные тёмные стыки
 
+
+    //float an = fract(blueNoise + u_ScreenSize.w*0.618339887498949);
+    //float angle = an * 6.28318530718; //getIGN(screenPos);
+
     vec2 screenPos = uv * u_viewRect.zw;
     vec2 noiseUV = screenPos / u_BlueNoiseSize.xy;
     float blueNoise = texture2D(s_BlueNoise, noiseUV);
-    //float an = fract(blueNoise + u_ScreenSize.w*0.618339887498949);
-    //float angle = an * 6.28318530718; //getIGN(screenPos);
     float angle = blueNoise * 6.28318530718;
     vec3 randDir = vec3(cos(angle), sin(angle), 0.0);
 
@@ -114,17 +117,12 @@ float makeOcclusion(vec3 fragPos, vec3 viewNormal, vec2 uv) {
         vec4 clipPos = vec4(sampleUV.x * 2.0 - 1.0, (1.0 - sampleUV.y) * 2.0 - 1.0, rawDepth, 1.0);
         vec4 sceneViewPos = mul(u_invProj, clipPos);
         sceneViewPos /= sceneViewPos.w;
-
-        /*float distScene = length(sceneViewPos.xyz);
-        float distSample = length(samplePos);
-
-        float isOccluded = (distScene < distSample - bias) ? 1.0 : 0.0;*/
         
         float distScene  = -sceneViewPos.z;
         float distSample = -samplePos.z;
         float isOccluded = (distScene < distSample - bias) ? 1.0 : 0.0;
 
-        float distBetween = length(sceneViewPos.xyz - fragPos);
+        float distBetween = length(sceneViewPos - fragPos);
         float rangeCheck = smoothstep(radius, 0.0, distBetween);
 
         occlusion += isOccluded * rangeCheck;
