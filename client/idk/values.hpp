@@ -23,6 +23,8 @@ bgfx::UniformHandle s_gBufferMaterial = BGFX_INVALID_HANDLE;
 bgfx::UniformHandle s_gBufferLight = BGFX_INVALID_HANDLE;
 bgfx::UniformHandle s_gBufferShadowMap = BGFX_INVALID_HANDLE;
 
+bgfx::UniformHandle s_gBufferAO = BGFX_INVALID_HANDLE;
+
 bgfx::UniformHandle u_shadowMatrix = BGFX_INVALID_HANDLE;
 
 bgfx::UniformHandle s_MeshTexture = BGFX_INVALID_HANDLE;
@@ -33,6 +35,11 @@ bgfx::UniformHandle u_MeshEmissiveFactor = BGFX_INVALID_HANDLE;
 bgfx::UniformHandle u_MeshParams = BGFX_INVALID_HANDLE;
 bgfx::UniformHandle u_MeshSkinningParams = BGFX_INVALID_HANDLE;
 bgfx::UniformHandle u_MeshGlobalTransform = BGFX_INVALID_HANDLE;
+
+bgfx::UniformHandle s_BlueNoise = BGFX_INVALID_HANDLE;
+bgfx::UniformHandle u_BlueNoiseSize = BGFX_INVALID_HANDLE;
+
+bgfx::UniformHandle u_AOBLDir = BGFX_INVALID_HANDLE;
 
 bgfx::UniformHandle u_SkyColor = BGFX_INVALID_HANDLE;
 bgfx::UniformHandle u_SkyHorizonColor = BGFX_INVALID_HANDLE;
@@ -57,6 +64,19 @@ bgfx::TextureHandle gBufferLightTextures[1] = {
     BGFX_INVALID_HANDLE
 };
 bgfx::FrameBufferHandle gBufferLight = BGFX_INVALID_HANDLE;
+
+bgfx::FrameBufferHandle gBufferAO = BGFX_INVALID_HANDLE;
+bgfx::TextureHandle gBufferAOTextures[1] = {
+    BGFX_INVALID_HANDLE
+};
+bgfx::FrameBufferHandle gBufferAOBL = BGFX_INVALID_HANDLE;
+bgfx::TextureHandle gBufferAOBLTextures[1] = {
+    BGFX_INVALID_HANDLE
+};
+bgfx::FrameBufferHandle gBufferAOBL1 = BGFX_INVALID_HANDLE;
+bgfx::TextureHandle gBufferAOBL1Textures[1] = {
+    BGFX_INVALID_HANDLE
+};
 
 bgfx::TextureHandle gBufferTransparencyTextures[2] = {
     BGFX_INVALID_HANDLE, BGFX_INVALID_HANDLE
@@ -89,6 +109,19 @@ void updateGBuffer(int width, int height) {
         bgfx::destroy(gBufferLightTextures[0]);
         gBufferLightTextures[0].idx = bgfx::kInvalidHandle;
     }
+    if (gBufferAOTextures[0].idx != bgfx::kInvalidHandle) {
+        bgfx::destroy(gBufferAOTextures[0]);
+        gBufferAOTextures[0].idx = bgfx::kInvalidHandle;
+    }
+    if (gBufferAOBLTextures[0].idx != bgfx::kInvalidHandle) {
+        bgfx::destroy(gBufferAOBLTextures[0]);
+        gBufferAOBLTextures[0].idx = bgfx::kInvalidHandle;
+    }
+    if (gBufferAOBL1Textures[0].idx != bgfx::kInvalidHandle) {
+        bgfx::destroy(gBufferAOBL1Textures[0]);
+        gBufferAOBL1Textures[0].idx = bgfx::kInvalidHandle;
+    }
+
 
     // Текстурные флаги: для MRT буферов важен корректный сэмпл
     uint64_t textureFlags = BGFX_TEXTURE_RT | BGFX_SAMPLER_MIN_POINT | BGFX_SAMPLER_MAG_POINT;
@@ -106,6 +139,9 @@ void updateGBuffer(int width, int height) {
     gBufferTransparencyTextures[0] = gBufferLightTextures[0];
     gBufferTransparencyTextures[1] = gBufferTextures[3];
 
+    gBufferAOTextures[0] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA8, textureFlags);
+    gBufferAOBLTextures[0] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA8, textureFlags);
+    gBufferAOBL1Textures[0] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA8, textureFlags);
 
     static bool once = false;
     if (!once) {
@@ -117,6 +153,9 @@ void updateGBuffer(int width, int height) {
     gBuffer = bgfx::createFrameBuffer(4, gBufferTextures, false);
     gBufferLight = bgfx::createFrameBuffer(1, gBufferLightTextures, false);
     gBufferTransparency = bgfx::createFrameBuffer(2, gBufferTransparencyTextures, false);
+    gBufferAO = bgfx::createFrameBuffer(1, gBufferAOTextures, false);
+    gBufferAOBL = bgfx::createFrameBuffer(1, gBufferAOBLTextures, false);
+    gBufferAOBL1 = bgfx::createFrameBuffer(1, gBufferAOBL1Textures, false);
 }
 
 void initializeUniformHandle() {
@@ -140,6 +179,8 @@ void initializeUniformHandle() {
     s_gBufferLight = bgfx::createUniform("s_gBufferMaterial",  bgfx::UniformType::Sampler);
     s_gBufferShadowMap = bgfx::createUniform("s_gBufferShadowMap",  bgfx::UniformType::Sampler);
 
+    s_gBufferAO = bgfx::createUniform("s_gBufferAO",  bgfx::UniformType::Sampler);
+
     u_shadowMatrix = bgfx::createUniform("u_shadowMatrix", bgfx::UniformType::Mat4);
 
     s_MeshTexture = bgfx::createUniform("s_MeshTexture",  bgfx::UniformType::Sampler);
@@ -150,6 +191,9 @@ void initializeUniformHandle() {
     u_MeshParams = bgfx::createUniform("u_MeshParams", bgfx::UniformType::Vec4);
     u_MeshSkinningParams = bgfx::createUniform("u_MeshSkinningParams", bgfx::UniformType::Vec4);
     u_MeshGlobalTransform = bgfx::createUniform("u_MeshGlobalTransform", bgfx::UniformType::Mat4);
+
+    s_BlueNoise = bgfx::createUniform("s_BlueNoise",  bgfx::UniformType::Sampler);
+    u_BlueNoiseSize = bgfx::createUniform("u_BlueNoiseSize", bgfx::UniformType::Vec4);
 
     u_SkyColor = bgfx::createUniform("u_skyColor", bgfx::UniformType::Vec4);
     u_SkyHorizonColor = bgfx::createUniform("u_skyHorizonColor", bgfx::UniformType::Vec4);
@@ -163,4 +207,6 @@ void initializeUniformHandle() {
     u_ScreenSize = bgfx::createUniform("u_ScreenSize", bgfx::UniformType::Vec4);
 
     s_BoneInstancingMatricesMap = bgfx::createUniform("s_BoneInstancingMatricesMap",  bgfx::UniformType::Sampler);
+
+    u_AOBLDir = bgfx::createUniform("u_AOBLDir", bgfx::UniformType::Vec4);
 }

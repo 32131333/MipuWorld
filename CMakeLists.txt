@@ -157,6 +157,8 @@ compile_shader_all_types(fs_3d_light fragment "${CMAKE_SYSTEM_NAME}")
 compile_shader_all_types(fs_post fragment "${CMAKE_SYSTEM_NAME}")
 compile_shader_all_types(fs_transparency fragment "${CMAKE_SYSTEM_NAME}")
 compile_shader_all_types(fs_depth_only fragment "${CMAKE_SYSTEM_NAME}")
+compile_shader_all_types(fs_ao fragment "${CMAKE_SYSTEM_NAME}")
+compile_shader_all_types(fs_aobl fragment "${CMAKE_SYSTEM_NAME}")
 message(STATUS "Platform: ${CMAKE_SYSTEM_NAME}")
 
 get_property(GENERATED_SHADERS GLOBAL PROPERTY GLOBAL_GENERATED_SHADERS)

@@ -15,6 +15,8 @@ bgfx::ProgramHandle lightProgram = BGFX_INVALID_HANDLE;
 bgfx::ProgramHandle postProgram = BGFX_INVALID_HANDLE;
 bgfx::ProgramHandle transparencyProgram = BGFX_INVALID_HANDLE;
 bgfx::ProgramHandle shadowMapProgram = BGFX_INVALID_HANDLE;
+bgfx::ProgramHandle AOProgram = BGFX_INVALID_HANDLE;
+bgfx::ProgramHandle AOBLProgram = BGFX_INVALID_HANDLE;
 
 
 
@@ -71,12 +73,25 @@ inline bgfx::ProgramHandle loadShaderProgram(const std::string& v, const std::st
 inline void loadShaders() {
     // Я не знаю, как склеивать C-строки
     // поэтому возьму std::string
+
+    #define LOADSHDR(VAR, VERTEX, FRAGMENT) \
+        VAR = loadShaderProgram(path+#VERTEX, path+#FRAGMENT); \
+        std::cout << "\n - " << #VAR << ":" << (bgfx::isValid(VAR) ? " OK" : " !!!!! NOT OK !!!!!")
+
     std::string path = "shaders/";
     path += std::string(getShaderDir()) + "/";
 
-    shaderProgram = loadShaderProgram(path+"vs_simple.bin", path+"fs_simple.bin");
-    lightProgram = loadShaderProgram(path+"vs_3d_simple.bin", path+"fs_3d_light.bin");
-    postProgram = loadShaderProgram(path+"vs_2d_simple.bin", path+"fs_post.bin");
-    transparencyProgram = loadShaderProgram(path+"vs_simple.bin", path+"fs_transparency.bin");
-    shadowMapProgram = loadShaderProgram(path+"vs_3d_simple1.bin", path+"fs_depth_only.bin");
+    std::cout << "\n\n\n[Client] Loading shaders:";
+
+    LOADSHDR(shaderProgram, vs_simple.bin, fs_simple.bin);
+    LOADSHDR(lightProgram, vs_3d_simple.bin, fs_3d_light.bin);
+    LOADSHDR(postProgram, vs_2d_simple.bin, fs_post.bin);
+    LOADSHDR(transparencyProgram, vs_simple.bin, fs_transparency.bin);
+    LOADSHDR(shadowMapProgram, vs_3d_simple1.bin, fs_depth_only.bin);
+    LOADSHDR(AOProgram, vs_2d_simple.bin, fs_ao.bin);
+    LOADSHDR(AOBLProgram, vs_2d_simple.bin, fs_aobl.bin);
+
+    std::cout << "\nHope that all shahers is OK :< \n\n" << std::endl;
+
+    #undef LOADSHDR
 }

@@ -18,15 +18,14 @@
 
 
 #include "AssetTypes/Model.hpp"
+#include "AssetTypes/Image.hpp"
 
 namespace MipuWorldAssetManager {
     inline void finalize() {
         #define DEFINE_TYPE(ENUM_NAME, NAMESPACE) Handler::registerHandler(AssetType::ENUM_NAME, AssetTypes::NAMESPACE::ConfirmType, true);
     
-
-        
         DEFINE_TYPE(Model, Model)
-
+        DEFINE_TYPE(Image, Image)
 
         #undef X
     }

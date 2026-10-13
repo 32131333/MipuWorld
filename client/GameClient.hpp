@@ -38,6 +38,7 @@
 #include "../engine/physics/jsetup.hpp"
 
 #include "idk/ClientMeshImport.hpp"
+#include "idk/ClientImageImport.hpp"
 
 SideInfo inf{
     0, 0
@@ -413,8 +414,11 @@ class GameClient {
         
                 // Поддержка ассетов. СТРОГО ДО ПОЛНОЙ ИНИЦИАЛИЗАЦИИ КЛАССА
                 MipuWorldAssetManager::finalize();
-                ClientMeshImport::Init();
                 mpJtWorldMdlImport::Init();
+
+                // Связаны с графическим движком(надо отвязать функции в случае отказа)
+                ClientMeshImport::Init();
+                ClientImageImport::Init();
             }
 
             loadInstanceClasses();

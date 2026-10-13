@@ -31,6 +31,14 @@ extern Instance* CRASH_HANDLER_ROOT_POINTER;
 //typedef std::unordered_map<std::string, ImportedToMipuWorldModel> ImportedModelsMap;
 //typedef std::unordered_map<std::string, std::vector<Mesh>> MeshMap;
 
+extern bgfx::ProgramHandle shaderProgram;
+extern bgfx::ProgramHandle lightProgram;
+extern bgfx::ProgramHandle postProgram;
+extern bgfx::ProgramHandle transparencyProgram;
+extern bgfx::ProgramHandle shadowMapProgram;
+extern bgfx::ProgramHandle AOProgram;
+extern bgfx::ProgramHandle AOBLProgram;
+
 const int WIDTH = 800;
 const int HEIGHT = 450;
 
@@ -45,11 +53,7 @@ std::vector<Mesh> GeometricalPrimitives;
 
 #include "idk/shaderloader.hpp"
 
-extern bgfx::ProgramHandle shaderProgram;
-extern bgfx::ProgramHandle lightProgram;
-extern bgfx::ProgramHandle postProgram;
-extern bgfx::ProgramHandle transparencyProgram;
-extern bgfx::ProgramHandle shadowMapProgram;
+MipuWorldAssetManager::Asset* blueNoiseAsset;
 
 #include "idk/rootDrawer.hpp"
 #include "idk/handleEvent.hpp"
@@ -231,6 +235,9 @@ int main(int argc, char* argv[]) {
     SDL_Event e;
 
     GameClient client(addr); // Инициализаия клиента
+
+    auto asset = MipuWorldAssetManager::use("asset://bluenoise.png");
+    blueNoiseAsset = asset.second;
     
     updateGBuffer(drawableWidth, drawableHeight);
     
