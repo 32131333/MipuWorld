@@ -3,6 +3,7 @@
 #include <bgfx/bgfx.h>
 #include <bx/bx.h>
 
+int halfWidth, halfHeight;
 
 bgfx::UniformHandle u_color = BGFX_INVALID_HANDLE;
 bgfx::UniformHandle u_lightDir = BGFX_INVALID_HANDLE;
@@ -90,6 +91,8 @@ bgfx::FrameBufferHandle gBufferShadowMap = BGFX_INVALID_HANDLE;
 
 
 void updateGBuffer(int width, int height) {
+    halfWidth = width * 0.5;
+    halfHeight = height * 0.5;
     if (gBuffer.idx != bgfx::kInvalidHandle) {
         bgfx::destroy(gBuffer);
     }
@@ -126,6 +129,7 @@ void updateGBuffer(int width, int height) {
     // Текстурные флаги: для MRT буферов важен корректный сэмпл
     uint64_t textureFlags = BGFX_TEXTURE_RT | BGFX_SAMPLER_MIN_POINT | BGFX_SAMPLER_MAG_POINT;
     uint64_t depthTextureFlags = BGFX_TEXTURE_RT | BGFX_SAMPLER_MIN_POINT | BGFX_SAMPLER_MAG_POINT; 
+    uint64_t textureFlagsWithoutMinPoint = BGFX_TEXTURE_RT | BGFX_SAMPLER_MAG_POINT;
 
 
     gBufferTextures[0] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA8, textureFlags); // Альбедо
@@ -139,9 +143,9 @@ void updateGBuffer(int width, int height) {
     gBufferTransparencyTextures[0] = gBufferLightTextures[0];
     gBufferTransparencyTextures[1] = gBufferTextures[3];
 
-    gBufferAOTextures[0] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA8, textureFlags);
-    gBufferAOBLTextures[0] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA8, textureFlags);
-    gBufferAOBL1Textures[0] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA8, textureFlags);
+    gBufferAOTextures[0] = bgfx::createTexture2D(halfWidth, halfHeight, false, 1, bgfx::TextureFormat::R8, textureFlagsWithoutMinPoint);
+    gBufferAOBLTextures[0] = bgfx::createTexture2D(halfWidth, halfHeight, false, 1, bgfx::TextureFormat::R8, textureFlagsWithoutMinPoint);
+    gBufferAOBL1Textures[0] = bgfx::createTexture2D(halfWidth, halfHeight, false, 1, bgfx::TextureFormat::R8, textureFlagsWithoutMinPoint);
 
     static bool once = false;
     if (!once) {

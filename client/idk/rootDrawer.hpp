@@ -42,6 +42,7 @@ extern bgfx::VertexBufferHandle s_quadVB;
 extern bgfx::IndexBufferHandle s_quadIB;
 
 extern int drawableWidth, drawableHeight;
+extern int halfWidth, halfHeight;
 extern bool isInstancingSupported;
 
 extern MipuWorldAssetManager::Asset* blueNoiseAsset;
@@ -814,7 +815,7 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
     
 
         bgfx::setViewFrameBuffer(4, gBufferAO);
-        bgfx::setViewRect(4, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
+        bgfx::setViewRect(4, 0, 0, uint16_t(halfWidth), uint16_t(halfHeight));
         bgfx::setViewClear(4, BGFX_CLEAR_COLOR, 0x00000000, 1.0f, 0);
 
         bgfx::setTexture(0, s_gBufferNormal,    gBufferTextures[1]);
@@ -833,7 +834,7 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
         bgfx::setUniform(u_AOBLDir, d);
 
         bgfx::setViewFrameBuffer(5, gBufferAOBL);
-        bgfx::setViewRect(5, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
+        bgfx::setViewRect(5, 0, 0, uint16_t(halfWidth), uint16_t(halfHeight));
         bgfx::setViewClear(5, BGFX_CLEAR_COLOR, 0x00000000, 1.0f, 0);
 
         bgfx::setTexture(0, s_gBufferAO,        gBufferAOTextures[0]);
@@ -851,7 +852,7 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
         bgfx::setUniform(u_AOBLDir, d);
 
         bgfx::setViewFrameBuffer(6, gBufferAOBL1);
-        bgfx::setViewRect(6, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
+        bgfx::setViewRect(6, 0, 0, uint16_t(halfWidth), uint16_t(halfHeight));
         bgfx::setViewClear(6, BGFX_CLEAR_COLOR, 0x00000000, 1.0f, 0);
 
         bgfx::setTexture(0, s_gBufferAO,        gBufferAOBLTextures[0]);

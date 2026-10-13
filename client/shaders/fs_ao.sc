@@ -8,7 +8,6 @@ SAMPLER2D(s_gBufferNormal,    0);
 SAMPLER2D(s_gBufferDepth,     1);
 SAMPLER2D(s_BlueNoise,        2);
 
-uniform vec4 u_ScreenSize;
 uniform vec4 u_BlueNoiseSize;
 
 // ШЕЙДЕР НЕ РАБОТАЕТ
@@ -70,12 +69,12 @@ float makeOcclusion(vec3 fragPos, vec3 viewNormal, vec2 uv) {
 
     const int kernelSize = 16;
 
-    float radius    = 4.0;   // Ширина ореола тени (0.4 - 0.8)
+    float radius    = 2.0;   // Ширина ореола тени (0.4 - 0.8)
     float bias      = 0.0002; // Микро-порог (чем МЕНЬШЕ, тем ближе тень к щели)
     float intensity = 1.5;   // Множитель силы (2.0 - 3.5)
     float power     = 1.5;   // Контрастность: 1.0 = линейно, 2.0+ = сочные тёмные стыки
 
-    vec2 screenPos = uv * u_ScreenSize.xy;
+    vec2 screenPos = uv * u_viewRect.zw;
     vec2 noiseUV = screenPos / u_BlueNoiseSize.xy;
     float blueNoise = texture2D(s_BlueNoise, noiseUV);
     //float an = fract(blueNoise + u_ScreenSize.w*0.618339887498949);
@@ -116,9 +115,13 @@ float makeOcclusion(vec3 fragPos, vec3 viewNormal, vec2 uv) {
         vec4 sceneViewPos = mul(u_invProj, clipPos);
         sceneViewPos /= sceneViewPos.w;
 
-        float distScene = length(sceneViewPos.xyz);
+        /*float distScene = length(sceneViewPos.xyz);
         float distSample = length(samplePos);
 
+        float isOccluded = (distScene < distSample - bias) ? 1.0 : 0.0;*/
+        
+        float distScene  = -sceneViewPos.z;
+        float distSample = -samplePos.z;
         float isOccluded = (distScene < distSample - bias) ? 1.0 : 0.0;
 
         float distBetween = length(sceneViewPos.xyz - fragPos);
@@ -153,7 +156,7 @@ void main() {
 
     float ao = makeOcclusion(viewPos, viewNormal, v_texcoord0);
     gl_FragData[0] = vec4(
-        ao,ao,ao,
+        ao,0.0,0.0,
         1.0
     );
     //gl_FragData[0] = texture2D(s_BlueNoise, v_texcoord0);
