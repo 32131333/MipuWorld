@@ -220,79 +220,123 @@ void resortInstancing() {
 САМАЯ ГОРЯЧАЧ ТОЧКА ЦИКЛА (тика)
 ЭТА ФУНКЦИЯ ВЫЗЫВАЕТ НУ ОЧЕНЬ НИЗКУЮ ПРОИЗВОДИТЕЛЬНОСТЬ
 
-glm::mat4 getTrasnform(Instance* i) {
+*/
+
+glm::mat4& getTrasnform(Instance* i) {
     Transformable* TransformableInstance = static_cast<Transformable*>(i);
     return TransformableInstance->getMatrix();
 
-    // Transformable сам кеширует матрицу или пересоздаёт его
+    // Transformable сам кеширует TRS-матрицу или пересоздаёт его
 }
 
-void generateBoneMapForInstancing(bool t) {
-    auto& CurrentInstancing = t ? TInstancing : Instancing;
+constexpr size_t MAX_STACK_BONES = 128; 
 
-    for (const auto& [m, Instances] : CurrentInstancing) {
-        if (!m->hasSkinning || Instances.empty()) continue;
+void generateBoneMapForInstancing(bool t) {
+    auto& currentVector = t ? TInstancing : Instancing;
+    if (currentVector.empty()) return;
+
+    const size_t totalSize = currentVector.size();
+    size_t startIdx = 0;
+
+    // Сканируем плоский отсортированный вектор отрезками
+    while (startIdx < totalSize) {
+        Mesh* m = currentVector[startIdx].first;
+
+        // Определяем границы текущего батча (все инстансы одного Mesh)
+        size_t endIdx = startIdx;
+        while (endIdx < totalSize && currentVector[endIdx].first == m) {
+            ++endIdx;
+        }
+
+        const size_t numInstances = endIdx - startIdx;
+
+        // Быстрые проверки метаданных меша (один раз на весь батч)
+        if (!m->hasSkinning) {
+            startIdx = endIdx;
+            continue;
+        }
 
         auto* mdl = m->importedModelParent;
-        if (mdl == nullptr) return;
-
-        if (m->skinIndex >= static_cast<int>(mdl->skeletons.size())) continue;
+        if (mdl == nullptr || m->skinIndex >= static_cast<int>(mdl->skeletons.size())) {
+            startIdx = endIdx;
+            continue;
+        }
 
         const auto& skeleton = mdl->skeletons.at(m->skinIndex);
         const size_t numBones = skeleton.bones.size();
-        if (numBones == 0) continue;
+        if (numBones == 0) {
+            startIdx = endIdx;
+            continue;
+        }
 
-        const size_t numInstances = Instances.size();
+        // Выделение памяти под текстуру bgfx для всего батча
         const auto& entity = BoneMap::getMap(m, numBones, numInstances);
-        
-        // Выделение памяти bgfx
         const bgfx::Memory* mem = bgfx::alloc(entity.width * entity.height * 4 * sizeof(float));
         glm::mat4* boneDataMemory = reinterpret_cast<glm::mat4*>(mem->data);
 
-        const glm::mat4 invMeshTransform = glm::inverse(m->globalTransform);
+        // Используем статический кэш инвертированной матрицы меша
+        const glm::mat4& invMeshTransform = m->invGlobalTransform;
 
-        // Параллельный проход по инстансам
-        #pragma omp parallel for if(numInstances > 4) schedule(static)
-        for (int instIdx = 0; instIdx < static_cast<int>(numInstances); ++instIdx) {
-            MeshPart* mp = static_cast<MeshPart*>(Instances[instIdx]);
-            const auto& InstanceIndices = mp->InstancesByIndices;
-            const size_t instanceIndicesSize = InstanceIndices.size();
+        // Параллельный расчет инстансов внутри сгруппированного отрезка
+        // Порог поднят до 32, так как итерация стала очень легковесной
+        #pragma omp parallel for if(numInstances > 32) schedule(static)
+        for (int i = 0; i < static_cast<int>(numInstances); ++i) {
+            // Достаем MeshPart напрямую из пред-отсортированного вектора
+            MeshPart* mp = static_cast<MeshPart*>(currentVector[startIdx + i].second);
 
-            // Локальный буфер матриц текущего инстанса для костей скелета
-            //std::vector<glm::mat4> instanceTransforms(numBones);
-            glm::mat4 instanceTransforms[numBones];
             
-            // Указатель на начало блока памяти текущего инстанса
-            glm::mat4* instanceOut = boneDataMemory + (instIdx * numBones);
+            const auto& localTransformsPool = mp->skinningLocalTransformByIndices;
+            const size_t poolSize = localTransformsPool.size();
+
+            // Буфер для иерархии костей на стеке без использования VLA
+            glm::mat4 instanceTransformsBuffer[MAX_STACK_BONES];
+            std::vector<glm::mat4> dynamicBuffer;
+            glm::mat4* instanceTransforms = instanceTransformsBuffer;
+
+            if (numBones > MAX_STACK_BONES) {
+                dynamicBuffer.resize(numBones);
+                instanceTransforms = dynamicBuffer.data();
+            }
+
+            // Смещение в общем буфере bgfx для текущего инстанса
+            glm::mat4* instanceOut = boneDataMemory + (i * numBones);
 
             for (size_t boneID = 0; boneID < numBones; ++boneID) {
                 const auto& bone = skeleton.bones[boneID];
 
-                // 1. Получение локальной трансформации
-                Instance* boneInstance = (boneID < instanceIndicesSize) ? InstanceIndices[boneID] : nullptr;
-                
-                // Примечание: getTrasnform НЕ должен пересчитывать T*R*S каждый раз!
-                const glm::mat4 localMat = (boneInstance != nullptr) 
-                    ? getTrasnform(boneInstance) 
-                    : bone.localTransform;
+                // Чтение локальной матрицы напрямую из Memory Pool (без промахов по кэшу!)
+                /*const glm::mat4 &localMat = (boneID < poolSize) 
+                                           ? localTransformsPool[boneID] 
+                                           : bone.localTransform;*/
 
-                // 2. Расчет глобальной трансформации кости в пространстве меша
+                int targetIndx = static_cast<int>(boneID);
+
+                glm::mat4 localMat = bone.localTransform; // Дефолтное значение
+    
+                if (targetIndx >= 0 && targetIndx < static_cast<int>(poolSize)) {
+                    // Если для этого индекса кости есть живой SkinningBone, берем его матрицу
+                    localMat = localTransformsPool[targetIndx];
+                }
+
+                // Умножение матриц
                 if (bone.parentIndex >= 0 && bone.parentIndex < static_cast<int>(numBones)) {
                     instanceTransforms[boneID] = instanceTransforms[bone.parentIndex] * localMat;
                 } else {
-                    // Переносим инвертированный трансформ меша прямо в корень скелета,
-                    // экономим 1 умножение матрицы 4x4 для ВСЕХ дочерних костей
                     instanceTransforms[boneID] = invMeshTransform * localMat;
                 }
 
-                // 3. Вычисление итоговой матрицы скининга и прямая запись в буфер bgfx
+                // Запись финального результата для GPU
                 instanceOut[boneID] = instanceTransforms[boneID] * bone.invBindMatrix;
             }
         }
 
         bgfx::updateTexture2D(entity.texture, 0, 0, 0, 0, entity.width, entity.height, mem);
+
+        // Шагаем к следующему мешу
+        startIdx = endIdx;
     }
 }
+
 bgfx::TextureHandle* getBoneMapForInstancing(Mesh* whoami) {
     // Для вызова после сбора инстансинга, например, для привязки к юниформе
 
@@ -302,7 +346,7 @@ bgfx::TextureHandle* getBoneMapForInstancing(Mesh* whoami) {
     }
     return nullptr;
 }
-    */
+
 
 
 void DrawInstancing(bool t, int vid = 0, bgfx::ProgramHandle* shdrPtr = nullptr, bool d = false) {
@@ -357,7 +401,15 @@ void DrawInstancing(bool t, int vid = 0, bgfx::ProgramHandle* shdrPtr = nullptr,
             inst[i].transform[11] = Part->specular;  // i_data2.w
             inst[i].transform[15] = Part->metalness; // i_data3.w
         }
-        currentMesh->set(true, false); // Временно без карты костей
+
+    
+        // Карта костей(если присутствует)
+        // а есть ли скиннинг у модели, это будет автоматически указано в Mesh::set
+        auto* boneMapSampler = getBoneMapForInstancing(currentMesh);
+        if (boneMapSampler) bgfx::setTexture(4, s_BoneInstancingMatricesMap, *boneMapSampler);
+
+    
+        currentMesh->set(true, boneMapSampler != nullptr);
 
         bgfx::setInstanceDataBuffer(&idb);
 
@@ -498,13 +550,7 @@ void DrawWorld(Instance* World, Instance* ch = nullptr, int vid = 0, bgfx::Progr
             }
             _ch = child;
         };
-
-        /*
-        if (isInstancingSupported) {
-            generateBoneMapForInstancing(false);
-            generateBoneMapForInstancing(true);
-        }
-        */
+        
 
         if (child->isA("BaseLight")) {
             auto* l = static_cast<BaseLight*>(child);
@@ -620,7 +666,11 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
     DrawWorld(World, nullptr, 0);
     
     if (isInstancingSupported) {
-        resortInstancing();
+        resortInstancing();     
+        
+        generateBoneMapForInstancing(false);
+        generateBoneMapForInstancing(true);
+
         DrawInstancing(false, 0);
     }
 

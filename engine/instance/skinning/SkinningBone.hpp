@@ -5,6 +5,8 @@
 
 class SkinningBone : public Transformable {
     public:
+        bool _binded = false;
+
         int indice = 0;
 
         SkinningBone() : Transformable() {
@@ -12,7 +14,7 @@ class SkinningBone : public Transformable {
 
             classNames.push_back("SkinningBone");
 
-            setProperty<std::string>(PropertyID::Name, "SkinningBone");
+            setProperty(PropertyID::Name, "SkinningBone");
 
             registerProperty(PropertyID::Indice, &SkinningBone::indice); // id кости для меши
 

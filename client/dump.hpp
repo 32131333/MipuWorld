@@ -31,7 +31,7 @@ std::string makeDump(GameClient& client) {
     
     if (client.Root) {
         std::cout << "[Client] Creating JSON..." << std::endl;
-        nlohmann::json h = client.Root->toJSON();
+        nlohmann::json h = client.Root->toJSON(true);
         std::cout << "[Client] Dumping......" << std::endl;
         std::string du = h.dump(4, ' ', false, nlohmann::json::error_handler_t::replace);
         std::cout << "[Client] Great!..." << std::endl;

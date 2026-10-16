@@ -107,6 +107,8 @@ void main()
 
         localAnimatedPos = mul(boneTransform, vec4(a_position, 1.0));
 
+        //localAnimatedPos = mul(localAnimatedPos, mat4(0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0));
+
         boneRot = mat3(
             boneTransform[0].xyz,
             boneTransform[1].xyz,

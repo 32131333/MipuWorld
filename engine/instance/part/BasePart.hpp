@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <unordered_set>
 
+#include "../skinning/SkinningBone.hpp"
+
 #include "../../structures/coords.hpp"
 #include "../../structures/color.hpp"
 
@@ -138,6 +140,7 @@ class MeshPart : public BasePart {
 
 		//std::unordered_map<int, Instance*> InstancesByIndices;
 		std::vector<Instance*> InstancesByIndices;
+		std::vector<glm::mat4> skinningLocalTransformByIndices;
 #endif
 		std::string asset = "";
 		MipuWorldAssetManager::Asset* mdl = nullptr;
@@ -175,25 +178,18 @@ class MeshPart : public BasePart {
 				// а пока я вручную проверю, принадлежит ли этот объект мне
 
 				if (i->isA("SkinningBone")) {
-					/*int indx = std::get<int>(i->getCorrectlyProperty(PropertyID::Indice));
-					auto it = InstancesByIndices.find(indx);
-					bool having = it != InstancesByIndices.end();
+					SkinningBone* b = static_cast<SkinningBone*>(i);
 
-					if (isDescendantOf(i)) {
-						//InstancesByIndices[i] = i;
-						if (having)
-							it->second = i;
-						else
-							InstancesByIndices.emplace(indx, i);
-					} else {
-						if (having && it->second == i) InstancesByIndices.erase(it);
-					}*/
-
-					int indx = *i->getProperty<int>(PropertyID::Indice);
+					const int& indx = b->indice;
 					if (indx >= 0 && indx >= InstancesByIndices.size()) {
 						InstancesByIndices.resize(indx+1);
+						skinningLocalTransformByIndices.resize(indx+1, glm::mat4(1.0f));
 					}
-					if (indx >= 0) InstancesByIndices[indx] = i;
+					if (indx >= 0) {
+						b->_binded = true;
+						InstancesByIndices[indx] = i;
+						skinningLocalTransformByIndices[indx] = b->getMatrix();
+					}
 				}
 			});
 			_onBeforePropertyChanged.connect([this](Instance* i, PropertyID type, const std::string& whoami) {
@@ -201,22 +197,14 @@ class MeshPart : public BasePart {
 				// Перменная i всегда будет лежать внутри этого, т.к. она вызывается рекурсивно к родителям
 				if (!i->isA("SkinningBone")) return;
 
-				if (type == PropertyID::Indice) {
-					int indx = *i->getProperty<int>(PropertyID::Indice);
-					
-					/*auto it = InstancesByIndices.find(indx);
-					if (it != InstancesByIndices.end() && it->second == i) {
-						InstancesByIndices.erase(it); // На что сменится переменная, ещё неизвестно в рамках оптимизации производительности
-					};*/
+				
+				SkinningBone* b = static_cast<SkinningBone*>(i);
+				if (type == PropertyID::Indice && b->_binded) {
+					const int& indx = b->indice;
 
-					if (indx >= 0) InstancesByIndices[indx] = nullptr;
-					/*auto it = InstancesByIndices.end();
-					while (it != InstancesByIndices.begin()) {
-						it--;
-						if (*it != nullptr) {
-							InstancesByIndices.resize();
-						}
-					}*/
+					if (indx >= 0) {
+						InstancesByIndices[indx] = nullptr;
+					}
 
 					auto it = std::find_if(InstancesByIndices.rbegin(), InstancesByIndices.rend(), [](const Instance* ptr) {
 						return ptr != nullptr;
@@ -225,20 +213,36 @@ class MeshPart : public BasePart {
 					size_t size = std::distance(InstancesByIndices.begin(), it.base());
 
 					InstancesByIndices.resize(size);
+					skinningLocalTransformByIndices.resize(size);
 				}
 			});
 			_onPropertyChanged.connect([this](Instance* i, PropertyID type, const std::string& whoami) {
 				// Событие вызывается после изменения
 				if (!i->isA("SkinningBone")) return;
 
+				
+				SkinningBone* b = static_cast<SkinningBone*>(i);
+				const int& indx = b->indice;
+
 				if (type == PropertyID::Indice) {
 					// Вызов _onPropertyChangedBefore до этого всегда гарантирован, поэтому достаточно записать
-					int indx = *i->getProperty<int>(PropertyID::Indice);
-					if (indx >= 0 && indx >= InstancesByIndices.size()) {
+		
+	 			  	if (indx >= 0 && indx >= InstancesByIndices.size()) {
 						InstancesByIndices.resize(indx+1);
+						skinningLocalTransformByIndices.resize(indx+1, glm::mat4(1.0f));
 					}
 
-					if (indx >= 0) InstancesByIndices[indx] = i; 
+					if (indx >= 0) {
+						InstancesByIndices[indx] = i;
+						skinningLocalTransformByIndices[indx] = b->getMatrix();
+					} else {
+						b->_binded = false;
+					}
+
+				} else if (type == PropertyID::CFrame || type == PropertyID::Size) {
+					if (b->_binded) {
+						skinningLocalTransformByIndices[indx] = b->getMatrix();
+					}
 				}
 			});
 #endif

@@ -839,7 +839,7 @@ class Instance {
 		
 		
 		// Сериализация(JSON)
-		nlohmann::json toJSON() {
+		nlohmann::json toJSON(bool f = false) {
 			nlohmann::json j;
 			j["ClassName"] = this->classNames.back();
 			j["InstanceID"] = this->InstanceID;
@@ -863,7 +863,7 @@ class Instance {
 			// Дети
 			j["Children"] = nlohmann::json::array();
 			for (Instance* i : children) {
-				if (!i->local) j["Children"].push_back(i->toJSON());
+				if (!i->local || f) j["Children"].push_back(i->toJSON());
 			}
 			
 			return j;

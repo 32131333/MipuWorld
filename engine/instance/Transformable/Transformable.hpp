@@ -5,9 +5,10 @@
 class Transformable : public Instance {
     protected:
         glm::mat4 cached{1.0f};
-        bool shouldRecreate = true;
         bool divideByHalf = true;
     public:
+        bool shouldRecreate = true;
+        
         CFrame cf = CFrame::zero();
         CFrame cfnl = CFrame::zero();
         Vec3 size = Vec3{1.0f, 1.0f, 1.0f};

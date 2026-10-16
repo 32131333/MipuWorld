@@ -24,7 +24,7 @@ void crash_handler() {
 
     if (CRASH_HANDLER_ROOT_POINTER != nullptr) {
         try {
-            std::cerr << "\n\nRoot dump:\n" << CRASH_HANDLER_ROOT_POINTER->toJSON().dump(4);
+            std::cerr << "\n\nRoot dump:\n" << CRASH_HANDLER_ROOT_POINTER->toJSON(true).dump(4);
         } catch(const std::exception& err) {
             std::cerr << "\n\nCannot dump root :<\n" << err.what() << "\n" << std::endl;
         }

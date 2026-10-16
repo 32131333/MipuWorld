@@ -88,6 +88,7 @@ struct Mesh {
 
     bool hasSkinning = false;
     glm::mat4 globalTransform = glm::mat4(1.0f);
+    glm::mat4 invGlobalTransform = glm::mat4(1.0f); // Важно, для скиннинга
     std::unordered_set<uint16_t> skinningIndices;
     uint16_t maxSkinningIndice;
     int skinIndex = -1;
@@ -922,6 +923,7 @@ static void processNode(
             newMesh.skinIndex = newMesh.hasSkinning ? nodeSkinIndex : -1;
         
             newMesh.globalTransform = globalTransform;
+            newMesh.invGlobalTransform = glm::inverse(globalTransform);
             newMesh.maxSkinningIndice = maxSkinningIndice;
             newMesh.skinningIndices = std::move(skinningIndices);
 
