@@ -24,12 +24,7 @@ mat4 getBoneMatrix(int boneId, int instanceOffset)
     vec4 col2 = texelFetch(s_BoneInstancingMatricesMap, ivec2(2, row), 0);
     vec4 col3 = texelFetch(s_BoneInstancingMatricesMap, ivec2(3, row), 0);
 
-    // Странно, но у языковых библиотек свои законы порядка матриц
-#if BGFX_SHADER_LANGUAGE_HLSL
-    return transpose(mat4(col0, col1, col2, col3));
-#else
-    return mat4(col0, col1, col2, col3);
-#endif
+    return mtxFromCols(col0, col1, col2, col3);
 }
 
 
@@ -85,18 +80,19 @@ void main()
 
     
     bool hasSkinning = u_MeshSkinningParams.x;
-    int skinningMaxIndices = round(u_MeshSkinningParams.y);
+    //int skinningMaxIndices = round(u_MeshSkinningParams.y);
+    int boneCount = round(u_MeshSkinningParams.y);
 
 
-    vec4 localAnimatedPos = vec4(a_position, 1.0);;
+    vec4 localAnimatedPos = vec4(a_position, 1.0);
     mat3 boneRot;
 
-    int instanceOffset = gl_InstanceID * skinningMaxIndices; 
+    int instanceOffset = gl_InstanceID * boneCount;
 
     if (hasSkinning) {
         ivec4 boneIndices = ivec4(round(a_indices));
     
-        boneIndices = clamp(boneIndices, ivec4(0,0,0,0), ivec4(skinningMaxIndices - 1,skinningMaxIndices - 1,skinningMaxIndices - 1,skinningMaxIndices - 1));
+        boneIndices = clamp(boneIndices, vec4(0.0, 0.0, 0.0, 0.0), vec4(boneCount - 1,boneCount - 1,boneCount - 1,boneCount - 1));
     
         vec4 weights = a_weight;
 

@@ -27,6 +27,7 @@
 #include <glm/gtc/type_ptr.hpp>
 #include <glm/gtx/euler_angles.hpp>
 #include <glm/gtc/quaternion.hpp>
+#include <glm/gtx/string_cast.hpp>
 
 static constexpr float deg2rad = std::numbers::pi_v<float>/180.0f;
 static constexpr float rad2deg = 180.0f / std::numbers::pi_v<float>;

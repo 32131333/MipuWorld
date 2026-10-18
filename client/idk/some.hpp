@@ -90,6 +90,7 @@ struct Mesh {
     glm::mat4 globalTransform = glm::mat4(1.0f);
     glm::mat4 invGlobalTransform = glm::mat4(1.0f); // Важно, для скиннинга
     std::unordered_set<uint16_t> skinningIndices;
+    uint16_t numBones;
     uint16_t maxSkinningIndice;
     int skinIndex = -1;
 
@@ -142,7 +143,7 @@ struct Mesh {
           
             float meshSkinningData[4] = { // mpclient.exe caused an Access Violation at location 00007FFE2F85155E in module aticfx64.dll Reading from location 000001A2E76853D0.
                 rigged && hasSkinning ? 1.0f : 0.0f,
-                rigged && hasSkinning ? static_cast<float>(maxSkinningIndice) : 0.0f,
+                rigged && hasSkinning ? static_cast<float>(numBones) : 0.0f,
                 0.0f, 0.0f
             };
             bgfx::setUniform(u_MeshParams, meshData);
@@ -463,6 +464,8 @@ struct Bone {
 
     glm::mat4 invBindMatrix{1.0f};
 
+    glm::mat4 bindParentNodeWorld = glm::mat4(1.0f);
+
     glm::mat4 localTransform{1.0f}; // Трансформация самой кости
     glm::mat4 globalTransform{1.0f}; // Глобальная трансформация кости
 };
@@ -470,6 +473,7 @@ struct Bone {
 struct Skeleton {
     std::vector<Bone> bones;
     std::map<int, int> nodeToJoint; // nodeIndex -> jointIndex
+    std::vector<int> topologicalOrder; 
     
 
 glm::mat4 getGlobalDynamicBoneTransform(
@@ -635,6 +639,40 @@ Skinning::Skeleton buildSkeleton(const tinygltf::Model& model, const tinygltf::S
             }
         }
     }
+
+    skeleton.topologicalOrder.resize(skeleton.bones.size());
+    std::iota(skeleton.topologicalOrder.begin(), skeleton.topologicalOrder.end(), 0);
+
+    auto depth = [&](int i) {
+        int d = 0;
+        int p = skeleton.bones[i].parentIndex;
+        while (p >= 0) { d++; p = skeleton.bones[p].parentIndex; }
+        return d;
+    };
+
+    std::sort(skeleton.topologicalOrder.begin(), skeleton.topologicalOrder.end(),
+        [&](int a, int b) { return depth(a) < depth(b); });
+
+std::unordered_map<int, glm::mat4> nodeWorld;
+std::function<glm::mat4(int)> calcNodeWorld = [&](int nodeIdx) -> glm::mat4 {
+    auto it = nodeWorld.find(nodeIdx);
+    if (it != nodeWorld.end()) return it->second;
+    glm::mat4 local = getLocalTransform(model.nodes[nodeIdx]);
+    auto pit = nodeParents.find(nodeIdx);
+    glm::mat4 w = (pit != nodeParents.end())
+                ? calcNodeWorld(pit->second) * local
+                : local;
+    nodeWorld[nodeIdx] = w;
+    return w;
+};
+
+for (auto& b : skeleton.bones) {
+    auto pit = nodeParents.find(b.nodeIndex);
+    b.bindParentNodeWorld = (pit != nodeParents.end())
+                          ? calcNodeWorld(pit->second)
+                          : glm::mat4(1.0f);
+}
+
 
     // Первичный расчет глобальных матриц для позы по умолчанию
     skeleton.updateTransforms();
@@ -921,6 +959,15 @@ static void processNode(
 
             newMesh.hasSkinning = hasSkinning && (nodeSkinIndex >= 0);
             newMesh.skinIndex = newMesh.hasSkinning ? nodeSkinIndex : -1;
+
+            if (hasSkinning &&
+                nodeSkinIndex >= 0 &&
+                nodeSkinIndex < static_cast<int>(parent->skeletons.size()))
+            {
+                newMesh.numBones = static_cast<uint16_t>(parent->skeletons[nodeSkinIndex].bones.size());
+            } else {
+                newMesh.numBones = 0;
+            }
         
             newMesh.globalTransform = globalTransform;
             newMesh.invGlobalTransform = glm::inverse(globalTransform);

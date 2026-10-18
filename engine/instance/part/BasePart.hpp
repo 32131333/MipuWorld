@@ -199,11 +199,12 @@ class MeshPart : public BasePart {
 
 				
 				SkinningBone* b = static_cast<SkinningBone*>(i);
-				if (type == PropertyID::Indice && b->_binded) {
+				if (type == PropertyID::Indice) {
 					const int& indx = b->indice;
 
-					if (indx >= 0) {
+					if (indx >= 0 && InstancesByIndices.size() > indx) {
 						InstancesByIndices[indx] = nullptr;
+						skinningLocalTransformByIndices[indx] = glm::mat4(1.0f);
 					}
 
 					auto it = std::find_if(InstancesByIndices.rbegin(), InstancesByIndices.rend(), [](const Instance* ptr) {
@@ -235,6 +236,7 @@ class MeshPart : public BasePart {
 					if (indx >= 0) {
 						InstancesByIndices[indx] = i;
 						skinningLocalTransformByIndices[indx] = b->getMatrix();
+						b->_binded = true;
 					} else {
 						b->_binded = false;
 					}

@@ -229,7 +229,8 @@ glm::mat4& getTrasnform(Instance* i) {
     // Transformable сам кеширует TRS-матрицу или пересоздаёт его
 }
 
-constexpr size_t MAX_STACK_BONES = 128; 
+constexpr size_t MAX_STACK_BONES = 128;
+
 
 void generateBoneMapForInstancing(bool t) {
     auto& currentVector = t ? TInstancing : Instancing;
@@ -301,7 +302,7 @@ void generateBoneMapForInstancing(bool t) {
             // Смещение в общем буфере bgfx для текущего инстанса
             glm::mat4* instanceOut = boneDataMemory + (i * numBones);
 
-            for (size_t boneID = 0; boneID < numBones; ++boneID) {
+            for (int boneID : skeleton.topologicalOrder) {
                 const auto& bone = skeleton.bones[boneID];
 
                 // Чтение локальной матрицы напрямую из Memory Pool (без промахов по кэшу!)
@@ -313,20 +314,20 @@ void generateBoneMapForInstancing(bool t) {
 
                 glm::mat4 localMat = bone.localTransform; // Дефолтное значение
     
-                if (targetIndx >= 0 && targetIndx < static_cast<int>(poolSize)) {
+                if (targetIndx >= 0 && targetIndx < static_cast<int>(poolSize) && mp->InstancesByIndices[targetIndx] != nullptr) {
                     // Если для этого индекса кости есть живой SkinningBone, берем его матрицу
                     localMat = localTransformsPool[targetIndx];
                 }
 
                 // Умножение матриц
-                if (bone.parentIndex >= 0 && bone.parentIndex < static_cast<int>(numBones)) {
+                if (bone.parentIndex >= 0 && bone.parentIndex < (int)numBones) {
                     instanceTransforms[boneID] = instanceTransforms[bone.parentIndex] * localMat;
                 } else {
-                    instanceTransforms[boneID] = invMeshTransform * localMat;
+                    instanceTransforms[boneID] = bone.bindParentNodeWorld * localMat;
                 }
 
-                // Запись финального результата для GPU
-                instanceOut[boneID] = instanceTransforms[boneID] * bone.invBindMatrix;
+                instanceOut[boneID] = invMeshTransform * instanceTransforms[boneID] * bone.invBindMatrix;
+                //std::cout << "[Client] " << glm::to_string(instanceOut[boneID]) << std::endl;
             }
         }
 
