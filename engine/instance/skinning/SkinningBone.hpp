@@ -16,8 +16,16 @@ class SkinningBone : public Transformable {
 
             setProperty(PropertyID::Name, "SkinningBone");
 
-            registerProperty(PropertyID::Indice, &SkinningBone::indice); // id кости для меши
+            PropertyData dat{};
+            dat.ownableByPlayer = true;
 
+            registerProperty(PropertyID::Indice, &SkinningBone::indice, dat); // id кости для меши
+
+			auto& c = getPropertyData(PropertyID::CFrame);
+			c.ownableByPlayer = true;
+            auto& c1 = getPropertyData(PropertyID::Size);
+			c1.ownableByPlayer = true;
+            
             // glm::mat4 mat = cf.toMat4();
             // mat = glm::scale(mat, ...); что-то там
             // Vec3 тоже надо превратить в glm::vec3

@@ -159,38 +159,6 @@ class Instance {
 	protected:
 		std::unordered_map<std::string, SoRawSignal*> SignalRegistry;
 		std::unordered_map<std::string, AnyTypeFunction> anyRegisteredMethods;
-		/*std::unordered_map<PropertyID, PropertyValue> RegisteredProperties;
-
-
-		void registerProperty(PropertyID Name, PropertyValue defaultValue, PropertyData data = PropertyData{}) {
-			this->RegisteredProperties[Name] = defaultValue;
-
-    		StrictPropertyType determinedType = StrictPropertyType::Null;
-    		if (std::holds_alternative<std::string>(defaultValue)) determinedType = StrictPropertyType::String;
-    		else if (std::holds_alternative<float>(defaultValue)) determinedType = StrictPropertyType::Float;
-    		else if (std::holds_alternative<int>(defaultValue)) determinedType = StrictPropertyType::Integer;
-		    else if (std::holds_alternative<bool>(defaultValue)) determinedType = StrictPropertyType::Bool;
-		    else if (std::holds_alternative<Vec3>(defaultValue)) determinedType = StrictPropertyType::Vector3;
-		    else if (std::holds_alternative<Rotation>(defaultValue)) determinedType = StrictPropertyType::Rotation;
-		    else if (std::holds_alternative<CFrame>(defaultValue)) determinedType = StrictPropertyType::CFrame;
-		    else if (std::holds_alternative<Color4>(defaultValue)) determinedType = StrictPropertyType::Color;
-		    else if (std::holds_alternative<InstancePointer>(defaultValue)) determinedType = StrictPropertyType::InstancePointer;
-		    else if (std::holds_alternative<BinaryOrText>(defaultValue)) determinedType = StrictPropertyType::BinaryOrText;
-
-		    this->PropertiesData[Name] = std::move(data);
-			this->PropertiesData[Name].type = determinedType;
-		}
-
-		// фаллбэк
-		void registerProperty(const std::string& Name, PropertyValue defaultValue, PropertyData data = PropertyData{}) {
-			auto result = magic_enum::enum_cast<PropertyID>(Name);
-			if (result.has_value()) {
-				return registerProperty(result.value(), std::move(defaultValue), std::move(data));
-			} else {
-				throw std::out_of_range("Property ID doesnt exists");
-			}
-		}*/
-
 
 		/*
 		// Вариант 0:

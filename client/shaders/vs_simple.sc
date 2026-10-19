@@ -3,9 +3,10 @@ $output v_color0, v_normal, v_texcoord0, v_material0
 
 #include <bgfx_shader.sh>
 
-SAMPLER2D(s_MeshNormalMap, 2);
-
+SAMPLER2D(s_MeshNormalMap,             2);
 SAMPLER2D(s_BoneInstancingMatricesMap, 4);
+SAMPLER2D(s_MorphsPosTex,              5);
+SAMPLER2D(s_MorphsNrmTex,              6);
 
 uniform vec4 u_color;
 uniform vec4 u_Material; 

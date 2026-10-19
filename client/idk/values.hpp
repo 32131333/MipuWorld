@@ -57,6 +57,9 @@ bgfx::UniformHandle s_BoneInstancingMatricesMap = BGFX_INVALID_HANDLE;
 
 bgfx::UniformHandle u_pixelSize = BGFX_INVALID_HANDLE;
 
+bgfx::UniformHandle s_MorphsPosTex = BGFX_INVALID_HANDLE;
+bgfx::UniformHandle s_MorphsNrmTex = BGFX_INVALID_HANDLE;
+
 bgfx::TextureHandle gBufferTextures[4] = {
     // Размер и высота достается в основном цикле
     BGFX_INVALID_HANDLE, BGFX_INVALID_HANDLE, BGFX_INVALID_HANDLE, BGFX_INVALID_HANDLE
@@ -282,4 +285,7 @@ void initializeUniformHandle() {
     u_AOBLDir = bgfx::createUniform("u_AOBLDir", bgfx::UniformType::Vec4);
 
     u_pixelSize = bgfx::createUniform("u_pixelSize", bgfx::UniformType::Vec4);
+
+    s_MorphsPosTex = bgfx::createUniform("s_MorphsPosTex",  bgfx::UniformType::Sampler);
+    s_MorphsNrmTex = bgfx::createUniform("s_MorphsNrmTex",  bgfx::UniformType::Sampler);
 }

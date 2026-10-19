@@ -23,6 +23,9 @@
 #include "script/Script.hpp"
 #include "client/ClientOutputOptions.hpp"
 #include "skinning/SkinningBone.hpp"
+#include "values/FloatValue.hpp"
+#include "values/IntValue.hpp"
+#include "values/StringValue.hpp"
 
 // Создаем используемые в системе список через X-макросы
 #define INSTANCE_LEGAL_CLASS_LIST \
@@ -44,7 +47,10 @@
 	X(SpotLight) \
 	X(Script) \
 	X(ClientOutputOptions) \
-	X(SkinningBone)
+	X(SkinningBone) \
+	X(FloatValue) \
+	X(IntValue) \
+	X(StringValue)
 
 
 #define REGISTER_CLASS(T) \

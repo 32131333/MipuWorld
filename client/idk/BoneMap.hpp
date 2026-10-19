@@ -17,7 +17,7 @@ namespace BoneMap {
         uint32_t instancesCount = 0;
         uint8_t unusedTicksLeft = 255;
     };
-    std::unordered_map<ImportedToMipuWorldModel*, BoneMapEntity> BoneMeshMap;
+    std::unordered_map<Mesh*, BoneMapEntity> BoneMeshMap;
 
     bgfx::TextureHandle createBoneMap(uint32_t bonesPerInstance, uint32_t count) {
         return bgfx::createTexture2D(

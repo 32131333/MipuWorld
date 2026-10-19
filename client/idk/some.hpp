@@ -24,6 +24,8 @@ extern bgfx::UniformHandle s_MeshMaterialMap;
 extern bgfx::UniformHandle s_MeshNormalMap;
 extern bgfx::UniformHandle s_MeshEmissiveMap;
 extern bgfx::UniformHandle u_MeshEmissiveFactor;
+extern bgfx::UniformHandle s_MorphsPosTex;
+extern bgfx::UniformHandle s_MorphsNrmTex;
 
 // Старое название структуры
 // Надо потом перемеиновать
@@ -78,21 +80,33 @@ bgfx::VertexLayout PosTexCoordVertex::ms_layout;
 
 struct ImportedToMipuWorldModel; // Опережающее объявление
 struct Mesh {
+    // Вершины и индексы
     bgfx::VertexBufferHandle vert = BGFX_INVALID_HANDLE;
     bgfx::IndexBufferHandle indx = BGFX_INVALID_HANDLE;
+
+    // Привязанные к мешу текстуры(если присутствовали метариалы)
     bgfx::TextureHandle texture = BGFX_INVALID_HANDLE;     // альбедо, или просто текстура
     bgfx::TextureHandle materialMap = BGFX_INVALID_HANDLE; // текстура материала формата metallic-roughness
     bgfx::TextureHandle normalMap = BGFX_INVALID_HANDLE;   // карта нормалей
     bgfx::TextureHandle emissiveMap = BGFX_INVALID_HANDLE; // карта самосвечения/излучения
     float emissiveFactor[4] = {0.0f, 0.0f, 0.0f, 0.0f};    // фактор самоизлучения. Я не знаю, используется ли четвертый канал, но bgfx в юниформах обычно принимает тоьлко vec4 или sampler
 
-    bool hasSkinning = false;
     glm::mat4 globalTransform = glm::mat4(1.0f);
     glm::mat4 invGlobalTransform = glm::mat4(1.0f); // Важно, для скиннинга
+
+    // Скиннинг
+    bool hasSkinning = false;
     std::unordered_set<uint16_t> skinningIndices;
     uint16_t numBones;
     uint16_t maxSkinningIndice;
     int skinIndex = -1;
+
+    // Морфы (или ключи формы, или как называют в Blender - Blend keys или как-то там)
+    bool hasMorphs = false;
+    uint16_t morphCount = 0;
+    bgfx::TextureHandle morphPosTex = BGFX_INVALID_HANDLE;
+    bgfx::TextureHandle morphNrmTex = BGFX_INVALID_HANDLE;
+
 
     ImportedToMipuWorldModel* importedModelParent = nullptr;
 
@@ -124,7 +138,7 @@ struct Mesh {
     }
 
 
-    void set(bool setUniforms = true, bool rigged = true) const {
+    void set(bool setUniforms = true, bool rigged = true, bool morphed = true) const {
         bgfx::setVertexBuffer(0, vert);
         bgfx::setIndexBuffer(indx);
 
@@ -144,8 +158,15 @@ struct Mesh {
             float meshSkinningData[4] = { // mpclient.exe caused an Access Violation at location 00007FFE2F85155E in module aticfx64.dll Reading from location 000001A2E76853D0.
                 rigged && hasSkinning ? 1.0f : 0.0f,
                 rigged && hasSkinning ? static_cast<float>(numBones) : 0.0f,
-                0.0f, 0.0f
+                morphed && hasMorphs ? 1.0f : 0.0f, 
+                morphed && hasMorphs ? static_cast<float>(morphCount) : 0.0f
             };
+
+            if (morphed && hasMorphs) {
+                bgfx::setTexture(4, s_MorphsPosTex, morphPosTex);
+                bgfx::setTexture(5, s_MorphsNrmTex, morphNrmTex);
+            }
+
             bgfx::setUniform(u_MeshParams, meshData);
             bgfx::setUniform(u_MeshSkinningParams, meshSkinningData);
 
@@ -163,6 +184,18 @@ struct Mesh {
                 bgfx::setUniform(u_MeshEmissiveFactor, emissiveFactor);
             }
         }
+    }
+    ~Mesh() {
+        #define d(X) if (bgfx::isValid(X)) bgfx::destroy(X)
+
+        d(texture);
+        d(materialMap);
+        d(normalMap);
+        d(emissiveMap);
+        d(morphPosTex);
+        d(morphNrmTex);
+
+        #undef d
     }
 };
 
@@ -680,6 +713,91 @@ for (auto& b : skeleton.bones) {
     return skeleton;
 }
 
+// Читает VEC3-float аксессор (POSITION/NORMAL дельту) в плотный массив count*3.
+// Если accessor.sparse.isSparse — накладывает разреженные значения поверх нулей.
+static std::vector<float> getMorphAccessorFloats(
+    const tinygltf::Model& model, int accessorIndex, size_t vertexCount)
+{
+    std::vector<float> out(vertexCount * 3, 0.0f);
+    if (accessorIndex < 0 || accessorIndex >= (int)model.accessors.size()) return out;
+    const auto& acc = model.accessors[accessorIndex];
+    if (acc.count == 0) return out;
+
+    // 1) База из bufferView (если есть — у sparse-аксессоров его может и не быть)
+    if (acc.bufferView >= 0) {
+        const auto& view = model.bufferViews[acc.bufferView];
+        const auto& buf  = model.buffers[view.buffer];
+        const uint8_t* base = buf.data.data() + view.byteOffset + acc.byteOffset;
+        size_t stride = acc.ByteStride(view);
+        if (stride == 0) stride = 3 * sizeof(float);
+        for (size_t i = 0; i < acc.count && i < vertexCount; ++i)
+            std::memcpy(&out[i * 3], base + i * stride, 3 * sizeof(float));
+    }
+
+    // 2) Sparse-оверрайды
+    if (acc.sparse.isSparse) {
+        const auto& sp = acc.sparse;
+
+        const auto& iAcc  = sp.indices;
+        const auto& iView = model.bufferViews[iAcc.bufferView];
+        const auto& iBuf  = model.buffers[iView.buffer];
+        const uint8_t* iBase = iBuf.data.data() + iView.byteOffset + iAcc.byteOffset;
+        size_t iStride = iView.byteStride ? iView.byteStride
+                                   : tinygltf::GetComponentSizeInBytes(iAcc.componentType);
+
+        const auto& vAcc  = sp.values;
+        const auto& vView = model.bufferViews[vAcc.bufferView];
+        const auto& vBuf  = model.buffers[vView.buffer];
+        const uint8_t* vBase = vBuf.data.data() + vView.byteOffset + vAcc.byteOffset;
+        size_t vStride = vView.byteStride ? vView.byteStride
+                                   : 3 * sizeof(float);
+
+        for (size_t i = 0; i < sp.count; ++i) {
+            uint32_t vi = 0;
+            const uint8_t* ip = iBase + i * iStride;
+            switch (iAcc.componentType) {
+                case TINYGLTF_COMPONENT_TYPE_UNSIGNED_BYTE:  vi = *reinterpret_cast<const uint8_t*>(ip);  break;
+                case TINYGLTF_COMPONENT_TYPE_UNSIGNED_SHORT: vi = *reinterpret_cast<const uint16_t*>(ip); break;
+                case TINYGLTF_COMPONENT_TYPE_UNSIGNED_INT:   vi = *reinterpret_cast<const uint32_t*>(ip); break;
+                default: continue;
+            }
+            if (vi >= vertexCount) continue;
+            std::memcpy(&out[vi * 3], vBase + i * vStride, 3 * sizeof(float));
+        }
+    }
+    return out;
+}
+
+// layers = morphCount, каждый слой = дельты всех вершин для одного морфа
+static bgfx::TextureHandle createMorphTexture(
+    const std::vector<std::vector<float>>& deltas, size_t vertexCount)
+{
+    if (deltas.empty() || vertexCount == 0) return BGFX_INVALID_HANDLE;
+
+    uint32_t w = (uint32_t)vertexCount;
+    uint16_t layers = (uint16_t)deltas.size();
+
+    std::vector<float> packed((size_t)w * layers * 4, 0.0f);
+    for (uint16_t k = 0; k < layers; ++k) {
+        for (uint32_t v = 0; v < w; ++v) {
+            size_t d = ((size_t)k * w + v) * 4;
+            packed[d + 0] = deltas[k][v * 3 + 0];
+            packed[d + 1] = deltas[k][v * 3 + 1];
+            packed[d + 2] = deltas[k][v * 3 + 2];
+            // packed[d + 3] = 0
+        }
+    }
+
+    const bgfx::Memory* mem = bgfx::copy(packed.data(),
+        (uint32_t)(packed.size() * sizeof(float)));
+
+    return bgfx::createTexture2D(
+        w, 1, false, layers,
+        bgfx::TextureFormat::RGBA32F,
+        BGFX_SAMPLER_POINT | BGFX_SAMPLER_UVW_CLAMP,
+        mem);
+}
+
 static bgfx::TextureHandle loadTexture(const tinygltf::Model& model, int textureIndex, bool sRGBMode = false) {
     if (textureIndex < 0 || textureIndex >= static_cast<int>(model.textures.size()))
         return BGFX_INVALID_HANDLE;
@@ -750,6 +868,8 @@ static void processNode(
     // Вычисляем глобальную матрицу для текущей ноды
     glm::mat4 globalTransform = parentTransform * getLocalTransform(node);
 
+
+
     // Если к этой ноде привязан меш, обрабатываем его
     if (node.mesh >= 0 && node.mesh < static_cast<int>(model.meshes.size())) {
         int nodeSkinIndex = node.skin;
@@ -784,6 +904,33 @@ static void processNode(
             }
             if (texcoords.size() < vertexCount * 2) {
                 texcoords.resize(vertexCount * 2, 0.0f);
+            }
+
+
+
+            
+            // === Morph targets ===
+            bool hasMorphs = !primitive.targets.empty();
+            std::vector<std::vector<float>> morphPosDeltas;
+            std::vector<std::vector<float>> morphNrmDeltas;
+
+            if (hasMorphs) {
+                morphPosDeltas.reserve(primitive.targets.size());
+                morphNrmDeltas.reserve(primitive.targets.size());
+
+                for (const auto& tgt : primitive.targets) {
+                    auto pIt = tgt.find("POSITION");
+                    morphPosDeltas.push_back(
+                        pIt != tgt.end()
+                            ? getMorphAccessorFloats(model, pIt->second, vertexCount)
+                            : std::vector<float>(vertexCount * 3, 0.0f));
+
+                    auto nIt = tgt.find("NORMAL");
+                    morphNrmDeltas.push_back(
+                        nIt != tgt.end()
+                            ? getMorphAccessorFloats(model, nIt->second, vertexCount)
+                            : std::vector<float>(vertexCount * 3, 0.0f));
+                }
             }
 
 
@@ -831,30 +978,6 @@ static void processNode(
 
             for (size_t i = 0; i < vertexCount; ++i) {
                 PosColorVertex v;
-
-                /*if (!hasSkinning) {
-                    glm::vec4 worldPos = globalTransform * glm::vec4(positions[3*i + 0], positions[3*i + 1], positions[3*i + 2], 1.0f);
-                    v.x = worldPos.x; v.y = worldPos.y; v.z = worldPos.z;
-
-                    glm::vec3 localNormal(normals[3*i + 0], normals[3*i + 1], normals[3*i + 2]);
-                    if (glm::length(localNormal) > 0.0001f) {
-                        glm::vec3 worldNormal = glm::normalize(normalMatrix * localNormal);
-                        v.nx = worldNormal.x; v.ny = worldNormal.y; v.nz = worldNormal.z;
-                    } else {
-                        v.nx = 0.0f; v.ny = 0.0f; v.nz = 0.0f;
-                    }
-                } else {
-                    // Проблема: Скинниинг требует только локальных координат
-                    v.x = positions[3*i + 0];
-                    v.y = positions[3*i + 1];
-                    v.z = positions[3*i + 2];
-
-                    v.nx = normals[3*i + 0];
-                    v.ny = normals[3*i + 1];
-                    v.nz = normals[3*i + 2];
-                }*/
-
-                // Я попробую дать эту задачу не CPU, а GPU
 
                 v.x = positions[3*i + 0];
                 v.y = positions[3*i + 1];
@@ -959,6 +1082,13 @@ static void processNode(
 
             newMesh.hasSkinning = hasSkinning && (nodeSkinIndex >= 0);
             newMesh.skinIndex = newMesh.hasSkinning ? nodeSkinIndex : -1;
+
+            newMesh.hasMorphs  = hasMorphs;
+            newMesh.morphCount = (uint16_t)primitive.targets.size();
+            if (hasMorphs) {
+                newMesh.morphPosTex = createMorphTexture(morphPosDeltas, vertexCount);
+                newMesh.morphNrmTex = createMorphTexture(morphNrmDeltas, vertexCount);
+            }
 
             if (hasSkinning &&
                 nodeSkinIndex >= 0 &&
