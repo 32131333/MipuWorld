@@ -63,7 +63,7 @@ class GameServer {
             DreamModel = InstanceFactory::getInstance().create("Game");
 
             //std::cout << "Creating Lighting" << std::endl;
-            DreamModel->appendChild(*(InstanceFactory::getInstance().create("Lighting")));
+            DreamModel->appendChild(InstanceFactory::getInstance().create("Lighting"));
 
             
             //std::cout << "Creating World" << std::endl;
@@ -74,8 +74,8 @@ class GameServer {
             BasePlate->setProperty(PropertyID::Size, Vec3{1024, 60, 1024});
             BasePlate->setProperty(PropertyID::Color, Color4{255, 255, 255, 255});
             BasePlate->setProperty(PropertyID::Anchored, true);
-            World->appendChild(*BasePlate);
-            DreamModel->appendChild(*World);
+            World->appendChild(BasePlate);
+            DreamModel->appendChild(World);
 
 
             Instance* p1 = InstanceFactory::getInstance().create("Part");
@@ -119,12 +119,12 @@ class GameServer {
             p6->setProperty(PropertyID::Shape, 4);
 
 
-            World->appendChild(*p1);
-            World->appendChild(*p2);
-            World->appendChild(*p3);
-            World->appendChild(*p4);
-            World->appendChild(*p5);
-            World->appendChild(*p6);
+            World->appendChild(p1);
+            World->appendChild(p2);
+            World->appendChild(p3);
+            World->appendChild(p4);
+            World->appendChild(p5);
+            World->appendChild(p6);
             //World->appendChild(*p4);
 
 
@@ -138,7 +138,7 @@ class GameServer {
             Instance* pl = InstanceFactory::getInstance().create("Player");
             pl->setProperty(PropertyID::Name, "CutePleyer"); // Я не знаю, как от него ожидать то, что он скинет
 
-            Players->appendChild(*pl);
+            Players->appendChild(pl);
             connectedPlayers[peer] = pl;
             connectedPlayersByInstance[pl] = peer;
 
@@ -470,11 +470,11 @@ class GameServer {
             // Надо напомнить себе отключить, если она нерабочае
             LuaSol_setInstanceRoot(DreamModel);
 
-            DreamModel->appendChild(*InstanceFactory::getInstance().create("CharacterManagerService"));
+            DreamModel->appendChild(InstanceFactory::getInstance().create("CharacterManagerService"));
 
             // Изменение чего-то там и все-такое ляляля
             Players = InstanceFactory::getInstance().create("Players");
-            DreamModel->appendChild(*Players);
+            DreamModel->appendChild(Players);
 
             //std::cout << "[Server] Creating Asset Manager" << std::endl;
             //asstsMngr = InstanceFactory::getInstance().create("AssetManager");

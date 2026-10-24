@@ -222,9 +222,9 @@ class GameClient {
         }
 
 
-        void handleInstanceDelete(Instance& i) {
-            clearDirtyRecursive(&i);
-            i.destroy();
+        void handleInstanceDelete(Instance* i) {
+            clearDirtyRecursive(i);
+            i->destroy();
         }
 
         void handlePacket(ENetEvent& e) {
@@ -305,37 +305,37 @@ class GameClient {
                 }
             }
             if (packetID == ServerPacketType::INSTANCE_CHILD_MOVE) {
-                Instance& i = Root->getInstanceByID(b.read<uint64_t>());
+                Instance* i = Instance::findInstanceByID(b.read<uint64_t>());
                 uint8_t state = b.read<uint8_t>();
                 
                 if (state == 1) {
                     try {
-                        Instance& ni = Root->getInstanceByID(b.read<uint64_t>());
-                        ni.appendChild(i, false);
+                        Instance* ni = Instance::findInstanceByID(b.read<uint64_t>());
+                        ni->appendChild(i, false);
                     } catch (...) {
                         handleInstanceDelete(i);
                     }
                 } else if (state == 2) {
-                    i.destroy();
+                    i->destroy();
                 }
             }
             if (packetID == ServerPacketType::INSTANCE_CREATE) {
-                Instance& i = Root->getInstanceByID(b.read<uint64_t>());
+                Instance* i = Instance::findInstanceByID(b.read<uint64_t>());
                 Instance* ni = deserializeInstanceRecursive(b);
-                i.appendChild(*ni, true);
+                i->appendChild(ni, true);
             }
             if (packetID == ServerPacketType::INSTANCE_OWNER_CHANGE) {
-                Instance& i = Root->getInstanceByID(b.read<uint64_t>());
+                Instance* i = Instance::findInstanceByID(b.read<uint64_t>());
 
                 uint64_t newOwner = b.read<uint64_t>();
                 if (newOwner == 0) {
-                    i.setNewOwner(nullptr, true);
+                    i->setNewOwner(nullptr, true);
                 } else {
                     try {
-                        Instance& o = Root->getInstanceByID(newOwner);
-                        i.setNewOwner(&o, true);
+                        Instance* o = Instance::findInstanceByID(newOwner);
+                        i->setNewOwner(o, true);
                     } catch(...) {
-                        i.setNewOwner(nullptr, true);
+                        i->setNewOwner(nullptr, true);
                     };
                 }
             }
@@ -355,8 +355,8 @@ class GameClient {
         void finalize_initialization() {    
             Root->si = &inf;
                 
-            this->Root->appendChild(*(this->uis));
-            this->Root->appendChild(*(this->CameraInstance));
+            this->Root->appendChild(this->uis);
+            this->Root->appendChild(this->CameraInstance);
 
 
             Root->_onPropertyChanged.connect([this](Instance* i, PropertyID key, std::string whoami) {

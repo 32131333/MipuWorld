@@ -8,6 +8,7 @@
 #include <unordered_set>
 
 #include "../skinning/SkinningBone.hpp"
+#include "../skinning/Morph.hpp"
 
 #include "../../structures/coords.hpp"
 #include "../../structures/color.hpp"
@@ -132,7 +133,6 @@ class Part : public BasePart {
 
 class MeshPart : public BasePart {
 	public:
-#if defined(CLIENT)
 		// Данная мапа врядли будет доступна скриптам
 		// И она практически не используется сервером
 		// Но если я доделаю динамические методы классов для сервера
@@ -141,7 +141,10 @@ class MeshPart : public BasePart {
 		//std::unordered_map<int, Instance*> InstancesByIndices;
 		std::vector<Instance*> InstancesByIndices;
 		std::vector<glm::mat4> skinningLocalTransformByIndices;
-#endif
+		std::vector<float> morphByIndex;
+		std::vector<Instance*> morphInstanceByIndex;
+
+
 		std::string asset = "";
 		MipuWorldAssetManager::Asset* mdl = nullptr;
 		int collisionshapetype = 0;
@@ -179,71 +182,177 @@ class MeshPart : public BasePart {
 
 				if (i->isA("SkinningBone")) {
 					SkinningBone* b = static_cast<SkinningBone*>(i);
-
+					bool isd = b->isDescendantOf(this);
 					const int& indx = b->indice;
-					if (indx >= 0 && indx >= InstancesByIndices.size()) {
-						InstancesByIndices.resize(indx+1);
-						skinningLocalTransformByIndices.resize(indx+1, glm::mat4(1.0f));
+
+					if (isd && !b->_binded) {
+						if (indx >= 0 && indx >= InstancesByIndices.size()) {
+							InstancesByIndices.resize(indx+1);
+							skinningLocalTransformByIndices.resize(indx+1, glm::mat4(1.0f));
+						}
+						if (indx >= 0) {
+							b->_binded = true;
+							InstancesByIndices[indx] = i;
+
+							if (InstancesByIndices[indx] != nullptr) {
+								auto* a = static_cast<SkinningBone*>(InstancesByIndices[indx]);
+								a->_binded = false;
+							}
+
+							skinningLocalTransformByIndices[indx] = b->getMatrix();
+						}
+					} else if (!isd && b->_binded) {
+						if (indx >= 0 && InstancesByIndices.size() > indx) {
+							InstancesByIndices[indx] = nullptr;
+							skinningLocalTransformByIndices[indx] = glm::mat4(1.0f);
+						}
+
+						auto it = std::find_if(InstancesByIndices.rbegin(), InstancesByIndices.rend(), [](const Instance* ptr) {
+							return ptr != nullptr;
+						});
+
+						size_t size = std::distance(InstancesByIndices.begin(), it.base());
+
+						InstancesByIndices.resize(size);
+						skinningLocalTransformByIndices.resize(size);
 					}
-					if (indx >= 0) {
-						b->_binded = true;
-						InstancesByIndices[indx] = i;
-						skinningLocalTransformByIndices[indx] = b->getMatrix();
+				} else if (i->isA("Morph")) {
+					Morph* m = static_cast<Morph*>(i);
+					bool isd = m->isDescendantOf(this);
+					//morphByIndex
+
+					if (isd && !m->_binded) {
+						const int& indx = m->index;
+						if (indx >= 0 && indx >= morphInstanceByIndex.size()) {
+							morphByIndex.resize(indx+1, 0.0f);
+							morphInstanceByIndex.resize(indx+1);
+						}
+						if (indx >= 0) {
+							m->_binded = true;
+							morphInstanceByIndex[indx] = i;
+
+							if (morphInstanceByIndex[indx] != nullptr) {
+								auto* a = static_cast<Morph*>(morphInstanceByIndex[indx]);
+								a->_binded = false;
+							}
+
+							morphByIndex[indx] = m->value;
+						}
+					} else if (!isd && m->_binded) {
+						const int& indx = m->index;
+
+						if (indx >= 0 && morphInstanceByIndex.size() > indx) {
+							morphInstanceByIndex[indx] = nullptr;
+							morphByIndex[indx] = 0.0f;
+						}
+
+						auto it = std::find_if(morphInstanceByIndex.rbegin(), morphInstanceByIndex.rend(), [](const Instance* ptr) {
+							return ptr != nullptr;
+						});
+
+						size_t size = std::distance(morphInstanceByIndex.begin(), it.base());
+
+						morphInstanceByIndex.resize(size);
+						morphByIndex.resize(size);
 					}
 				}
 			});
 			_onBeforePropertyChanged.connect([this](Instance* i, PropertyID type, const std::string& whoami) {
 				// Событие вызывается ровно до смены свойства
-				// Перменная i всегда будет лежать внутри этого, т.к. она вызывается рекурсивно к родителям
-				if (!i->isA("SkinningBone")) return;
+				// Перменная i всегда будет лежать внутри self, т.к. она вызывается рекурсивно к родителям
 
-				
-				SkinningBone* b = static_cast<SkinningBone*>(i);
-				if (type == PropertyID::Indice) {
-					const int& indx = b->indice;
+				if (i->isA("SkinningBone")) {
+					SkinningBone* b = static_cast<SkinningBone*>(i);
+					if (type == PropertyID::Indice) {
+						const int& indx = b->indice;
 
-					if (indx >= 0 && InstancesByIndices.size() > indx) {
-						InstancesByIndices[indx] = nullptr;
-						skinningLocalTransformByIndices[indx] = glm::mat4(1.0f);
+						if (indx >= 0 && InstancesByIndices.size() > indx) {
+							InstancesByIndices[indx] = nullptr;
+							skinningLocalTransformByIndices[indx] = glm::mat4(1.0f);
+						}
+
+						auto it = std::find_if(InstancesByIndices.rbegin(), InstancesByIndices.rend(), [](const Instance* ptr) {
+							return ptr != nullptr;
+						});
+
+						size_t size = std::distance(InstancesByIndices.begin(), it.base());
+
+						InstancesByIndices.resize(size);
+						skinningLocalTransformByIndices.resize(size);
 					}
+				} else if (i->isA("Morph")) {
+					Morph* m = static_cast<Morph*>(i);
+					if (type == PropertyID::Index) {
+						const int& indx = m->index;
 
-					auto it = std::find_if(InstancesByIndices.rbegin(), InstancesByIndices.rend(), [](const Instance* ptr) {
-						return ptr != nullptr;
-					});
+						if (indx >= 0 && morphInstanceByIndex.size() > indx) {
+							morphInstanceByIndex[indx] = nullptr;
+							morphByIndex[indx] = 0.0f;
+						}
 
-					size_t size = std::distance(InstancesByIndices.begin(), it.base());
+						auto it = std::find_if(morphInstanceByIndex.rbegin(), morphInstanceByIndex.rend(), [](const Instance* ptr) {
+							return ptr != nullptr;
+						});
 
-					InstancesByIndices.resize(size);
-					skinningLocalTransformByIndices.resize(size);
+						size_t size = std::distance(morphInstanceByIndex.begin(), it.base());
+
+						morphInstanceByIndex.resize(size);
+						morphByIndex.resize(size);
+					}
 				}
 			});
 			_onPropertyChanged.connect([this](Instance* i, PropertyID type, const std::string& whoami) {
 				// Событие вызывается после изменения
-				if (!i->isA("SkinningBone")) return;
+				if (i->isA("SkinningBone")) {
+					SkinningBone* b = static_cast<SkinningBone*>(i);
+					const int& indx = b->indice;
 
-				
-				SkinningBone* b = static_cast<SkinningBone*>(i);
-				const int& indx = b->indice;
-
-				if (type == PropertyID::Indice) {
-					// Вызов _onPropertyChangedBefore до этого всегда гарантирован, поэтому достаточно записать
+					if (type == PropertyID::Indice) {
+						// Вызов _onPropertyChangedBefore до этого всегда гарантирован, поэтому достаточно записать
 		
-	 			  	if (indx >= 0 && indx >= InstancesByIndices.size()) {
-						InstancesByIndices.resize(indx+1);
-						skinningLocalTransformByIndices.resize(indx+1, glm::mat4(1.0f));
-					}
+	 				  	if (indx >= 0 && indx >= InstancesByIndices.size()) {
+							InstancesByIndices.resize(indx+1);
+							skinningLocalTransformByIndices.resize(indx+1, glm::mat4(1.0f));
+						}
 
-					if (indx >= 0) {
-						InstancesByIndices[indx] = i;
-						skinningLocalTransformByIndices[indx] = b->getMatrix();
-						b->_binded = true;
-					} else {
-						b->_binded = false;
-					}
+						if (indx >= 0) {
+							InstancesByIndices[indx] = i;
+							skinningLocalTransformByIndices[indx] = b->getMatrix();
+							b->_binded = true;
+						} else {
+							b->_binded = false;
+						}
 
-				} else if (type == PropertyID::CFrame || type == PropertyID::Size) {
-					if (b->_binded) {
-						skinningLocalTransformByIndices[indx] = b->getMatrix();
+					} else if (type == PropertyID::CFrame || type == PropertyID::Size) {
+						if (b->_binded && indx >= 0 && indx < skinningLocalTransformByIndices.size()) {
+							skinningLocalTransformByIndices[indx] = b->getMatrix();
+						}
+					}
+				} else if (i->isA("Morph")) {
+					Morph* m = static_cast<Morph*>(i);
+
+					const int& indx = m->index;
+
+					if (type == PropertyID::Index) {
+						// Вызов _onPropertyChangedBefore до этого всегда гарантирован, поэтому достаточно записать
+		
+	 				  	if (indx >= 0 && indx >= morphInstanceByIndex.size()) {
+							morphInstanceByIndex.resize(indx+1);
+							morphByIndex.resize(indx+1, 0.0f);
+						}
+
+						if (indx >= 0) {
+							morphInstanceByIndex[indx] = i;
+							morphByIndex[indx] = m->value;
+							m->_binded = true;
+						} else {
+							m->_binded = false;
+						}
+
+					} else if (type == PropertyID::Value) {
+						if (m->_binded && indx >= 0 && indx < morphByIndex.size()) {
+							morphByIndex[indx] = m->value;
+						}
 					}
 				}
 			});

@@ -8,6 +8,8 @@ uniform vec4 u_MeshSkinningParams;
 uniform mat4 u_MeshGlobalTransform;
 
 SAMPLER2D(s_BoneInstancingMatricesMap, 4);
+SAMPLER2D(s_MorphsPosTex,              5);
+SAMPLER2D(s_MorphsNrmTex,              6);
 
 mat4 getBoneMatrix(int boneId, int instanceOffset)
 {
@@ -19,6 +21,19 @@ mat4 getBoneMatrix(int boneId, int instanceOffset)
     vec4 col3 = texelFetch(s_BoneInstancingMatricesMap, ivec2(3, row), 0);
 
     return mtxFromCols(col0, col1, col2, col3);
+}
+
+float getMorphWeight(int morphIndex, int weightsBaseRow)
+{
+    int row  = weightsBaseRow + (morphIndex / 16);
+    int x    = (morphIndex % 16) / 4;
+    int chan = morphIndex % 4;
+
+    vec4 v = texelFetch(s_BoneInstancingMatricesMap, ivec2(x, row), 0);
+
+    // v[chan] на GLSL 4.x/sm5+ обычно работает, но для WebGL/ES надёжнее маска:
+    vec4 mask = vec4(equal(ivec4(0,1,2,3), ivec4(chan,chan,chan,chan)));
+    return dot(v, mask);
 }
 
 void main()
@@ -37,32 +52,47 @@ void main()
 
 
     bool hasSkinning = u_MeshSkinningParams.x;
-    int skinningMaxIndices = int(u_MeshSkinningParams.y);
+    bool hasMorphs = u_MeshSkinningParams.z;
+    int boneCount = round(u_MeshSkinningParams.y);
+    int morphCount = round(u_MeshSkinningParams.w);
+
+    int morphRows = (morphCount+15)/16;
 
 
-    vec4 localAnimatedPos = vec4(0.0, 0.0, 0.0, 0.0);
-    mat3 boneRot;
+    int instanceOffset = gl_InstanceID * (boneCount+morphRows);
 
-    int instanceOffset = gl_InstanceID * skinningMaxIndices; 
+    vec3 pos = a_position;
+
+    if (hasMorphs) {
+        int weightsBaseRow = instanceOffset + boneCount;
+
+        for (int k = 0; k < morphCount; ++k) {
+            float w = getMorphWeight(k, weightsBaseRow);
+            if (w == 0.0) continue;
+
+            pos += w * texelFetch(s_MorphsPosTex, ivec3(gl_VertexID, 0, k), 0).xyz;
+        }
+    }
+
+
+    vec4 localAnimatedPos = vec4(pos, 1.0);
+
 
     if (hasSkinning) {
-        ivec4 boneIndices = ivec4(a_indices);
+        ivec4 boneIndices = ivec4(round(a_indices));
+    
+        boneIndices = clamp(boneIndices, vec4(0.0, 0.0, 0.0, 0.0), vec4(boneCount - 1,boneCount - 1,boneCount - 1,boneCount - 1));
+    
         vec4 weights = a_weight;
 
         mat4 boneTransform = getBoneMatrix(boneIndices.x, instanceOffset) * weights.x
-                               + getBoneMatrix(boneIndices.y, instanceOffset) * weights.y
-                               + getBoneMatrix(boneIndices.z, instanceOffset) * weights.z
-                               + getBoneMatrix(boneIndices.w, instanceOffset) * weights.w;
+                           + getBoneMatrix(boneIndices.y, instanceOffset) * weights.y
+                           + getBoneMatrix(boneIndices.z, instanceOffset) * weights.z
+                           + getBoneMatrix(boneIndices.w, instanceOffset) * weights.w;
 
         localAnimatedPos = mul(boneTransform, vec4(a_position, 1.0));
 
-        boneRot = mat3(
-            boneTransform[0].xyz,
-            boneTransform[1].xyz,
-            boneTransform[2].xyz
-        );
-    } else {
-        localAnimatedPos = vec4(a_position, 1.0);
+        //localAnimatedPos = mul(localAnimatedPos, mat4(0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0));
     }
 
     vec4 worldPos = mul(finalModelMatrix, localAnimatedPos);

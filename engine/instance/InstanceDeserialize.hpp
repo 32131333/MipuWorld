@@ -244,7 +244,7 @@ Instance* deserializeInstanceRecursive(BinaryReader& reader) {
         Instance* child = deserializeInstanceRecursive(reader);
         if (child) {
             // false — не вызываем события репликации/модификации при сборке дерева
-            obj->appendChild(*child, true); 
+            obj->appendChild(child, true); 
         }
     }
 
@@ -349,7 +349,7 @@ Instance* dInstance(const nlohmann::json& j) {
         for (auto const& childJson : j["Children"]) {
             Instance* child = dInstance(childJson);
             if (child) {
-                obj->appendChild(*child, true); // appendChild корректно свяжет Parent/Child
+                obj->appendChild(child, true); // appendChild корректно свяжет Parent/Child
             }
         }
     }

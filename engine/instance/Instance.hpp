@@ -305,6 +305,11 @@ class Instance {
 				data.lerpEndValueOffset = static_cast<size_t>(
 					reinterpret_cast<std::uintptr_t>(&(reinterpret_cast<ClassType const volatile*>(0)->*lerpEndMemberOffset))
 				);
+			} else {
+				if (data.canLerp) {
+					data.canLerp = false; // Грубая тезническая ошибка
+					std::cerr << "[System] Warning!!!!!! U did the wrong property registration with the lerping (looks like u just have made a.canLerp = true)" << std::endl;
+				}
 			}
 
 			auto it = std::lower_bound(PropertiesData.begin(), PropertiesData.end(), Name,
@@ -553,8 +558,8 @@ class Instance {
 				Instance* root = this;
 				if (root->Parent != nullptr) root = this->getRoot();
 				try {
-					Instance& maybeOwner = root->getInstanceByID(this->OwnerID);
-					setNewOwner(&maybeOwner, true);
+					Instance* maybeOwner = findInstanceByID(this->OwnerID);
+					setNewOwner(maybeOwner, true);
 					return this->Owner;
 				} catch(...) {
 					return nullptr;
@@ -663,10 +668,10 @@ class Instance {
 				}
 			}
 		}
-		void appendChild(Instance& i, bool e = true) {
+		/*void appendChild(Instance& i, bool e = true) {
 			// Фолбэк
 			return appendChild(&i, e);
-		}
+		} Возможная нестабильность*/
 		
 		void removeChild(Instance* i, bool e = true) {
 			if (i->ParentID == this->InstanceID) {
@@ -707,14 +712,6 @@ class Instance {
 			}
 
 			return nullptr;
-        }
-        Instance& getInstanceByID(uint64_t id) {
-			// Фаллбэк
-			Instance* i = findInstanceByID(id);
-			if (i) {
-				return *i;
-			}
-			throw std::out_of_range("Instance not found :<");
         }
 
 		/*bool propertyExists(PropertyID key) const {

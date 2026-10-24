@@ -25,7 +25,7 @@ class CharacterManagerService : public Instance {
             b->setProperty(PropertyID::Name, "MipuWorldRawCharacter");
 
             Instance* c = InstanceFactory::getInstance().create("Character");
-            b->appendChild(*c);
+            b->appendChild(c);
 
             Instance* p = InstanceFactory::getInstance().create("Part");
             p->setProperty(PropertyID::Name, "Root");
@@ -35,7 +35,7 @@ class CharacterManagerService : public Instance {
             p->setProperty(PropertyID::Color, Color4{255,255,255});
             p->setProperty(PropertyID::AngularFactor, Vec3{0.0f, 1.0f, 0.0f});
             p->setProperty(PropertyID::CFrame, CFrame{0.0f, 100.0f, 0.0f});
-            b->appendChild(*p);
+            b->appendChild(p);
 
             b->setProperty(PropertyID::PrimaryPart, InstancePointer{p->InstanceID});
 

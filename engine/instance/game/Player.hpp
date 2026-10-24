@@ -41,7 +41,7 @@ class Player : public Instance {
 
             Instance* Char = RealCMS->createRaw();
             Char->setNewOwner(this, true);
-            World->appendChild(*Char);
+            World->appendChild(Char);
             this->setProperty(PropertyID::Character, InstancePointer{ Char->InstanceID });
         }
         void update(float dt) override {

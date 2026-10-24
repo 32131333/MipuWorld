@@ -36,6 +36,7 @@ int main() {
 
     server.run();
 
+    
     // Освобождение перед закрытием (на всякий случай)
     MipuWorldAssetManager::freeAllAssets();
     return 0;

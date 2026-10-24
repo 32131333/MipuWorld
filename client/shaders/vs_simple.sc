@@ -28,6 +28,18 @@ mat4 getBoneMatrix(int boneId, int instanceOffset)
     return mtxFromCols(col0, col1, col2, col3);
 }
 
+float getMorphWeight(int morphIndex, int weightsBaseRow)
+{
+    int row  = weightsBaseRow + (morphIndex / 16);
+    int x    = (morphIndex % 16) / 4;
+    int chan = morphIndex % 4;
+
+    vec4 v = texelFetch(s_BoneInstancingMatricesMap, ivec2(x, row), 0);
+
+    // v[chan] на GLSL 4.x/sm5+ обычно работает, но для WebGL/ES надёжнее маска:
+    vec4 mask = vec4(equal(ivec4(0,1,2,3), ivec4(chan,chan,chan,chan)));
+    return dot(v, mask);
+}
 
 void main()
 {
@@ -81,14 +93,38 @@ void main()
 
     
     bool hasSkinning = u_MeshSkinningParams.x;
-    //int skinningMaxIndices = round(u_MeshSkinningParams.y);
+    bool hasMorphs = u_MeshSkinningParams.z;
     int boneCount = round(u_MeshSkinningParams.y);
+    int morphCount = round(u_MeshSkinningParams.w);
+
+    int morphRows = (morphCount+15)/16;
 
 
-    vec4 localAnimatedPos = vec4(a_position, 1.0);
-    mat3 boneRot;
+    int instanceOffset = gl_InstanceID * (boneCount+morphRows);
 
-    int instanceOffset = gl_InstanceID * boneCount;
+    vec3 pos = a_position;
+    vec3 nrm = a_normal;
+
+    if (hasMorphs) {
+        int weightsBaseRow = instanceOffset + boneCount;
+
+        for (int k = 0; k < morphCount; ++k) {
+            float w = getMorphWeight(k, weightsBaseRow);
+            if (w == 0.0) continue;
+
+            pos += w * texelFetch(s_MorphsPosTex, ivec3(gl_VertexID, 0, k), 0).xyz;
+            nrm += w * texelFetch(s_MorphsNrmTex, ivec3(gl_VertexID, 0, k), 0).xyz;
+        }
+    }
+
+
+    vec4 localAnimatedPos = vec4(pos, 1.0);
+    mat3 boneRot = mat3(
+        vec3(0.0,0.0,0.0),
+        vec3(0.0,0.0,0.0),
+        vec3(0.0,0.0,0.0)
+    );
+
 
     if (hasSkinning) {
         ivec4 boneIndices = ivec4(round(a_indices));
@@ -116,26 +152,13 @@ void main()
     vec4 worldPos = mul(finalModelMatrix, localAnimatedPos);
     gl_Position = mul(u_viewProj, worldPos);
 
-
-    /*
-    mat3 normalMatrix = mat3(
-        finalModelMatrix[0].xyz,
-        finalModelMatrix[1].xyz,
-        finalModelMatrix[2].xyz
-    ); // bgsl не может в hlsl достать матрицу3x3 из матрицы4x4
-    mat3 inverseTransposeNormal = transpose(inverseMat3(normalMatrix));
-
-    Нестабильно
-
-    */
     
-    vec3 norm = a_normal;
     if (u_MeshParams.z == 1.0) {
-        norm = texture2DLod(s_MeshNormalMap, a_texcoord0, 0.0).xyz * 2.0 - 1.0;
+        nrm = texture2DLod(s_MeshNormalMap, a_texcoord0, 0.0).xyz * 2.0 - 1.0;
     }
 
     if (hasSkinning) {
-        norm = mul(boneRot, norm);
+        nrm = mul(boneRot, nrm);
     }
 
     mat3 modelRot = mat3(
@@ -144,7 +167,7 @@ void main()
         finalModelMatrix[2].xyz
     );
 
-    v_normal = normalize(mul(modelRot, norm));
+    v_normal = normalize(mul(modelRot, nrm));
 
 
     v_texcoord0 = a_texcoord0;

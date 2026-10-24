@@ -16,13 +16,14 @@ namespace BoneMap {
         uint32_t bonesPerInstance;
         uint32_t instancesCount = 0;
         uint8_t unusedTicksLeft = 255;
+        uint32_t mPixRounded = 0;
     };
     std::unordered_map<Mesh*, BoneMapEntity> BoneMeshMap;
 
-    bgfx::TextureHandle createBoneMap(uint32_t bonesPerInstance, uint32_t count) {
+    bgfx::TextureHandle createBoneMap(uint32_t bonesPerInstance, uint32_t count, uint32_t mPixRounded) {
         return bgfx::createTexture2D(
-            textureWidth,
-            bonesPerInstance * count,
+            textureWidth, // 4 пикселя - rgba для матриц
+            (bonesPerInstance+mPixRounded) * count,
             false,
             1,
             bgfx::TextureFormat::RGBA32F,
@@ -35,7 +36,11 @@ namespace BoneMap {
         return (self + 7) & ~7;
     }
 
-    BoneMapEntity& getMap(Mesh* m, uint32_t bonesPerInstance, uint32_t countedInstances) {
+    uint32_t pixRound(uint32_t self) {
+        return (self+15)/16;
+    }
+
+    BoneMapEntity& getMap(Mesh* m, uint32_t bonesPerInstance, uint32_t countedInstances, uint32_t morphsCount) {
         auto it = BoneMeshMap.find(m);
         if (it != BoneMeshMap.end()) {
             auto& data = it->second;
@@ -46,9 +51,11 @@ namespace BoneMap {
                 bgfx::destroy(data.texture);
 
                 uint32_t rounded = roundCount(countedInstances);
+                uint32_t mPixRounded = pixRound(morphsCount);
                 data.instancesCount = rounded;
                 data.bonesPerInstance = bonesPerInstance;
-                data.texture = createBoneMap(bonesPerInstance, rounded);
+                data.mPixRounded = mPixRounded;
+                data.texture = createBoneMap(bonesPerInstance, rounded, mPixRounded);
                 
                 data.height = bonesPerInstance * rounded;
                 data.width = textureWidth;
@@ -62,9 +69,11 @@ namespace BoneMap {
             BoneMapEntity newdata;
 
             uint32_t rounded = roundCount(countedInstances);
-            newdata.texture = createBoneMap(bonesPerInstance, rounded);
+            uint32_t mPixRounded = pixRound(morphsCount);
+            newdata.texture = createBoneMap(bonesPerInstance, rounded, mPixRounded);
             newdata.instancesCount = rounded;
             newdata.bonesPerInstance = bonesPerInstance;
+            newdata.mPixRounded = mPixRounded;
 
             newdata.height = bonesPerInstance * rounded;
             newdata.width = textureWidth;

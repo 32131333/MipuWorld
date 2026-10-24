@@ -163,8 +163,8 @@ struct Mesh {
             };
 
             if (morphed && hasMorphs) {
-                bgfx::setTexture(4, s_MorphsPosTex, morphPosTex);
-                bgfx::setTexture(5, s_MorphsNrmTex, morphNrmTex);
+                bgfx::setTexture(5, s_MorphsPosTex, morphPosTex);
+                bgfx::setTexture(6, s_MorphsNrmTex, morphNrmTex);
             }
 
             bgfx::setUniform(u_MeshParams, meshData);

@@ -23,11 +23,13 @@
 #include "script/Script.hpp"
 #include "client/ClientOutputOptions.hpp"
 #include "skinning/SkinningBone.hpp"
+#include "skinning/Morph.hpp"
 #include "values/FloatValue.hpp"
 #include "values/IntValue.hpp"
 #include "values/StringValue.hpp"
 
-// Создаем используемые в системе список через X-макросы
+// Список всех валидных в движке инстансы
+// Для того, чтобы несколько раз заполнить список с инстансами, я буду регистрировать с помощью макросов
 #define INSTANCE_LEGAL_CLASS_LIST \
 	X(Instance) \
 	X(Model) \
@@ -48,6 +50,7 @@
 	X(Script) \
 	X(ClientOutputOptions) \
 	X(SkinningBone) \
+	X(Morph) \
 	X(FloatValue) \
 	X(IntValue) \
 	X(StringValue)

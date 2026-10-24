@@ -42,7 +42,7 @@ enum class PropertyID : uint8_t {
     Content, Enabled, Side,
     DayCycle, SunEnabled, MorningOrMidnightHorizonColor, Shadows,
     Indice, Bloom,
-    Value
+    Value, Index
 };
 
 enum class StrictPropertyType : uint8_t {

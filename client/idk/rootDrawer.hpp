@@ -217,22 +217,21 @@ void resortInstancing() {
 
 /*
 
-САМАЯ ГОРЯЧАЧ ТОЧКА ЦИКЛА (тика)
-ЭТА ФУНКЦИЯ ВЫЗЫВАЕТ НУ ОЧЕНЬ НИЗКУЮ ПРОИЗВОДИТЕЛЬНОСТЬ
+Карта костей
+UPD: и морфов(ключей формы)
 
 */
 
-glm::mat4& getTrasnform(Instance* i) {
-    Transformable* TransformableInstance = static_cast<Transformable*>(i);
-    return TransformableInstance->getMatrix();
-
-    // Transformable сам кеширует TRS-матрицу или пересоздаёт его
-}
-
-constexpr size_t MAX_STACK_BONES = 128;
+constexpr size_t MAX_STACK_BONES = 256;
 
 
 void generateBoneMapForInstancing(bool t) {
+    // Критическая проблема:
+    // Два вектора снизу - собранные линейные данные в случае:
+    // TInstancing - если объект имеет прозрачность. Данные идут в forward+instancing шейдер с прозрачностью
+    // Instancing - нормальные объекты, они уже просто идут в стандартный шейдер с альбедо, глубиной и другими полезными данными
+    // В основном цикле функция вызывается дважды для всех случаев t(последнее значение - true)
+    // В конечном счёте функция просто тупо перезапишет все значения
     auto& currentVector = t ? TInstancing : Instancing;
     if (currentVector.empty()) return;
 
@@ -252,7 +251,7 @@ void generateBoneMapForInstancing(bool t) {
         const size_t numInstances = endIdx - startIdx;
 
         // Быстрые проверки метаданных меша (один раз на весь батч)
-        if (!m->hasSkinning) {
+        if (!m->hasSkinning && !m->hasMorphs) {
             startIdx = endIdx;
             continue;
         }
@@ -265,13 +264,16 @@ void generateBoneMapForInstancing(bool t) {
 
         const auto& skeleton = mdl->skeletons.at(m->skinIndex);
         const size_t numBones = skeleton.bones.size();
-        if (numBones == 0) {
+        const auto& morphCount = m->morphCount;
+        if (numBones == 0 && morphCount == 0) {
             startIdx = endIdx;
             continue;
         }
 
         // Выделение памяти под текстуру bgfx для всего батча
-        const auto& entity = BoneMap::getMap(m, numBones, numInstances);
+        const auto& entity = BoneMap::getMap(m, numBones, numInstances, morphCount);
+        const auto& mPixRounded = entity.mPixRounded; // Количество выделенных количество пикселей по Y на RGBA ДЛЯ МОРФОВ
+
         const bgfx::Memory* mem = bgfx::alloc(entity.width * entity.height * 4 * sizeof(float));
         glm::mat4* boneDataMemory = reinterpret_cast<glm::mat4*>(mem->data);
 
@@ -280,7 +282,9 @@ void generateBoneMapForInstancing(bool t) {
 
         // Параллельный расчет инстансов внутри сгруппированного отрезка
         // Порог поднят до 32, так как итерация стала очень легковесной
-        #pragma omp parallel for if(numInstances > 32) schedule(static)
+
+        std::vector<glm::mat4> threadDynamicBuffer;
+        #pragma omp parallel for if(numInstances > 64) schedule(static) private(threadDynamicBuffer)
         for (int i = 0; i < static_cast<int>(numInstances); ++i) {
             // Достаем MeshPart напрямую из пред-отсортированного вектора
             MeshPart* mp = static_cast<MeshPart*>(currentVector[startIdx + i].second);
@@ -291,24 +295,24 @@ void generateBoneMapForInstancing(bool t) {
 
             // Буфер для иерархии костей на стеке без использования VLA
             glm::mat4 instanceTransformsBuffer[MAX_STACK_BONES];
-            std::vector<glm::mat4> dynamicBuffer;
             glm::mat4* instanceTransforms = instanceTransformsBuffer;
 
             if (numBones > MAX_STACK_BONES) {
-                dynamicBuffer.resize(numBones);
-                instanceTransforms = dynamicBuffer.data();
+                // Вроде как-то так я понял смысл этой реализации:
+                // Если костей слишком много
+                // Алгоритм перейдёт на динамическое выделение
+                // из стека в кучу
+
+                threadDynamicBuffer.resize(numBones); // Работу выполняет раз, в остальное время ничего не совершает
+                instanceTransforms = threadDynamicBuffer.data();
             }
 
             // Смещение в общем буфере bgfx для текущего инстанса
-            glm::mat4* instanceOut = boneDataMemory + (i * numBones);
+            glm::mat4* instanceOut = boneDataMemory + (i * (numBones+mPixRounded));
+            float* instanceMorphOut = reinterpret_cast<float*>(instanceOut + numBones);
 
             for (int boneID : skeleton.topologicalOrder) {
                 const auto& bone = skeleton.bones[boneID];
-
-                // Чтение локальной матрицы напрямую из Memory Pool (без промахов по кэшу!)
-                /*const glm::mat4 &localMat = (boneID < poolSize) 
-                                           ? localTransformsPool[boneID] 
-                                           : bone.localTransform;*/
 
                 int targetIndx = static_cast<int>(boneID);
 
@@ -328,6 +332,17 @@ void generateBoneMapForInstancing(bool t) {
 
                 instanceOut[boneID] = invMeshTransform * instanceTransforms[boneID] * bone.invBindMatrix;
                 //std::cout << "[Client] " << glm::to_string(instanceOut[boneID]) << std::endl;
+            }
+            for (int m = 0; m < static_cast<int>(morphCount); ++m) {
+                if (m>=mp->morphByIndex.size()) {
+                    instanceMorphOut[m] = 0.0f;
+                } else {
+                    instanceMorphOut[m] = mp->morphByIndex[m];
+                }
+            }
+
+            if (numBones > MAX_STACK_BONES) {
+                threadDynamicBuffer.clear(); 
             }
         }
 
