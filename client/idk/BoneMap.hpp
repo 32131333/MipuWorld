@@ -47,17 +47,17 @@ namespace BoneMap {
             data.unusedTicksLeft = 255;
 
             // Проверка. Если countedInstances стало меньше требуемого
-            if (data.instancesCount < countedInstances) {
+            uint32_t rounded = roundCount(countedInstances);
+            if (data.instancesCount < rounded) {
                 bgfx::destroy(data.texture);
 
-                uint32_t rounded = roundCount(countedInstances);
                 uint32_t mPixRounded = pixRound(morphsCount);
                 data.instancesCount = rounded;
                 data.bonesPerInstance = bonesPerInstance;
                 data.mPixRounded = mPixRounded;
                 data.texture = createBoneMap(bonesPerInstance, rounded, mPixRounded);
                 
-                data.height = bonesPerInstance * rounded;
+                data.height = (bonesPerInstance + mPixRounded) * rounded;
                 data.width = textureWidth;
             }
             // А если больше?
@@ -75,7 +75,7 @@ namespace BoneMap {
             newdata.bonesPerInstance = bonesPerInstance;
             newdata.mPixRounded = mPixRounded;
 
-            newdata.height = bonesPerInstance * rounded;
+            newdata.height = (bonesPerInstance + mPixRounded) * rounded;
             newdata.width = textureWidth;
 
             //BoneMeshMap[m] = std::move(newdata);

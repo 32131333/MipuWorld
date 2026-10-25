@@ -262,9 +262,24 @@ void generateBoneMapForInstancing(bool t) {
             continue;
         }
 
-        const auto& skeleton = mdl->skeletons.at(m->skinIndex);
-        const size_t numBones = skeleton.bones.size();
-        const auto& morphCount = m->morphCount;
+        size_t numBones;
+        uint16_t morphCount;
+
+        Skinning::Skeleton* skeleton = nullptr;
+
+        if (m->hasSkinning) {
+            skeleton = &mdl->skeletons.at(m->skinIndex);
+            numBones = skeleton->bones.size();
+        } else {
+            numBones = 0;
+        }
+
+        if (m->hasMorphs) {
+            morphCount = m->morphCount;
+        } else {
+            morphCount = 0;
+        }
+        
         if (numBones == 0 && morphCount == 0) {
             startIdx = endIdx;
             continue;
@@ -293,46 +308,51 @@ void generateBoneMapForInstancing(bool t) {
             const auto& localTransformsPool = mp->skinningLocalTransformByIndices;
             const size_t poolSize = localTransformsPool.size();
 
-            // Буфер для иерархии костей на стеке без использования VLA
-            glm::mat4 instanceTransformsBuffer[MAX_STACK_BONES];
-            glm::mat4* instanceTransforms = instanceTransformsBuffer;
-
-            if (numBones > MAX_STACK_BONES) {
-                // Вроде как-то так я понял смысл этой реализации:
-                // Если костей слишком много
-                // Алгоритм перейдёт на динамическое выделение
-                // из стека в кучу
-
-                threadDynamicBuffer.resize(numBones); // Работу выполняет раз, в остальное время ничего не совершает
-                instanceTransforms = threadDynamicBuffer.data();
-            }
-
+            
             // Смещение в общем буфере bgfx для текущего инстанса
             glm::mat4* instanceOut = boneDataMemory + (i * (numBones+mPixRounded));
             float* instanceMorphOut = reinterpret_cast<float*>(instanceOut + numBones);
 
-            for (int boneID : skeleton.topologicalOrder) {
-                const auto& bone = skeleton.bones[boneID];
+            if (m->hasSkinning) {
+                // Буфер для иерархии костей на стеке без использования VLA
+                glm::mat4 instanceTransformsBuffer[MAX_STACK_BONES];
+                glm::mat4* instanceTransforms = instanceTransformsBuffer;
 
-                int targetIndx = static_cast<int>(boneID);
+                if (numBones > MAX_STACK_BONES) {
+                    // Вроде как-то так я понял смысл этой реализации:
+                    // Если костей слишком много
+                    // Алгоритм перейдёт на динамическое выделение
+                    // из стека в кучу
 
-                glm::mat4 localMat = bone.localTransform; // Дефолтное значение
+                    threadDynamicBuffer.resize(numBones); // Работу выполняет раз, в остальное время ничего не совершает
+                    instanceTransforms = threadDynamicBuffer.data();
+                }
+
+
+                for (int boneID : skeleton->topologicalOrder) {
+                    const auto& bone = skeleton->bones[boneID];
+
+                    int targetIndx = static_cast<int>(boneID);
+
+                    glm::mat4 localMat = bone.localTransform; // Дефолтное значение
     
-                if (targetIndx >= 0 && targetIndx < static_cast<int>(poolSize) && mp->InstancesByIndices[targetIndx] != nullptr) {
-                    // Если для этого индекса кости есть живой SkinningBone, берем его матрицу
-                    localMat = localTransformsPool[targetIndx];
-                }
+                    if (targetIndx >= 0 && targetIndx < static_cast<int>(poolSize) && mp->InstancesByIndices[targetIndx] != nullptr) {
+                        // Если для этого индекса кости есть живой SkinningBone, берем его матрицу
+                        localMat = localTransformsPool[targetIndx];
+                    }
 
-                // Умножение матриц
-                if (bone.parentIndex >= 0 && bone.parentIndex < (int)numBones) {
-                    instanceTransforms[boneID] = instanceTransforms[bone.parentIndex] * localMat;
-                } else {
-                    instanceTransforms[boneID] = bone.bindParentNodeWorld * localMat;
-                }
+                    // Умножение матриц
+                    if (bone.parentIndex >= 0 && bone.parentIndex < (int)numBones) {
+                        instanceTransforms[boneID] = instanceTransforms[bone.parentIndex] * localMat;
+                    } else {
+                        instanceTransforms[boneID] = bone.bindParentNodeWorld * localMat;
+                    }
 
-                instanceOut[boneID] = invMeshTransform * instanceTransforms[boneID] * bone.invBindMatrix;
-                //std::cout << "[Client] " << glm::to_string(instanceOut[boneID]) << std::endl;
+                    instanceOut[boneID] = invMeshTransform * instanceTransforms[boneID] * bone.invBindMatrix;
+                    //std::cout << "[Client] " << glm::to_string(instanceOut[boneID]) << std::endl;
+                }
             }
+
             for (int m = 0; m < static_cast<int>(morphCount); ++m) {
                 if (m>=mp->morphByIndex.size()) {
                     instanceMorphOut[m] = 0.0f;

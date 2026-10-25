@@ -8,8 +8,8 @@ uniform vec4 u_MeshSkinningParams;
 uniform mat4 u_MeshGlobalTransform;
 
 SAMPLER2D(s_BoneInstancingMatricesMap, 4);
-SAMPLER2D(s_MorphsPosTex,              5);
-SAMPLER2D(s_MorphsNrmTex,              6);
+SAMPLER2DARRAY(s_MorphsPosTex,         5);
+SAMPLER2DARRAY(s_MorphsNrmTex,         6);
 
 mat4 getBoneMatrix(int boneId, int instanceOffset)
 {
@@ -90,7 +90,7 @@ void main()
                            + getBoneMatrix(boneIndices.z, instanceOffset) * weights.z
                            + getBoneMatrix(boneIndices.w, instanceOffset) * weights.w;
 
-        localAnimatedPos = mul(boneTransform, vec4(a_position, 1.0));
+        localAnimatedPos = mul(boneTransform, vec4(pos, 1.0));
 
         //localAnimatedPos = mul(localAnimatedPos, mat4(0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0));
     }

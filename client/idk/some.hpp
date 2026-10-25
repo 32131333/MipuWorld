@@ -578,7 +578,7 @@ struct ImportedToMipuWorldModel {
     std::vector<Skinning::Skeleton> skeletons; 
 
     ~ImportedToMipuWorldModel() {
-        for (const a& : meshes) {
+        for (auto& a : meshes) {
             a.destroy();
         }
     }
@@ -720,24 +720,40 @@ for (auto& b : skeleton.bones) {
 }
 
 // Читает VEC3-float аксессор (POSITION/NORMAL дельту) в плотный массив count*3.
-// Если accessor.sparse.isSparse — накладывает разреженные значения поверх нулей.
+// Поддерживает sparse. Возвращает vertexCount*3 floats (недостающее = 0).
 static std::vector<float> getMorphAccessorFloats(
     const tinygltf::Model& model, int accessorIndex, size_t vertexCount)
 {
     std::vector<float> out(vertexCount * 3, 0.0f);
-    if (accessorIndex < 0 || accessorIndex >= (int)model.accessors.size()) return out;
+    if (accessorIndex < 0 ||
+        accessorIndex >= static_cast<int>(model.accessors.size()))
+        return out;
+
     const auto& acc = model.accessors[accessorIndex];
     if (acc.count == 0) return out;
 
-    // 1) База из bufferView (если есть — у sparse-аксессоров его может и не быть)
-    if (acc.bufferView >= 0) {
+    // По спецификации glTF морф-таргеты POSITION/NORMAL/TANGENT — всегда FLOAT.
+    // На всякий случай не доверяем битым файлам.
+    if (acc.componentType != TINYGLTF_COMPONENT_TYPE_FLOAT)
+        return out;
+
+    // 1) База из bufferView (может отсутствовать у полностью sparse-аксессора)
+    if (acc.bufferView >= 0 &&
+        acc.bufferView < static_cast<int>(model.bufferViews.size()))
+    {
         const auto& view = model.bufferViews[acc.bufferView];
-        const auto& buf  = model.buffers[view.buffer];
-        const uint8_t* base = buf.data.data() + view.byteOffset + acc.byteOffset;
-        size_t stride = acc.ByteStride(view);
-        if (stride == 0) stride = 3 * sizeof(float);
-        for (size_t i = 0; i < acc.count && i < vertexCount; ++i)
-            std::memcpy(&out[i * 3], base + i * stride, 3 * sizeof(float));
+        if (view.buffer >= 0 &&
+            view.buffer < static_cast<int>(model.buffers.size()))
+        {
+            const auto& buf = model.buffers[view.buffer];
+            const uint8_t* base = buf.data.data() + view.byteOffset + acc.byteOffset;
+
+            size_t stride = view.byteStride ? view.byteStride : 3 * sizeof(float);
+            const size_t n = std::min<size_t>(acc.count, vertexCount);
+            for (size_t i = 0; i < n; ++i) {
+                std::memcpy(&out[i * 3], base + i * stride, 3 * sizeof(float));
+            }
+        }
     }
 
     // 2) Sparse-оверрайды
@@ -747,24 +763,31 @@ static std::vector<float> getMorphAccessorFloats(
         const auto& iAcc  = sp.indices;
         const auto& iView = model.bufferViews[iAcc.bufferView];
         const auto& iBuf  = model.buffers[iView.buffer];
-        const uint8_t* iBase = iBuf.data.data() + iView.byteOffset + iAcc.byteOffset;
-        size_t iStride = iView.byteStride ? iView.byteStride
-                                   : tinygltf::GetComponentSizeInBytes(iAcc.componentType);
+        const uint8_t* iBase =
+            iBuf.data.data() + iView.byteOffset + iAcc.byteOffset;
+        const size_t iStride = iView.byteStride
+            ? iView.byteStride
+            : tinygltf::GetComponentSizeInBytes(iAcc.componentType);
 
         const auto& vAcc  = sp.values;
         const auto& vView = model.bufferViews[vAcc.bufferView];
         const auto& vBuf  = model.buffers[vView.buffer];
-        const uint8_t* vBase = vBuf.data.data() + vView.byteOffset + vAcc.byteOffset;
-        size_t vStride = vView.byteStride ? vView.byteStride
-                                   : 3 * sizeof(float);
+        const uint8_t* vBase =
+            vBuf.data.data() + vView.byteOffset + vAcc.byteOffset;
+        // Sparse values для VEC3-float идут плотно (12 байт), byteStride обычно 0.
+        const size_t vStride = vView.byteStride ? vView.byteStride
+                                                : 3 * sizeof(float);
 
         for (size_t i = 0; i < sp.count; ++i) {
             uint32_t vi = 0;
             const uint8_t* ip = iBase + i * iStride;
             switch (iAcc.componentType) {
-                case TINYGLTF_COMPONENT_TYPE_UNSIGNED_BYTE:  vi = *reinterpret_cast<const uint8_t*>(ip);  break;
-                case TINYGLTF_COMPONENT_TYPE_UNSIGNED_SHORT: vi = *reinterpret_cast<const uint16_t*>(ip); break;
-                case TINYGLTF_COMPONENT_TYPE_UNSIGNED_INT:   vi = *reinterpret_cast<const uint32_t*>(ip); break;
+                case TINYGLTF_COMPONENT_TYPE_UNSIGNED_BYTE:
+                    vi = *reinterpret_cast<const uint8_t*>(ip);  break;
+                case TINYGLTF_COMPONENT_TYPE_UNSIGNED_SHORT:
+                    vi = *reinterpret_cast<const uint16_t*>(ip); break;
+                case TINYGLTF_COMPONENT_TYPE_UNSIGNED_INT:
+                    vi = *reinterpret_cast<const uint32_t*>(ip); break;
                 default: continue;
             }
             if (vi >= vertexCount) continue;
@@ -774,34 +797,46 @@ static std::vector<float> getMorphAccessorFloats(
     return out;
 }
 
-// layers = morphCount, каждый слой = дельты всех вершин для одного морфа
+// layers = morphCount, каждый слой = дельты всех вершин для одного морфа.
+// ВАЖНО: шейдер должен сэмплить это как SAMPLER2DARRAY.
 static bgfx::TextureHandle createMorphTexture(
     const std::vector<std::vector<float>>& deltas, size_t vertexCount)
 {
-    if (deltas.empty() || vertexCount == 0) return BGFX_INVALID_HANDLE;
+    if (deltas.empty() || vertexCount == 0 || vertexCount > 0xFFFF)
+        return BGFX_INVALID_HANDLE;
 
-    uint32_t w = (uint32_t)vertexCount;
-    uint16_t layers = (uint16_t)deltas.size();
+    const uint32_t w = static_cast<uint32_t>(vertexCount);
+    const uint16_t layers = static_cast<uint16_t>(deltas.size());
 
-    std::vector<float> packed((size_t)w * layers * 4, 0.0f);
+    const uint64_t flags = BGFX_SAMPLER_POINT | BGFX_SAMPLER_UVW_CLAMP;
+
+    // Проверка поддержки RGBA32F-текстур (без учёта layers — isTextureValid
+    // не умеет проверять array-текстуры, поэтому проверяем только формат):
+    const bgfx::Caps* caps = bgfx::getCaps();
+    if (!caps || !(caps->formats[bgfx::TextureFormat::RGBA32F] & BGFX_CAPS_FORMAT_TEXTURE_2D))
+        return BGFX_INVALID_HANDLE;
+
+    std::vector<float> packed(static_cast<size_t>(w) * layers * 4, 0.0f);
     for (uint16_t k = 0; k < layers; ++k) {
-        for (uint32_t v = 0; v < w; ++v) {
-            size_t d = ((size_t)k * w + v) * 4;
-            packed[d + 0] = deltas[k][v * 3 + 0];
-            packed[d + 1] = deltas[k][v * 3 + 1];
-            packed[d + 2] = deltas[k][v * 3 + 2];
-            // packed[d + 3] = 0
+        const std::vector<float>& src = deltas[k];
+        const size_t srcVerts = src.size() / 3;
+        const size_t n = std::min<size_t>(srcVerts, w);
+        for (size_t v = 0; v < n; ++v) {
+            const size_t d = (static_cast<size_t>(k) * w + v) * 4;
+            packed[d + 0] = src[v * 3 + 0];
+            packed[d + 1] = src[v * 3 + 1];
+            packed[d + 2] = src[v * 3 + 2];
+            packed[d + 3] = 0.0f;
         }
     }
 
-    const bgfx::Memory* mem = bgfx::copy(packed.data(),
-        (uint32_t)(packed.size() * sizeof(float)));
+    const bgfx::Memory* mem = bgfx::copy(
+        packed.data(), static_cast<uint32_t>(packed.size() * sizeof(float)));
 
     return bgfx::createTexture2D(
         w, 1, false, layers,
         bgfx::TextureFormat::RGBA32F,
-        BGFX_SAMPLER_POINT | BGFX_SAMPLER_UVW_CLAMP,
-        mem);
+        flags, mem);
 }
 
 static bgfx::TextureHandle loadTexture(const tinygltf::Model& model, int textureIndex, bool sRGBMode = false) {
@@ -914,30 +949,6 @@ static void processNode(
 
 
 
-            
-            // === Morph targets ===
-            bool hasMorphs = !primitive.targets.empty();
-            std::vector<std::vector<float>> morphPosDeltas;
-            std::vector<std::vector<float>> morphNrmDeltas;
-
-            if (hasMorphs) {
-                morphPosDeltas.reserve(primitive.targets.size());
-                morphNrmDeltas.reserve(primitive.targets.size());
-
-                for (const auto& tgt : primitive.targets) {
-                    auto pIt = tgt.find("POSITION");
-                    morphPosDeltas.push_back(
-                        pIt != tgt.end()
-                            ? getMorphAccessorFloats(model, pIt->second, vertexCount)
-                            : std::vector<float>(vertexCount * 3, 0.0f));
-
-                    auto nIt = tgt.find("NORMAL");
-                    morphNrmDeltas.push_back(
-                        nIt != tgt.end()
-                            ? getMorphAccessorFloats(model, nIt->second, vertexCount)
-                            : std::vector<float>(vertexCount * 3, 0.0f));
-                }
-            }
 
 
             // Скиннинг
@@ -1089,11 +1100,43 @@ static void processNode(
             newMesh.hasSkinning = hasSkinning && (nodeSkinIndex >= 0);
             newMesh.skinIndex = newMesh.hasSkinning ? nodeSkinIndex : -1;
 
-            newMesh.hasMorphs  = hasMorphs;
-            newMesh.morphCount = (uint16_t)primitive.targets.size();
-            if (hasMorphs) {
-                newMesh.morphPosTex = createMorphTexture(morphPosDeltas, vertexCount);
-                newMesh.morphNrmTex = createMorphTexture(morphNrmDeltas, vertexCount);
+            // === Morph targets ===
+            newMesh.hasMorphs  = false;
+            newMesh.morphCount = 0;
+
+            if (!primitive.targets.empty()) {
+                std::vector<std::vector<float>> morphPosDeltas;
+                std::vector<std::vector<float>> morphNrmDeltas;
+                morphPosDeltas.reserve(primitive.targets.size());
+                morphNrmDeltas.reserve(primitive.targets.size());
+
+                for (const auto& tgt : primitive.targets) {
+                    auto pIt = tgt.find("POSITION");
+                    morphPosDeltas.push_back(
+                        pIt != tgt.end()
+                            ? getMorphAccessorFloats(model, pIt->second, vertexCount)
+                            : std::vector<float>(vertexCount * 3, 0.0f));
+
+                    auto nIt = tgt.find("NORMAL");
+                    morphNrmDeltas.push_back(
+                        nIt != tgt.end()
+                            ? getMorphAccessorFloats(model, nIt->second, vertexCount)
+                            : std::vector<float>(vertexCount * 3, 0.0f));
+                }
+
+                bgfx::TextureHandle posTex = createMorphTexture(morphPosDeltas, vertexCount);
+                bgfx::TextureHandle nrmTex = createMorphTexture(morphNrmDeltas, vertexCount);
+
+                if (bgfx::isValid(posTex) && bgfx::isValid(nrmTex)) {
+                    newMesh.morphPosTex = posTex;
+                    newMesh.morphNrmTex = nrmTex;
+                    newMesh.hasMorphs   = true;
+                    newMesh.morphCount  = static_cast<uint16_t>(primitive.targets.size());
+                } else {
+                    // Не оставляем висячих handle'ов — иначе destroy() их не увидит.
+                    if (bgfx::isValid(posTex)) bgfx::destroy(posTex);
+                    if (bgfx::isValid(nrmTex)) bgfx::destroy(nrmTex);
+                }
             }
 
             if (hasSkinning &&

@@ -5,8 +5,8 @@ $output v_color0, v_normal, v_texcoord0, v_material0
 
 SAMPLER2D(s_MeshNormalMap,             2);
 SAMPLER2D(s_BoneInstancingMatricesMap, 4);
-SAMPLER2D(s_MorphsPosTex,              5);
-SAMPLER2D(s_MorphsNrmTex,              6);
+SAMPLER2DARRAY(s_MorphsPosTex,         5);
+SAMPLER2DARRAY(s_MorphsNrmTex,         6);
 
 uniform vec4 u_color;
 uniform vec4 u_Material; 
@@ -30,15 +30,17 @@ mat4 getBoneMatrix(int boneId, int instanceOffset)
 
 float getMorphWeight(int morphIndex, int weightsBaseRow)
 {
-    int row  = weightsBaseRow + (morphIndex / 16);
-    int x    = (morphIndex % 16) / 4;
-    int chan = morphIndex % 4;
+    int row  = weightsBaseRow + (morphIndex >> 4);      // /16
+    int x    = (morphIndex & 15) >> 2;                  // (morphIndex % 16) / 4
+    int chan = morphIndex & 3;                          // % 4
 
     vec4 v = texelFetch(s_BoneInstancingMatricesMap, ivec2(x, row), 0);
 
-    // v[chan] на GLSL 4.x/sm5+ обычно работает, но для WebGL/ES надёжнее маска:
-    vec4 mask = vec4(equal(ivec4(0,1,2,3), ivec4(chan,chan,chan,chan)));
-    return dot(v, mask);
+    // эквивалентно v[chan], но без массива-индекса (безопаснее для ES/Vulkan)
+    return chan == 0 ? v.x
+         : chan == 1 ? v.y
+         : chan == 2 ? v.z
+         :             v.w;
 }
 
 void main()
@@ -108,9 +110,13 @@ void main()
     if (hasMorphs) {
         int weightsBaseRow = instanceOffset + boneCount;
 
+        //pos += vec3(25.0,25.0,25.0);
+
         for (int k = 0; k < morphCount; ++k) {
             float w = getMorphWeight(k, weightsBaseRow);
             if (w == 0.0) continue;
+            //float w = 1.0;
+
 
             pos += w * texelFetch(s_MorphsPosTex, ivec3(gl_VertexID, 0, k), 0).xyz;
             nrm += w * texelFetch(s_MorphsNrmTex, ivec3(gl_VertexID, 0, k), 0).xyz;
@@ -138,7 +144,7 @@ void main()
                            + getBoneMatrix(boneIndices.z, instanceOffset) * weights.z
                            + getBoneMatrix(boneIndices.w, instanceOffset) * weights.w;
 
-        localAnimatedPos = mul(boneTransform, vec4(a_position, 1.0));
+        localAnimatedPos = mul(boneTransform, vec4(pos, 1.0));
 
         //localAnimatedPos = mul(localAnimatedPos, mat4(0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0));
 

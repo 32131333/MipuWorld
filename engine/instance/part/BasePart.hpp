@@ -182,7 +182,7 @@ class MeshPart : public BasePart {
 
 				if (i->isA("SkinningBone")) {
 					SkinningBone* b = static_cast<SkinningBone*>(i);
-					bool isd = b->isDescendantOf(this);
+					bool isd = this->isDescendantOf(b);
 					const int& indx = b->indice;
 
 					if (isd && !b->_binded) {
@@ -191,13 +191,13 @@ class MeshPart : public BasePart {
 							skinningLocalTransformByIndices.resize(indx+1, glm::mat4(1.0f));
 						}
 						if (indx >= 0) {
-							b->_binded = true;
-							InstancesByIndices[indx] = i;
-
 							if (InstancesByIndices[indx] != nullptr) {
 								auto* a = static_cast<SkinningBone*>(InstancesByIndices[indx]);
 								a->_binded = false;
 							}
+
+							b->_binded = true;
+							InstancesByIndices[indx] = i;
 
 							skinningLocalTransformByIndices[indx] = b->getMatrix();
 						}
@@ -218,7 +218,7 @@ class MeshPart : public BasePart {
 					}
 				} else if (i->isA("Morph")) {
 					Morph* m = static_cast<Morph*>(i);
-					bool isd = m->isDescendantOf(this);
+					bool isd = this->isDescendantOf(i);
 					//morphByIndex
 
 					if (isd && !m->_binded) {
@@ -228,13 +228,13 @@ class MeshPart : public BasePart {
 							morphInstanceByIndex.resize(indx+1);
 						}
 						if (indx >= 0) {
-							m->_binded = true;
-							morphInstanceByIndex[indx] = i;
-
 							if (morphInstanceByIndex[indx] != nullptr) {
 								auto* a = static_cast<Morph*>(morphInstanceByIndex[indx]);
 								a->_binded = false;
 							}
+							
+							m->_binded = true;
+							morphInstanceByIndex[indx] = i;
 
 							morphByIndex[indx] = m->value;
 						}
