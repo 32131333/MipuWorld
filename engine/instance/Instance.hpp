@@ -583,7 +583,6 @@ class Instance {
 		}
 
 		bool isA(const std::string& className) const {
-			//return this->classNames.count(className) > 0;
 		    auto it = std::find(this->classNames.begin(), this->classNames.end(), className);
 
     		return it != this->classNames.end();
@@ -668,10 +667,6 @@ class Instance {
 				}
 			}
 		}
-		/*void appendChild(Instance& i, bool e = true) {
-			// Фолбэк
-			return appendChild(&i, e);
-		} Возможная нестабильность*/
 		
 		void removeChild(Instance* i, bool e = true) {
 			if (i->ParentID == this->InstanceID) {
@@ -688,10 +683,6 @@ class Instance {
 					}
 				}
 			}
-		}
-		void removeChild(Instance& i, bool e = true) {
-			// Фолбэк
-			return removeChild(&i, e);
 		}
 
 		void fireOnAny(std::string data) {

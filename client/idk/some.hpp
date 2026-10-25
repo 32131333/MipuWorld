@@ -185,7 +185,7 @@ struct Mesh {
             }
         }
     }
-    ~Mesh() {
+    void destroy() {
         #define d(X) if (bgfx::isValid(X)) bgfx::destroy(X)
 
         d(texture);
@@ -576,6 +576,12 @@ glm::mat4 getGlobalDynamicBoneTransform(
 struct ImportedToMipuWorldModel {
     std::vector<Mesh> meshes;
     std::vector<Skinning::Skeleton> skeletons; 
+
+    ~ImportedToMipuWorldModel() {
+        for (const a& : meshes) {
+            a.destroy();
+        }
+    }
 };
 
 // Всё, что щас внизу - импорт GLB-моделей
