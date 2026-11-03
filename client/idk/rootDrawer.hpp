@@ -650,7 +650,7 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
     glm::mat4 CameraProjMatrix = glm::perspective(
         glm::radians(CameraFOV),
         (float)drawableWidth / drawableHeight,
-        0.1f, 3500.0f // Что они значат?
+        0.1f, 350000.0f // Что они значат?
         // Окей, это нижняя и дальняя плоскость
     );
 
@@ -718,7 +718,7 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
         float shadowMapResolution = 2048.0f;
 
         glm::vec3 sdir = glm::vec3(SunDirection.x, SunDirection.y, SunDirection.z); 
-        glm::vec3 playerPos = glm::vec3(CameraCF.position.x, CameraCF.position.y, CameraCF.position.z);
+        glm::vec3 playerPos = glm::vec3(CameraMatrix[3]);
 
         glm::vec3 up = glm::vec3(0.0f, 1.0f, 0.0f);
         if (std::abs(sdir.y) > 0.99f) { 

@@ -229,6 +229,14 @@ vec3 getSunLight(
             if (currentDepth - bias > closestDepth) {
                 shadow = 0.0; // В тени
             }
+
+            vec2 borderNDC = abs(shadowCoord.xy - 0.5) * 2.0; // 0 в центре, 1 на самом краю
+            float maxBorder = max(borderNDC.x, borderNDC.y);
+
+            if (maxBorder > 0.85) { // Начинаем растворять тень на расстоянии 85% от центра
+                float fade = (maxBorder - 0.85) / (1.0 - 0.85);
+                shadow = mix(shadow, 1.0, fade); // Плавно возвращаем свет к 1.0
+            }
         }
     }
 
