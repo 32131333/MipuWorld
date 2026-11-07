@@ -7,15 +7,17 @@ $input v_texcoord0
 
 #include <bgfx_shader.sh>
 
-SAMPLER2D(s_tex, 0);
+SAMPLER2D(s_gBufferAlbedo, 0);
+// ВАЖНО
+// Сэмплер переиспользован. Мне просто лень создать ещё сотни лишних сэмплиров
 
 // pixel size of the target texture.
 uniform vec4 u_pixelSize;
 
 void main()
 {
-    gl_FragColor = texture2D(s_tex, v_texcoord0);
-    return;
+    //gl_FragColor = texture2D(s_tex, v_texcoord0);
+    //return;
 
     // Почему-то здесь экран двоится
 
@@ -26,22 +28,22 @@ void main()
 
 	vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
 
-	sum += (4.0/32.0) * texture2D(s_tex, uv).rgba;
+	sum += (4.0/32.0) * texture2D(s_gBufferAlbedo, uv).rgba;
 
-	sum += (4.0/32.0) * texture2D(s_tex, uv + vec2(-halfpixel.x, -halfpixel.y) );
-	sum += (4.0/32.0) * texture2D(s_tex, uv + vec2(+halfpixel.x, +halfpixel.y) );
-	sum += (4.0/32.0) * texture2D(s_tex, uv + vec2(+halfpixel.x, -halfpixel.y) );
-	sum += (4.0/32.0) * texture2D(s_tex, uv + vec2(-halfpixel.x, +halfpixel.y) );
+	sum += (4.0/32.0) * texture2D(s_gBufferAlbedo, uv + vec2(-halfpixel.x, -halfpixel.y) );
+	sum += (4.0/32.0) * texture2D(s_gBufferAlbedo, uv + vec2(+halfpixel.x, +halfpixel.y) );
+	sum += (4.0/32.0) * texture2D(s_gBufferAlbedo, uv + vec2(+halfpixel.x, -halfpixel.y) );
+	sum += (4.0/32.0) * texture2D(s_gBufferAlbedo, uv + vec2(-halfpixel.x, +halfpixel.y) );
 
-	sum += (2.0/32.0) * texture2D(s_tex, uv + vec2(+oneepixel.x, 0.0) );
-	sum += (2.0/32.0) * texture2D(s_tex, uv + vec2(-oneepixel.x, 0.0) );
-	sum += (2.0/32.0) * texture2D(s_tex, uv + vec2(0.0, +oneepixel.y) );
-	sum += (2.0/32.0) * texture2D(s_tex, uv + vec2(0.0, -oneepixel.y) );
+	sum += (2.0/32.0) * texture2D(s_gBufferAlbedo, uv + vec2(+oneepixel.x, 0.0) );
+	sum += (2.0/32.0) * texture2D(s_gBufferAlbedo, uv + vec2(-oneepixel.x, 0.0) );
+	sum += (2.0/32.0) * texture2D(s_gBufferAlbedo, uv + vec2(0.0, +oneepixel.y) );
+	sum += (2.0/32.0) * texture2D(s_gBufferAlbedo, uv + vec2(0.0, -oneepixel.y) );
 
-	sum += (1.0/32.0) * texture2D(s_tex, uv + vec2(+oneepixel.x, +oneepixel.y) );
-	sum += (1.0/32.0) * texture2D(s_tex, uv + vec2(-oneepixel.x, +oneepixel.y) );
-	sum += (1.0/32.0) * texture2D(s_tex, uv + vec2(+oneepixel.x, -oneepixel.y) );
-	sum += (1.0/32.0) * texture2D(s_tex, uv + vec2(-oneepixel.x, -oneepixel.y) );
+	sum += (1.0/32.0) * texture2D(s_gBufferAlbedo, uv + vec2(+oneepixel.x, +oneepixel.y) );
+	sum += (1.0/32.0) * texture2D(s_gBufferAlbedo, uv + vec2(-oneepixel.x, +oneepixel.y) );
+	sum += (1.0/32.0) * texture2D(s_gBufferAlbedo, uv + vec2(+oneepixel.x, -oneepixel.y) );
+	sum += (1.0/32.0) * texture2D(s_gBufferAlbedo, uv + vec2(-oneepixel.x, -oneepixel.y) );
 
 	gl_FragColor.xyzw = sum;
 }

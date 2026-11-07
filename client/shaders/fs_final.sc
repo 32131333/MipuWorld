@@ -4,8 +4,16 @@ $input v_texcoord0
 
 uniform vec4 u_ScreenSize;
 
-SAMPLER2D(s_f, 0);
-SAMPLER2D(s_b, 1);
+SAMPLER2D(s_gBufferAlbedo, 0); // А ета конечный кадр
+SAMPLER2D(s_gBufferAO, 1); // БЛЮМ!!
+/* 
+
+ВАЖНО!
+Я переиспользовал сэмплеры.
+Мне лень создавать много юнифором
+Хотя юниформные сэмплеры - это OpenGL, здесь который даже не работает
+
+*/
 
 vec3 ACESFilm(vec3 x) {
     const float a = 2.51;
@@ -20,12 +28,12 @@ void main() {
     //gl_FragColor = texture2D(s_b, v_texcoord0);
     //return;
     if (u_ScreenSize.w == 0.0) {
-        gl_FragColor = texture2D(s_f, v_texcoord0);
+        gl_FragColor = texture2D(s_gBufferAlbedo, v_texcoord0);
         return;
     }
 
-    vec3 scene = texture2D(s_f, v_texcoord0).rgb;
-    vec3 bloom = texture2D(s_b, v_texcoord0).rgb;
+    vec3 scene = texture2D(s_gBufferAlbedo, v_texcoord0).rgb;
+    vec3 bloom = texture2D(s_gBufferAO, v_texcoord0).rgb;
     const float uBloomIntensity = 0.7;
 
     vec3 color = scene + bloom * uBloomIntensity;

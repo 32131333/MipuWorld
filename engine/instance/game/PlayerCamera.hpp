@@ -63,6 +63,11 @@ class PlayerCamera : public Transformable {
             
             //auto& d = getPropertyData(PropertyID::CFrame);
             //d.canLerp = false;
+            onPropertyChanged.connect([this](PropertyID key, const std::string& whoami) {
+                if (key == PropertyID::PinnedTo) {
+                    pinnedToCached = nullptr;
+                }
+            });
         }
 
         void update(float dt) override {

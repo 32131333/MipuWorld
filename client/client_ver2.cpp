@@ -249,7 +249,7 @@ int main(int argc, char* argv[]) {
             else if (e.type == SDL_WINDOWEVENT && 
                     (e.window.event == SDL_WINDOWEVENT_RESIZED || e.window.event == SDL_WINDOWEVENT_SIZE_CHANGED)) {
                 
-                SDL_GL_GetDrawableSize(window, &drawableWidth, &drawableHeight);
+                SDL_GetWindowSizeInPixels(window, &drawableWidth, &drawableHeight);
                 
                 bgfx::reset(static_cast<uint32_t>(drawableWidth), static_cast<uint32_t>(drawableHeight), BGFX_RESET_VSYNC);
                 bgfx::setViewRect(0, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
@@ -276,18 +276,9 @@ int main(int argc, char* argv[]) {
 
         // А здесь будет типо рендер всего дерева
         if (client.Root) {
-            //std::cout << "[Client] Drawing root: "; 
             drawRoot(client.Root, Camera);
             bgfx::frame();
-            //std::cout << "YUP ^.^" << std::endl;
         }
-
-        // Некоторые тики принадлежат именно графическому клиенту, поэтому напишу логику здесь
-        if (client.t % 3600 == 0) {
-            BoneMap::tickUnused();
-        }
-
-        //client.delay();
     }
 
     client.disconnect();

@@ -121,6 +121,9 @@ bgfx::TextureHandle gBufferBlurBlumPass1Textures[1] = {
     BGFX_INVALID_HANDLE
 };
 
+
+bgfx::TextureHandle NoTextureFallback = BGFX_INVALID_HANDLE;
+
 void updateGBuffer(int width, int height) {
     halfWidth = width * 0.5;
     halfHeight = height * 0.5;
@@ -179,6 +182,35 @@ void updateGBuffer(int width, int height) {
         bgfx::destroy(gBufferBlurBlumPass1Textures[0]);
         gBufferBlurBlumPass1Textures[0].idx = bgfx::kInvalidHandle;
     }
+    
+    // Емаааа что я забыть освободить
+    if (gBufferAO.idx != bgfx::kInvalidHandle) {
+        bgfx::destroy(gBufferAO);
+    }
+    if (gBufferPost.idx != bgfx::kInvalidHandle) {
+        bgfx::destroy(gBufferPost);
+    }
+    if (gBufferBrightPass.idx != bgfx::kInvalidHandle) {
+        bgfx::destroy(gBufferBrightPass);
+    }
+    if (gBufferAOBL.idx != bgfx::kInvalidHandle) {
+        bgfx::destroy(gBufferAOBL);
+    }
+    if (gBufferAOBL1.idx != bgfx::kInvalidHandle) {
+        bgfx::destroy(gBufferAOBL1);
+    }
+    if (gBufferDownSamplePass.idx != bgfx::kInvalidHandle) {
+        bgfx::destroy(gBufferDownSamplePass);
+    }
+    if (gBufferBlurBlumPass.idx != bgfx::kInvalidHandle) {
+        bgfx::destroy(gBufferBlurBlumPass);
+    }
+    if (gBufferBlurBlumPass1.idx != bgfx::kInvalidHandle) {
+        bgfx::destroy(gBufferBlurBlumPass1);
+    }
+    if (gBufferUpSamplePass.idx != bgfx::kInvalidHandle) {
+        bgfx::destroy(gBufferUpSamplePass);
+    }
 
 
     // Текстурные флаги: для MRT буферов важен корректный сэмпл
@@ -216,6 +248,16 @@ void updateGBuffer(int width, int height) {
         once = true;
         gBufferShadowMapTextures[0] = bgfx::createTexture2D(2048, 2048, false, 1, bgfx::TextureFormat::D24S8, depthTextureFlags); 
         gBufferShadowMap = bgfx::createFrameBuffer(1, gBufferShadowMapTextures, false);
+
+
+
+        std::vector<uint8_t> fallbackbuff{
+            255, 0, 0, 255
+        };
+        NoTextureFallback = bgfx::createTexture2D(
+            1, 1, false, 1, bgfx::TextureFormat::RGBA8, BGFX_SAMPLER_NONE,
+            bgfx::copy(fallbackbuff.data(), static_cast<uint32_t>(fallbackbuff.size()))
+        );
     }
 
     gBuffer = bgfx::createFrameBuffer(4, gBufferTextures, false);
@@ -250,7 +292,7 @@ void initializeUniformHandle() {
     s_gBufferDepth  = bgfx::createUniform("s_gBufferDepth",  bgfx::UniformType::Sampler);
     s_gBufferMaterial = bgfx::createUniform("s_gBufferMaterial",  bgfx::UniformType::Sampler);
 
-    s_gBufferLight = bgfx::createUniform("s_gBufferMaterial",  bgfx::UniformType::Sampler);
+    s_gBufferLight = bgfx::createUniform("s_gBufferLight",  bgfx::UniformType::Sampler);
     s_gBufferShadowMap = bgfx::createUniform("s_gBufferShadowMap",  bgfx::UniformType::Sampler);
 
     s_gBufferAO = bgfx::createUniform("s_gBufferAO",  bgfx::UniformType::Sampler);

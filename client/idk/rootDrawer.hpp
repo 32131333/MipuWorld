@@ -36,6 +36,8 @@ extern bgfx::ProgramHandle shadowMapProgram;
 extern bgfx::ProgramHandle AOProgram;
 extern bgfx::ProgramHandle AOBLProgram;
 
+extern bgfx::TextureHandle NoTextureFallback;
+
 extern bgfx::UniformHandle s_BoneInstancingMatricesMap;
 
 extern bgfx::VertexBufferHandle s_quadVB;
@@ -232,6 +234,8 @@ void generateBoneMapForInstancing(bool t) {
     // Instancing - нормальные объекты, они уже просто идут в стандартный шейдер с альбедо, глубиной и другими полезными данными
     // В основном цикле функция вызывается дважды для всех случаев t(последнее значение - true)
     // В конечном счёте функция просто тупо перезапишет все значения
+
+    // upd: проблема частично устранена
     auto& currentVector = t ? TInstancing : Instancing;
     if (currentVector.empty()) return;
 
@@ -286,7 +290,9 @@ void generateBoneMapForInstancing(bool t) {
         }
 
         // Выделение памяти под текстуру bgfx для всего батча
-        const auto& entity = BoneMap::getMap(m, numBones, numInstances, morphCount);
+        auto& entity = t ? m->boneMaps[0] : m->boneMaps[1];//BoneMap::getMap(m, numBones, numInstances, morphCount);
+        entity.initIfNeeded(numBones, numInstances, morphCount);
+
         const auto& mPixRounded = entity.mPixRounded; // Количество выделенных количество пикселей по Y на RGBA ДЛЯ МОРФОВ
 
         const bgfx::Memory* mem = bgfx::alloc(entity.width * entity.height * 4 * sizeof(float));
@@ -373,15 +379,6 @@ void generateBoneMapForInstancing(bool t) {
     }
 }
 
-bgfx::TextureHandle* getBoneMapForInstancing(Mesh* whoami) {
-    // Для вызова после сбора инстансинга, например, для привязки к юниформе
-
-    auto it = BoneMap::BoneMeshMap.find(whoami);
-    if (it != BoneMap::BoneMeshMap.end()) {
-        return &it->second.texture;
-    }
-    return nullptr;
-}
 
 
 
@@ -441,11 +438,12 @@ void DrawInstancing(bool t, int vid = 0, bgfx::ProgramHandle* shdrPtr = nullptr,
     
         // Карта костей(если присутствует)
         // а есть ли скиннинг у модели, это будет автоматически указано в Mesh::set
-        auto* boneMapSampler = getBoneMapForInstancing(currentMesh);
-        if (boneMapSampler) bgfx::setTexture(4, s_BoneInstancingMatricesMap, *boneMapSampler);
+        auto& boneMapEntity = t ? currentMesh->boneMaps[0] : currentMesh->boneMaps[1];
+        bool isMapValid = bgfx::isValid(boneMapEntity.texture);
+        if (isMapValid) bgfx::setTexture(4, s_BoneInstancingMatricesMap, boneMapEntity.texture);
 
     
-        currentMesh->set(true, boneMapSampler != nullptr);
+        currentMesh->set(true, isMapValid);
 
         bgfx::setInstanceDataBuffer(&idb);
 
@@ -455,74 +453,6 @@ void DrawInstancing(bool t, int vid = 0, bgfx::ProgramHandle* shdrPtr = nullptr,
     }
 }
 
-/*
-void DrawInstancing(Mesh* m, bool t, int vid = 0, bgfx::ProgramHandle* shdrPtr = nullptr, bool d = false) {
-    auto& CurrentInstancing = t ? TInstancing : Instancing;
-    if (!CurrentInstancing.count(m)) return;
-    const uint32_t MAX_BATCH_SIZE = 16384;
-
-    const auto& instances = CurrentInstancing.at(m);
-
-    // Вот тут проблема: кастомные меши и примитивы имеют разные направления (CW, CCW)
-    //bool p = Meshes.at("Primitive").count(m) != 0; // std::vector поддерживает? Судя по всему, нет
-    const auto& primitives = GeometricalPrimitives;
-    // Ищем, принадлежит ли текущий меш к примитивам (сравниваем адреса)
-    bool isPrimitive = m->importModelParent != nullptr;
-
-    setPartDrawState(isPrimitive, t, d);
-
-    bgfx::ProgramHandle* shdr = shdrPtr;
-    if (!shdr) {
-        if (!t) {
-            shdr = &shaderProgram;
-        } else {
-            shdr = &transparencyProgram;
-        }
-    } // Я не знаю, копирует ли создание новой переменной, поэтому укажу адрес
-
-    uint32_t size = static_cast<uint32_t>(instances.size());
-
-    uint32_t processed = 0;
-
-    
-    // Карта костей(если присутствует)
-    // а есть ли скиннинг у модели, это будет автоматически указано в Mesh::set
-    auto* boneMapSampler = getBoneMapForInstancing(m);
-    if (boneMapSampler) bgfx::setTexture(4, s_BoneInstancingMatricesMap, *boneMapSampler);
-
-    while (processed < size) {
-        uint32_t currentBatchSize = std::min(MAX_BATCH_SIZE, size - processed);
-
-        bgfx::InstanceDataBuffer idb;
-        bgfx::allocInstanceDataBuffer(&idb, currentBatchSize, sizeof(InstanceInfo));
-        InstanceInfo* inst = (InstanceInfo*)idb.data;
-
-        for (uint32_t i = 0; i < currentBatchSize; ++i) {
-            BasePart* Part = static_cast<BasePart*>(instances[processed + i]);
-
-            Color4& color = Part->color;
-            
-            std::memcpy(inst[i].transform, glm::value_ptr(Part->getMatrix()), sizeof(float) * 16);
-
-            // Цвет. Просто копирование
-            color.copy(inst[i].color);
-
-
-            inst[i].transform[3]  = Part->emissive;  // i_data0.w
-            inst[i].transform[7]  = Part->roughness; // i_data1.w
-            inst[i].transform[11] = Part->specular;  // i_data2.w
-            inst[i].transform[15] = Part->metalness; // i_data3.w
-        }
-
-        m->set(true, boneMapSampler != nullptr);
-
-        bgfx::setInstanceDataBuffer(&idb);
-
-        bgfx::submit(vid, *shdr);
-        
-        processed += currentBatchSize;
-    }
-}*/
 
 
 void DrawLighting(Instance* L) {
@@ -606,8 +536,10 @@ void DrawWorld(Instance* World, Instance* ch = nullptr, int vid = 0, bgfx::Progr
 }
 
 bgfx::TextureHandle* getBlueNoiseTexture() {
-    static bgfx::TextureHandle* result = nullptr;
-    bool once = true;
+    // Я не уверен, вызовит ли nullptr сегфолт или что-то в таком духе
+    // Я попробую заменить на заглушку. Потом посоветоюсь с кем-то
+    static bgfx::TextureHandle* result = &NoTextureFallback;
+    static bool once = true;
     if (once) {
         if (blueNoiseAsset->confirmedType == MipuWorldAssetManager::AssetType::Image) {
             once = false;
@@ -684,8 +616,8 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
     bgfx::setViewRect(0, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
 
     // Всё, что нужно достать из Root
-    Instance* Lighting;
-    Instance* World;
+    Instance* Lighting = nullptr;
+    Instance* World = nullptr;
 
     // Ищем
     for (auto* child : Root->children) {
@@ -698,8 +630,12 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
     }
 
     // Создаем параметры, рисуем
-    DrawLighting(Lighting);
-    DrawWorld(World, nullptr, 0);
+    if (Lighting != nullptr) DrawLighting(Lighting);
+    if (World != nullptr) { 
+        DrawWorld(World, nullptr, 0);
+    } else {
+        return;
+    }
     
     if (isInstancingSupported) {
         resortInstancing();     
@@ -996,8 +932,8 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
         bgfx::setState(BGFX_STATE_WRITE_RGB);
 
         float pixSizeData[4] = {
-            static_cast<float>(drawableWidth), static_cast<float>(drawableHeight),
-            0.0f, 0.0f
+            1.0f/static_cast<float>(drawableWidth), 1.0f/static_cast<float>(drawableHeight),
+            static_cast<float>(drawableWidth), static_cast<float>(drawableHeight)
         };
         bgfx::setUniform(u_pixelSize, pixSizeData);
 
@@ -1041,8 +977,8 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
         bgfx::setTexture(0, s_gBufferAlbedo, gBufferBlurBlumPass1Textures[0]);
 
         float pixSizeData1[4] = {
-            static_cast<float>(halfWidth), static_cast<float>(halfHeight),
-            0.0f, 0.0f
+            1.0f/static_cast<float>(halfWidth), 1.0f/static_cast<float>(halfHeight),
+            static_cast<float>(halfWidth), static_cast<float>(halfHeight)
         };
         bgfx::setUniform(u_pixelSize, pixSizeData1);
 

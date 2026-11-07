@@ -7,7 +7,7 @@ uniform vec4 u_skyColor;
 uniform vec4 u_lightColor;
 uniform vec4 u_Brightness;
 uniform vec4 u_Ambient;
-uniform mat4 u_MeshParams;
+uniform vec4 u_MeshParams;
 uniform vec4 u_morningMidnightCol;
 
 SAMPLER2D(s_MeshTexture, 0);

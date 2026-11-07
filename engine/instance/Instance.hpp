@@ -588,7 +588,7 @@ class Instance {
     		return it != this->classNames.end();
 		}
 
-		bool isAncestorOf(Instance* other) {
+		bool isDescendantOf(Instance* other) {
 			Instance* current = other;
 			while (current != nullptr) {
 				if (current == this) return true;
@@ -597,8 +597,8 @@ class Instance {
 			return false;
 		}
 		
-		bool isDescendantOf(Instance* other) {
-			return this->isAncestorOf(other);
+		bool isAncestorOf(Instance* other) {
+			return this->isDescendantOf(other);
 		}
 
 		Instance* findFisrtChild(const std::string& Name) {
@@ -896,6 +896,15 @@ class Instance {
         		delete child; 
     		}
     		children.clear();
+
+
+			// АССЕТЫ САМИ СЕБЯ НЕ ОСВОБОДЯТ
+			for (auto& pd : PropertiesData) {
+				auto& data = pd.second;
+				if (data.bindedWithAssetManager && data.assetIdx!=0) {
+					MipuWorldAssetManager::unuse(data.assetIdx);
+				}
+			}
 		};
 };
 

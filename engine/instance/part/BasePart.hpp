@@ -182,7 +182,7 @@ class MeshPart : public BasePart {
 
 				if (i->isA("SkinningBone")) {
 					SkinningBone* b = static_cast<SkinningBone*>(i);
-					bool isd = this->isDescendantOf(b);
+					bool isd = this->isAncestorOf(b);
 					const int& indx = b->indice;
 
 					if (isd && !b->_binded) {
@@ -218,7 +218,7 @@ class MeshPart : public BasePart {
 					}
 				} else if (i->isA("Morph")) {
 					Morph* m = static_cast<Morph*>(i);
-					bool isd = this->isDescendantOf(i);
+					bool isd = this->isAncestorOf(i);
 					//morphByIndex
 
 					if (isd && !m->_binded) {

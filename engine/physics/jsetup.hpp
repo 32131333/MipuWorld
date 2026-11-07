@@ -47,7 +47,7 @@ mpJtWorld* setupMpJtWorld(Instance* i, Instance* whoami = nullptr) {
             
             */
 
-            if (state == "created" || i->isAncestorOf(ch)) {
+            if (state == "created" || i->isDescendantOf(ch)) {
                 if (ch->isA("BasePart")) {
                     w->mpCreatePhysicsBody(ch);
                 }
@@ -57,7 +57,7 @@ mpJtWorld* setupMpJtWorld(Instance* i, Instance* whoami = nullptr) {
             } else {
                 // Случай 1: Если инстанс больше не принадлежит
                 // Я точно проверил, isAncestorOf(предок для) - это если ch лежит внутри дерева i
-                if (!i->isAncestorOf(ch)) {
+                if (!i->isDescendantOf(ch)) {
                     w->mpRemoveInstance(ch);
                 }
                 // Случай 2: Если принадлежит

@@ -16,6 +16,7 @@
 #include "../../engine/tinygltf.hpp"
 
 #include "values.hpp"
+#include "BoneMap.hpp"
 extern bgfx::UniformHandle u_MeshGlobalTransform;
 extern bgfx::UniformHandle u_MeshParams;
 extern bgfx::UniformHandle u_MeshSkinningParams;
@@ -106,6 +107,12 @@ struct Mesh {
     uint16_t morphCount = 0;
     bgfx::TextureHandle morphPosTex = BGFX_INVALID_HANDLE;
     bgfx::TextureHandle morphNrmTex = BGFX_INVALID_HANDLE;
+
+
+    // Карта костей
+    // И для костей, и для морфов
+    // Первая карта для инстансов, вторая карта для прозрачных инстансов
+    BoneMap::BoneMapEntity boneMaps[2] = { };
 
 
     ImportedToMipuWorldModel* importedModelParent = nullptr;

@@ -7,7 +7,9 @@ $input v_texcoord0
 
 #include <bgfx_shader.sh>
 
-SAMPLER2D(s_tex, 0);
+SAMPLER2D(s_gBufferAlbedo, 0);
+// ВАЖНО
+// Сэмплер переиспользован. Мне просто лень создать ещё сотни лишних сэмплиров
 
 uniform vec4 u_pixelSize;
 
@@ -19,17 +21,17 @@ void main()
 
 	vec4 sum = vec4_splat(0.0);
 
-	sum += (2.0 / 16.0) * texture2D(s_tex, uv + vec2(-halfpixel.x,  0.0) );
-	sum += (2.0 / 16.0) * texture2D(s_tex, uv + vec2( 0.0,          halfpixel.y) );
-	sum += (2.0 / 16.0) * texture2D(s_tex, uv + vec2( halfpixel.x,  0.0) );
-	sum += (2.0 / 16.0) * texture2D(s_tex, uv + vec2( 0.0,         -halfpixel.y) );
+	sum += (2.0 / 16.0) * texture2D(s_gBufferAlbedo, uv + vec2(-halfpixel.x,  0.0) );
+	sum += (2.0 / 16.0) * texture2D(s_gBufferAlbedo, uv + vec2( 0.0,          halfpixel.y) );
+	sum += (2.0 / 16.0) * texture2D(s_gBufferAlbedo, uv + vec2( halfpixel.x,  0.0) );
+	sum += (2.0 / 16.0) * texture2D(s_gBufferAlbedo, uv + vec2( 0.0,         -halfpixel.y) );
 
-	sum += (1.0 / 16.0) * texture2D(s_tex, uv + vec2(-halfpixel.x, -halfpixel.y) );
-	sum += (1.0 / 16.0) * texture2D(s_tex, uv + vec2(-halfpixel.x,  halfpixel.y) );
-	sum += (1.0 / 16.0) * texture2D(s_tex, uv + vec2( halfpixel.x, -halfpixel.y) );
-	sum += (1.0 / 16.0) * texture2D(s_tex, uv + vec2( halfpixel.x,  halfpixel.y) );
+	sum += (1.0 / 16.0) * texture2D(s_gBufferAlbedo, uv + vec2(-halfpixel.x, -halfpixel.y) );
+	sum += (1.0 / 16.0) * texture2D(s_gBufferAlbedo, uv + vec2(-halfpixel.x,  halfpixel.y) );
+	sum += (1.0 / 16.0) * texture2D(s_gBufferAlbedo, uv + vec2( halfpixel.x, -halfpixel.y) );
+	sum += (1.0 / 16.0) * texture2D(s_gBufferAlbedo, uv + vec2( halfpixel.x,  halfpixel.y) );
 
-	sum += (4.0 / 16.0) * texture2D(s_tex, uv);
+	sum += (4.0 / 16.0) * texture2D(s_gBufferAlbedo, uv);
 
 	gl_FragColor = i * sum;
 }
