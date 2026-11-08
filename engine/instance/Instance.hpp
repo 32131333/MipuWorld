@@ -598,7 +598,7 @@ class Instance {
 		}
 		
 		bool isAncestorOf(Instance* other) {
-			return other->isDescendantOf(this);
+			return this->isDescendantOf(other);
 		}
 
 		Instance* findFisrtChild(const std::string& Name) {
