@@ -17,7 +17,7 @@ SAMPLER2D(s_MeshEmissiveMap, 3);
 float getBrightness() {
     float b = u_Brightness.x;
 
-    if (u_Brightness.y) {
+    if (u_Brightness.y>0.0) {
         if (u_lightPos.y < 0.1) {
             b = mix(0.0, b, clamp(pow(1.0+u_lightPos.y, 3), 0.0, 1.0));
         }
@@ -27,7 +27,7 @@ float getBrightness() {
 float getA() {
     float a = u_Ambient.x;
 
-    if (u_Brightness.y && u_lightPos.y < 0.1) {
+    if (u_Brightness.y>0.0 && u_lightPos.y < 0.1) {
         a = mix(min(0.12, u_Ambient.x), a, clamp(pow(1.0+u_lightPos.y, 3), 0.0, 1.0));
     }
     return a;
@@ -41,7 +41,7 @@ vec3 getWorldLightColor() {
         lightColor = mix(u_skyColor.rgb, vec3(1.0, 1.0, 1.0), 0.35);
     }
 
-    if (u_Brightness.y) {  
+    if (u_Brightness.y > 0.0) {  
         vec3 lightPosition = u_lightPos.xyz;
         float h = abs(lightPosition.y);
 
@@ -61,7 +61,7 @@ void main()
     //return;
 
     vec4 texColor = v_color0;
-    if (u_MeshParams[0].x == 1.0) {
+    if (u_MeshParams.x > 0.0) {
         texColor *= texture2D(s_MeshTexture, v_texcoord0);
     }
     

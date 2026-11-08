@@ -94,10 +94,10 @@ void main()
 
 
     
-    bool hasSkinning = u_MeshSkinningParams.x;
-    bool hasMorphs = u_MeshSkinningParams.z;
-    int boneCount = round(u_MeshSkinningParams.y);
-    int morphCount = round(u_MeshSkinningParams.w);
+    bool hasSkinning = u_MeshSkinningParams.x > 0.0;
+    bool hasMorphs = u_MeshSkinningParams.z > 0.0;
+    int boneCount = int(u_MeshSkinningParams.y);
+    int morphCount = int(u_MeshSkinningParams.w);
 
     int morphRows = (morphCount+15)/16;
 
@@ -135,7 +135,7 @@ void main()
     if (hasSkinning) {
         ivec4 boneIndices = ivec4(round(a_indices));
     
-        boneIndices = clamp(boneIndices, vec4(0.0, 0.0, 0.0, 0.0), vec4(boneCount - 1,boneCount - 1,boneCount - 1,boneCount - 1));
+        boneIndices = clamp(boneIndices, ivec4(0.0, 0.0, 0.0, 0.0), ivec4(boneCount - 1,boneCount - 1,boneCount - 1,boneCount - 1));
     
         vec4 weights = a_weight;
 
@@ -159,7 +159,7 @@ void main()
     gl_Position = mul(u_viewProj, worldPos);
 
     
-    if (u_MeshParams.z == 1.0) {
+    if (u_MeshParams.z > 0.0) {
         nrm = texture2DLod(s_MeshNormalMap, a_texcoord0, 0.0).xyz * 2.0 - 1.0;
     }
 

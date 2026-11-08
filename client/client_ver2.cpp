@@ -271,7 +271,7 @@ int main(int argc, char* argv[]) {
         CRASH_HANDLER_ROOT_POINTER = client.Root;
 
         // Рендер
-        PlayerCamera* Camera = dynamic_cast<PlayerCamera*>(client.CameraInstance); // Вообще, объявлен как Instance*. PlayerCamra от него наследован
+        PlayerCamera* Camera = static_cast<PlayerCamera*>(client.CameraInstance); // Вообще, объявлен как Instance*. PlayerCamra от него наследован
         
 
         // А здесь будет типо рендер всего дерева

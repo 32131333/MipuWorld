@@ -20,7 +20,7 @@ elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|ARM64")
     set(architecture "ARM64")
     message(STATUS "Info: ARM64 or aarch64 processor")
 else()
-    set(architecture CMAKE_SYSTEM_PROCESSOR)
+    set(architecture "{CMAKE_SYSTEM_PROCESSOR}")
     message(STATUS "Info: I dont know what the processor do you have (${CMAKE_SYSTEM_PROCESSOR})")
 endif()
 
@@ -96,6 +96,11 @@ function (compile_shader_all_types SHADER_NAME TYPE PLATFORM)
 
     # OpenGL. Тоже, что и с Vulkan, только кроме Android
     if (NOT p STREQUAL "ios" AND NOT p STREQUAL "osx" AND NOT p STREQUAL "asmjs" AND NOT p STREQUAL "webgl" AND NOT p STREQUAL "android")
+        # shaderc слепо преобразует свой язык в GLSL
+        # Но строго с профилем <150
+
+        # ПОЕТОМУ ЕСЛИ ЧТОТА НИ РАБОТАЕТ
+        # Нада профиль 150
         __compile_shader("${SHADER_NAME}" "${TYPE}" "${p}" 440 opengl)
     endif()  
 

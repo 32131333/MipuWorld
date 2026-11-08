@@ -29,7 +29,27 @@ vec3 getPositionFromDepth(vec2 uv, float depth)
     return worldPos.xyz;
 }
 
-// Солнечный свет / AO
+// AO
+#if BGFX_SHADER_LANGUAGE_GLSL
+vec3 samples[16] = vec3[](
+    vec3( 0.5381, 0.1856, 0.4319),
+    vec3( 0.1379, 0.5462, 0.3187),
+    vec3(-0.2451, -0.3746, 0.6220),
+    vec3( 0.3746, -0.2451, 0.7218),
+    vec3(-0.5462, -0.1379, 0.5590),
+    vec3(-0.1856, 0.5381, 0.4763),
+    vec3( 0.4319, -0.5381, 0.4745),
+    vec3(-0.4319, 0.2451, 0.6400),
+    vec3( 0.0821, 0.3241, 0.1244),
+    vec3(-0.1284, -0.1542, 0.2851),
+    vec3( 0.2311,  0.1141, 0.8541),
+    vec3(-0.1141,  0.4121, 0.3652),
+    vec3( 0.3652, -0.1211, 0.1478),
+    vec3(-0.4121, -0.2311, 0.5541),
+    vec3( 0.1478,  0.3652, 0.2311),
+    vec3(-0.2311,  0.1478, 0.4121)
+);
+#else 
 const vec3 samples[16] = {
     vec3( 0.5381,  0.1856,  0.4319),
     vec3( 0.1379,  0.5462,  0.3187),
@@ -48,6 +68,7 @@ const vec3 samples[16] = {
     vec3( 0.3115, -0.1121,  0.5112),
     vec3(-0.2115, -0.2812,  0.3112)
 };
+#endif
 
 // Я откуда-то украл AO
 // но всяко
@@ -81,7 +102,7 @@ float makeOcclusion(vec3 fragPos, vec3 viewNormal, vec2 uv) {
 
     vec2 screenPos = uv * u_viewRect.zw;
     vec2 noiseUV = screenPos / u_BlueNoiseSize.xy;
-    float blueNoise = texture2D(s_BlueNoise, noiseUV);
+    float blueNoise = texture2D(s_BlueNoise, noiseUV).r;
     float angle = blueNoise * 6.28318530718;
     vec3 randDir = vec3(cos(angle), sin(angle), 0.0);
 
@@ -122,7 +143,7 @@ float makeOcclusion(vec3 fragPos, vec3 viewNormal, vec2 uv) {
         float distSample = -samplePos.z;
         float isOccluded = (distScene < distSample - bias) ? 1.0 : 0.0;
 
-        float distBetween = length(sceneViewPos - fragPos);
+        float distBetween = length(sceneViewPos.xyz - fragPos);
         float rangeCheck = smoothstep(radius, 0.0, distBetween);
 
         occlusion += isOccluded * rangeCheck;
@@ -150,7 +171,12 @@ void main() {
     vec4 viewPosBuf = mul(u_invProj, clipPos);
     vec3 viewPos = viewPosBuf.xyz / viewPosBuf.w; 
 
-    vec3 viewNormal = normalize(mul((mat3)u_view, normal));
+    mat3 u_view_ = mat3(
+        u_view[0].xyz,
+        u_view[1].xyz,
+        u_view[2].xyz
+    );
+    vec3 viewNormal = normalize(mul(u_view_, normal));
 
     float ao = makeOcclusion(viewPos, viewNormal, v_texcoord0);
     gl_FragData[0] = vec4(

@@ -45,7 +45,7 @@ vec3 getPositionFromDepth(vec2 uv, float depth)
 float getBrightness() {
     float b = u_Brightness.x;
 
-    if (u_Brightness.y) {
+    if (u_Brightness.y > 0.0) {
         if (u_lightPos.y < 0.1) {
             float nightFactor = clamp(pow(1.0+u_lightPos.y, 3), 0.0, 1.0);
             b = mix(0.0, b, nightFactor);
@@ -203,13 +203,13 @@ vec3 getSunLight(
 
     float ao = 1.0;
     float ao1 = 1.0;
-    if (AOEnabled == 1.0) {
+    if (AOEnabled > 0.0) {
         ao = texture2D(s_gBufferAO, uv).r;
     }
 
     // Карта теней
     float shadow = 1.0;
-    if (u_Brightness.a == 1.0) {
+    if (u_Brightness.a > 0.0) {
 
         vec4 shadowCoord = mul(u_shadowMatrix, vec4(worldPos, 1.0));
     
@@ -287,7 +287,12 @@ void main() {
     vec4 viewPosBuf = mul(u_invProj, clipPos);
     vec3 viewPos = viewPosBuf.xyz / viewPosBuf.w; 
 
-    vec3 viewNormal = normalize(mul((mat3)u_view, normal));
+    mat3 u_view_ = mat3(
+        u_view[0].xyz,
+        u_view[1].xyz,
+        u_view[2].xyz
+    );
+    vec3 viewNormal = normalize(mul(u_view_, normal));
     
     // Тест: проверка матрицы
     //vec3 matrixTest = abs(u_proj[3].xyz);
@@ -356,7 +361,7 @@ void main() {
 
         // Первый эффект: туман
         float fogFactor = 0.0;
-        if (u_FogData.x == 1.0) {
+        if (u_FogData.x > 0.0) {
             float fogStart = u_FogData.y;
             float fogEnd = u_FogData.z;
 

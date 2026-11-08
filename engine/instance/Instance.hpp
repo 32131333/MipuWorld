@@ -75,7 +75,7 @@ struct PropertyData {
 
 	bool bindedWithAssetManager = false;
 	size_t assetPtrOffset = 0;
-	size_t assetIdx = 0;
+	size_t assetIdx = -1;
 };
 
 template<typename T>
@@ -598,7 +598,7 @@ class Instance {
 		}
 		
 		bool isAncestorOf(Instance* other) {
-			return this->isDescendantOf(other);
+			return other->isDescendantOf(this);
 		}
 
 		Instance* findFisrtChild(const std::string& Name) {
@@ -734,7 +734,7 @@ class Instance {
 					if (!ptr->empty()) {
 						MipuWorldAssetManager::unuse(data.assetIdx);
 						*assetPtr = nullptr;
-						data.assetIdx = 0;
+						data.assetIdx = -1;
 					}
 					if (!value.empty()) {
 						auto p = MipuWorldAssetManager::use(value);
@@ -901,7 +901,7 @@ class Instance {
 			// АССЕТЫ САМИ СЕБЯ НЕ ОСВОБОДЯТ
 			for (auto& pd : PropertiesData) {
 				auto& data = pd.second;
-				if (data.bindedWithAssetManager && data.assetIdx!=0) {
+				if (data.bindedWithAssetManager && data.assetIdx>-1) {
 					MipuWorldAssetManager::unuse(data.assetIdx);
 				}
 			}
