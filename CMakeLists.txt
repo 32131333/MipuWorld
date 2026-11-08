@@ -20,7 +20,7 @@ elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|ARM64")
     set(architecture "ARM64")
     message(STATUS "Info: ARM64 or aarch64 processor")
 else()
-    set(architecture "{CMAKE_SYSTEM_PROCESSOR}")
+    set(architecture "${CMAKE_SYSTEM_PROCESSOR}")
     message(STATUS "Info: I dont know what the processor do you have (${CMAKE_SYSTEM_PROCESSOR})")
 endif()
 
