@@ -187,7 +187,7 @@ class MeshPart : public BasePart {
 					const int& indx = b->indice;
 					if (b->_bindedWith != nullptr && b->_bindedWith != rawThis) return;
 
-					if (isd && b->_bindedWith == rawThis) {
+					if (isd && b->_bindedWith != rawThis) {
 						if (indx >= 0 && indx >= InstancesByIndices.size()) {
 							InstancesByIndices.resize(indx+1);
 							skinningLocalTransformByIndices.resize(indx+1, glm::mat4(1.0f));
@@ -222,9 +222,9 @@ class MeshPart : public BasePart {
 					Morph* m = static_cast<Morph*>(i);
 					bool isd = this->isAncestorOf(i);
 					//morphByIndex
-					if (b->_bindedWith != nullptr && b->_bindedWith != rawThis) return;
+					if (m->_bindedWith != nullptr && m->_bindedWith != rawThis) return;
 					
-					if (isd && !m->_bindedWith == rawThis) {
+					if (isd && m->_bindedWith != rawThis) {
 						const int& indx = m->index;
 						if (indx >= 0 && indx >= morphInstanceByIndex.size()) {
 							morphByIndex.resize(indx+1, 0.0f);
@@ -314,7 +314,7 @@ class MeshPart : public BasePart {
 					SkinningBone* b = static_cast<SkinningBone*>(i);
 					const int& indx = b->indice;
 
-					if (b->_bindedWith != rawThis) return;
+					if (b->_bindedWith != nullptr && b->_bindedWith != rawThis) return;
 
 					if (type == PropertyID::Indice) {
 						// Вызов _onPropertyChangedBefore до этого всегда гарантирован, поэтому достаточно записать
@@ -347,7 +347,7 @@ class MeshPart : public BasePart {
 
 					const int& indx = m->index;
 
-					if (m->_bindedWith != rawThis) return;
+					if (m->_bindedWith != nullptr && m->_bindedWith != rawThis) return;
 
 					if (type == PropertyID::Index) {
 						// Вызов _onPropertyChangedBefore до этого всегда гарантирован, поэтому достаточно записать
