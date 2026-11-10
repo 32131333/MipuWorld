@@ -106,10 +106,10 @@ class PlayerCamera : public Transformable {
             }
         }
         
+        
+        float currentYaw = 0.0f;
+        float currentPitch = 0.0f;
         void handleInput(float dx, float dy) {
-            static float currentYaw = 0.0f;
-            static float currentPitch = 0.0f;
-
             currentYaw   += dx * sensitivity;
             currentPitch += dy * sensitivity;
 

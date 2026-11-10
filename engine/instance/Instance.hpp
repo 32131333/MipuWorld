@@ -685,19 +685,19 @@ class Instance {
 				i->Parent = nullptr;
 				children.erase(std::remove(children.begin(), children.end(), i), children.end());
 
-				if (e) {
-					std::vector<Instance*> whatIWillLoss;
-					seeWhatIWillLossIfRemove(i, whatIWillLoss);
+
+				
+				std::vector<Instance*> whatIWillLoss;
+				seeWhatIWillLossIfRemove(i, whatIWillLoss);
+
+				if (e) i->onMoved.fire(nullptr);
 					
-					i->onMoved.fire(nullptr);
-					Instance* current = this;
-					while (current != nullptr) {
-						current->_onChildMoved.fire(i, "removed");
+				Instance* current = this;
+				while (current != nullptr) {
+					if (e) current->_onChildMoved.fire(i, "removed");
+					current->onRemove.fire(whatIWillLoss);
 
-						current->onRemove.fire(whatIWillLoss);
-
-						current = current->Parent;
-					}
+					current = current->Parent;
 				}
 			}
 		}
