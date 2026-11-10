@@ -75,7 +75,8 @@ struct PropertyData {
 
 	bool bindedWithAssetManager = false;
 	size_t assetPtrOffset = 0;
-	size_t assetIdx = -1;
+	size_t assetIdx = 0;
+	bool haveActiveAsset = false;
 };
 
 template<typename T>
@@ -750,12 +751,14 @@ class Instance {
 					if (!ptr->empty()) {
 						MipuWorldAssetManager::unuse(data.assetIdx);
 						*assetPtr = nullptr;
-						data.assetIdx = -1;
+						data.assetIdx = 0;
+						data.haveActiveAsset = false;
 					}
 					if (!value.empty()) {
 						auto p = MipuWorldAssetManager::use(value);
 						*assetPtr = p.second;
 						data.assetIdx = p.first;
+						data.haveActiveAsset = true;
 					}
 				}
 			}
@@ -917,7 +920,7 @@ class Instance {
 			// АССЕТЫ САМИ СЕБЯ НЕ ОСВОБОДЯТ
 			for (auto& pd : PropertiesData) {
 				auto& data = pd.second;
-				if (data.bindedWithAssetManager && data.assetIdx>-1) {
+				if (data.bindedWithAssetManager && data.haveActiveAsset) {
 					MipuWorldAssetManager::unuse(data.assetIdx);
 				}
 			}
