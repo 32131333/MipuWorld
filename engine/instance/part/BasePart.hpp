@@ -359,9 +359,11 @@ class MeshPart : public BasePart {
 
 
 
-			onDescendantRemoved.connect([this](Insatnce* d) {
+			onDescendantRemoved.connect([this](Instance* d) {
 				if (d->isA("SkinningBone")) {
 					SkinningBone* b = static_cast<SkinningBone*>(d);
+					const int& indx = b->indice;
+					
 					
 					if (b->_binded) {
 						if (indx >= 0 && InstancesByIndices.size() > indx) {
@@ -377,6 +379,8 @@ class MeshPart : public BasePart {
 
 						InstancesByIndices.resize(size);
 						skinningLocalTransformByIndices.resize(size);
+
+						b->_binded = false;
 					}
 				} else if (d->isA("Morph")) {
 					Morph* m = static_cast<Morph*>(d);
@@ -397,6 +401,8 @@ class MeshPart : public BasePart {
 
 						morphInstanceByIndex.resize(size);
 						morphByIndex.resize(size);
+
+						m->_binded = false;
 					}
 				}
 			});
