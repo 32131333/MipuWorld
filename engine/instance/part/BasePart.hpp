@@ -263,6 +263,7 @@ class MeshPart : public BasePart {
 
 				if (i->isA("SkinningBone")) {
 					SkinningBone* b = static_cast<SkinningBone*>(i);
+					if (!b->_binded) return;
 					if (type == PropertyID::Indice) {
 						const int& indx = b->indice;
 
@@ -282,6 +283,7 @@ class MeshPart : public BasePart {
 					}
 				} else if (i->isA("Morph")) {
 					Morph* m = static_cast<Morph*>(i);
+					if (!m->_binded) return;
 					if (type == PropertyID::Index) {
 						const int& indx = m->index;
 
