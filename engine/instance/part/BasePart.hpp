@@ -371,50 +371,52 @@ class MeshPart : public BasePart {
 
 
 
-			onDescendantRemoved.connect([this](Instance* d) {
-				if (d->isA("SkinningBone")) {
-					SkinningBone* b = static_cast<SkinningBone*>(d);
-					const int& indx = b->indice;
+			onRemove.connect([this](std::vector<Instance*>& a) {
+				for (auto* d : a) {
+					if (d->isA("SkinningBone")) {
+						SkinningBone* b = static_cast<SkinningBone*>(d);
+						const int& indx = b->indice;
 					
 					
-					if (b->_binded) {
-						if (indx >= 0 && InstancesByIndices.size() > indx) {
-							InstancesByIndices[indx] = nullptr;
-							skinningLocalTransformByIndices[indx] = glm::mat4(1.0f);
+						if (b->_binded) {
+							if (indx >= 0 && InstancesByIndices.size() > indx) {
+								InstancesByIndices[indx] = nullptr;
+								skinningLocalTransformByIndices[indx] = glm::mat4(1.0f);
+							}
+
+							auto it = std::find_if(InstancesByIndices.rbegin(), InstancesByIndices.rend(), [](const Instance* ptr) {
+								return ptr != nullptr;
+							});
+
+							size_t size = std::distance(InstancesByIndices.begin(), it.base());
+
+							InstancesByIndices.resize(size);
+							skinningLocalTransformByIndices.resize(size);
+
+							b->_binded = false;
 						}
+					} else if (d->isA("Morph")) {
+						Morph* m = static_cast<Morph*>(d);
 
-						auto it = std::find_if(InstancesByIndices.rbegin(), InstancesByIndices.rend(), [](const Instance* ptr) {
-							return ptr != nullptr;
-						});
+						if (m->_binded) {
+							const int& indx = m->index;
 
-						size_t size = std::distance(InstancesByIndices.begin(), it.base());
+							if (indx >= 0 && morphInstanceByIndex.size() > indx) {
+								morphInstanceByIndex[indx] = nullptr;
+								morphByIndex[indx] = 0.0f;
+							}
 
-						InstancesByIndices.resize(size);
-						skinningLocalTransformByIndices.resize(size);
+							auto it = std::find_if(morphInstanceByIndex.rbegin(), morphInstanceByIndex.rend(), [](const Instance* ptr) {
+								return ptr != nullptr;
+							});
 
-						b->_binded = false;
-					}
-				} else if (d->isA("Morph")) {
-					Morph* m = static_cast<Morph*>(d);
+							size_t size = std::distance(morphInstanceByIndex.begin(), it.base());
 
-					if (m->_binded) {
-						const int& indx = m->index;
+							morphInstanceByIndex.resize(size);
+							morphByIndex.resize(size);
 
-						if (indx >= 0 && morphInstanceByIndex.size() > indx) {
-							morphInstanceByIndex[indx] = nullptr;
-							morphByIndex[indx] = 0.0f;
+							m->_binded = false;
 						}
-
-						auto it = std::find_if(morphInstanceByIndex.rbegin(), morphInstanceByIndex.rend(), [](const Instance* ptr) {
-							return ptr != nullptr;
-						});
-
-						size_t size = std::distance(morphInstanceByIndex.begin(), it.base());
-
-						morphInstanceByIndex.resize(size);
-						morphByIndex.resize(size);
-
-						m->_binded = false;
 					}
 				}
 			});

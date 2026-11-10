@@ -434,7 +434,7 @@ class Instance {
 		Signal<std::optional<Instance*>> onOwnerChanged;
 		Signal<> onDestroy;
 		Signal<Instance*, std::string> _onAny;
-		Signal<Instance*> onDescendantRemoved;
+		Signal<std::vector<Instance*>&> onRemove;
 
 		/*std::string hllo() {
 			return "Hewwo world :3!!";
@@ -459,7 +459,7 @@ class Instance {
 			registerSignal("onDescendantOwnerChanged", static_cast<SoRawSignal*>(&_onOwnerChanged));
 			registerSignal("onPropertyLerping", static_cast<SoRawSignal*>(&onPropertyLerping));
 
-			registerSignal("onDescendantRemoved", static_cast<SoRawSignal*>(&onDescendantRemoved));
+			registerSignal("onRemove", static_cast<SoRawSignal*>(&onRemove));
 			
 
 			//registerMethod("___hllo", &Instance::hllo);
@@ -693,9 +693,7 @@ class Instance {
 					while (current != nullptr) {
 						current->_onChildMoved.fire(i, "removed");
 
-						for (auto* d : whatIWillLoss) {
-							current->onDescendantRemoved.fire(d);
-						}
+						current->onRemove.fire(whatIWillLoss);
 
 						current = current->Parent;
 					}
