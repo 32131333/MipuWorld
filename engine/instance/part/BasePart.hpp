@@ -313,6 +313,11 @@ class MeshPart : public BasePart {
 	 				  	if (indx >= 0 && indx >= InstancesByIndices.size()) {
 							InstancesByIndices.resize(indx+1);
 							skinningLocalTransformByIndices.resize(indx+1, glm::mat4(1.0f));
+						} else if (indx >= 0) {
+							if (InstancesByIndices[indx] != nullptr) {
+								auto* a = static_cast<SkinningBone*>(InstancesByIndices[indx]);
+								a->_binded = false;
+							}
 						}
 
 						if (indx >= 0) {
@@ -339,6 +344,11 @@ class MeshPart : public BasePart {
 	 				  	if (indx >= 0 && indx >= morphInstanceByIndex.size()) {
 							morphInstanceByIndex.resize(indx+1);
 							morphByIndex.resize(indx+1, 0.0f);
+						} else if (indx >= 0) {
+							if (morphInstanceByIndex[indx] != nullptr) {
+								auto* a = static_cast<Morph*>(morphInstanceByIndex[indx]);
+								a->_binded = false;
+							}
 						}
 
 						if (indx >= 0) {
