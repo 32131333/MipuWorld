@@ -179,13 +179,15 @@ class MeshPart : public BasePart {
 				// У него есть три состояния: moved, created, removed
 				// Когда-нибудь мне надо проверить достоверность работы состояния
 				// а пока я вручную проверю, принадлежит ли этот объект мне
+				Instance* rawThis = static_cast<Instance*>(this);
 
 				if (i->isA("SkinningBone")) {
 					SkinningBone* b = static_cast<SkinningBone*>(i);
 					bool isd = this->isAncestorOf(b);
 					const int& indx = b->indice;
+					if (b->_bindedWith != nullptr && b->_bindedWith != rawThis) return;
 
-					if (isd && !b->_binded) {
+					if (isd && b->_bindedWith == rawThis) {
 						if (indx >= 0 && indx >= InstancesByIndices.size()) {
 							InstancesByIndices.resize(indx+1);
 							skinningLocalTransformByIndices.resize(indx+1, glm::mat4(1.0f));
@@ -193,15 +195,15 @@ class MeshPart : public BasePart {
 						if (indx >= 0) {
 							if (InstancesByIndices[indx] != nullptr) {
 								auto* a = static_cast<SkinningBone*>(InstancesByIndices[indx]);
-								a->_binded = false;
+								a->_bindedWith = nullptr;
 							}
 
-							b->_binded = true;
+							b->_bindedWith = rawThis;
 							InstancesByIndices[indx] = i;
 
 							skinningLocalTransformByIndices[indx] = b->getMatrix();
 						}
-					} else if (!isd && b->_binded) {
+					} else if (!isd && b->_bindedWith == rawThis) {
 						if (indx >= 0 && InstancesByIndices.size() > indx) {
 							InstancesByIndices[indx] = nullptr;
 							skinningLocalTransformByIndices[indx] = glm::mat4(1.0f);
@@ -220,8 +222,9 @@ class MeshPart : public BasePart {
 					Morph* m = static_cast<Morph*>(i);
 					bool isd = this->isAncestorOf(i);
 					//morphByIndex
-
-					if (isd && !m->_binded) {
+					if (b->_bindedWith != nullptr && b->_bindedWith != rawThis) return;
+					
+					if (isd && !m->_bindedWith == rawThis) {
 						const int& indx = m->index;
 						if (indx >= 0 && indx >= morphInstanceByIndex.size()) {
 							morphByIndex.resize(indx+1, 0.0f);
@@ -230,15 +233,15 @@ class MeshPart : public BasePart {
 						if (indx >= 0) {
 							if (morphInstanceByIndex[indx] != nullptr) {
 								auto* a = static_cast<Morph*>(morphInstanceByIndex[indx]);
-								a->_binded = false;
+								a->_bindedWith = nullptr;
 							}
 							
-							m->_binded = true;
+							m->_bindedWith = rawThis;
 							morphInstanceByIndex[indx] = i;
 
 							morphByIndex[indx] = m->value;
 						}
-					} else if (!isd && m->_binded) {
+					} else if (!isd && m->_bindedWith == rawThis) {
 						const int& indx = m->index;
 
 						if (indx >= 0 && morphInstanceByIndex.size() > indx) {
@@ -258,12 +261,13 @@ class MeshPart : public BasePart {
 				}
 			});
 			_onBeforePropertyChanged.connect([this](Instance* i, PropertyID type, const std::string& whoami) {
+				Instance* rawThis = static_cast<Instance*>(this);
 				// Событие вызывается ровно до смены свойства
 				// Перменная i всегда будет лежать внутри self, т.к. она вызывается рекурсивно к родителям
 
 				if (i->isA("SkinningBone")) {
 					SkinningBone* b = static_cast<SkinningBone*>(i);
-					if (!b->_binded) return;
+					if (b->_bindedWith != rawThis) return;
 					if (type == PropertyID::Indice) {
 						const int& indx = b->indice;
 
@@ -283,7 +287,7 @@ class MeshPart : public BasePart {
 					}
 				} else if (i->isA("Morph")) {
 					Morph* m = static_cast<Morph*>(i);
-					if (!m->_binded) return;
+					if (m->_bindedWith != rawThis) return;
 					if (type == PropertyID::Index) {
 						const int& indx = m->index;
 
@@ -304,10 +308,13 @@ class MeshPart : public BasePart {
 				}
 			});
 			_onPropertyChanged.connect([this](Instance* i, PropertyID type, const std::string& whoami) {
+				Instance* rawThis = static_cast<Instance*>(this);
 				// Событие вызывается после изменения
 				if (i->isA("SkinningBone")) {
 					SkinningBone* b = static_cast<SkinningBone*>(i);
 					const int& indx = b->indice;
+
+					if (b->_bindedWith != rawThis) return;
 
 					if (type == PropertyID::Indice) {
 						// Вызов _onPropertyChangedBefore до этого всегда гарантирован, поэтому достаточно записать
@@ -318,20 +325,20 @@ class MeshPart : public BasePart {
 						} else if (indx >= 0) {
 							if (InstancesByIndices[indx] != nullptr) {
 								auto* a = static_cast<SkinningBone*>(InstancesByIndices[indx]);
-								a->_binded = false;
+								a->_bindedWith = nullptr;
 							}
 						}
 
 						if (indx >= 0) {
 							InstancesByIndices[indx] = i;
 							skinningLocalTransformByIndices[indx] = b->getMatrix();
-							b->_binded = true;
+							b->_bindedWith = rawThis;
 						} else {
-							b->_binded = false;
+							b->_bindedWith = nullptr;
 						}
 
 					} else if (type == PropertyID::CFrame || type == PropertyID::Size) {
-						if (b->_binded && indx >= 0 && indx < skinningLocalTransformByIndices.size()) {
+						if (b->_bindedWith == rawThis && indx >= 0 && indx < skinningLocalTransformByIndices.size()) {
 							skinningLocalTransformByIndices[indx] = b->getMatrix();
 						}
 					}
@@ -339,6 +346,8 @@ class MeshPart : public BasePart {
 					Morph* m = static_cast<Morph*>(i);
 
 					const int& indx = m->index;
+
+					if (m->_bindedWith != rawThis) return;
 
 					if (type == PropertyID::Index) {
 						// Вызов _onPropertyChangedBefore до этого всегда гарантирован, поэтому достаточно записать
@@ -349,20 +358,20 @@ class MeshPart : public BasePart {
 						} else if (indx >= 0) {
 							if (morphInstanceByIndex[indx] != nullptr) {
 								auto* a = static_cast<Morph*>(morphInstanceByIndex[indx]);
-								a->_binded = false;
+								a->_bindedWith = nullptr;
 							}
 						}
 
 						if (indx >= 0) {
 							morphInstanceByIndex[indx] = i;
 							morphByIndex[indx] = m->value;
-							m->_binded = true;
+							m->_bindedWith = rawThis;
 						} else {
-							m->_binded = false;
+							m->_bindedWith = nullptr;
 						}
 
 					} else if (type == PropertyID::Value) {
-						if (m->_binded && indx >= 0 && indx < morphByIndex.size()) {
+						if (m->_bindedWith == rawThis && indx >= 0 && indx < morphByIndex.size()) {
 							morphByIndex[indx] = m->value;
 						}
 					}
@@ -372,13 +381,13 @@ class MeshPart : public BasePart {
 
 
 			onRemove.connect([this](std::vector<Instance*>& a) {
+				Instance* rawThis = static_cast<Instance*>(this);
 				for (auto* d : a) {
 					if (d->isA("SkinningBone")) {
 						SkinningBone* b = static_cast<SkinningBone*>(d);
 						const int& indx = b->indice;
 					
-					
-						if (b->_binded) {
+						if (b->_bindedWith == rawThis) {
 							if (indx >= 0 && InstancesByIndices.size() > indx) {
 								InstancesByIndices[indx] = nullptr;
 								skinningLocalTransformByIndices[indx] = glm::mat4(1.0f);
@@ -393,12 +402,12 @@ class MeshPart : public BasePart {
 							InstancesByIndices.resize(size);
 							skinningLocalTransformByIndices.resize(size);
 
-							b->_binded = false;
+							b->_bindedWith = nullptr;
 						}
 					} else if (d->isA("Morph")) {
 						Morph* m = static_cast<Morph*>(d);
 
-						if (m->_binded) {
+						if (m->_bindedWith == rawThis) {
 							const int& indx = m->index;
 
 							if (indx >= 0 && morphInstanceByIndex.size() > indx) {
@@ -415,7 +424,7 @@ class MeshPart : public BasePart {
 							morphInstanceByIndex.resize(size);
 							morphByIndex.resize(size);
 
-							m->_binded = false;
+							m->_bindedWith = nullptr;
 						}
 					}
 				}

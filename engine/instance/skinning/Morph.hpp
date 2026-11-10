@@ -5,7 +5,7 @@
 // Морфы, или ключи формв
 class Morph : public Instance {
     public:
-        bool _binded = false;
+        Instance* _bindedWith = nullptr;
 
 
         int index = 0;

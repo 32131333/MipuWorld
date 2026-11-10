@@ -5,7 +5,7 @@
 
 class SkinningBone : public Transformable {
     public:
-        bool _binded = false;
+        Instance* _bindedWith = nullptr;
 
         int indice = 0;
 
