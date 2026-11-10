@@ -288,7 +288,7 @@ class GameClient {
                                 
                                 
                         bool canReplicate = true;
-                        if (p.ownableByPlayer && i->OwnerID == LocalPlayer->InstanceID) {
+                        if (p.ownableByPlayer && i->OwnerID == inf.PlayerID) {
                             canReplicate = false;
                         }
 

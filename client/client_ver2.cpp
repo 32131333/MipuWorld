@@ -254,7 +254,9 @@ int main(int argc, char* argv[]) {
                 bgfx::reset(static_cast<uint32_t>(drawableWidth), static_cast<uint32_t>(drawableHeight), BGFX_RESET_VSYNC);
                 bgfx::setViewRect(0, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
                 
-                updateGBuffer(drawableWidth, drawableHeight);
+                if (drawableWidth != 0 && drawableHeight != 0) {
+                    updateGBuffer(drawableWidth, drawableHeight);
+                }
             }
             else if (e.type == SDL_KEYDOWN && !e.key.repeat) {
                 // Тут больше для отладки
@@ -275,7 +277,7 @@ int main(int argc, char* argv[]) {
         
 
         // А здесь будет типо рендер всего дерева
-        if (client.Root) {
+        if (client.Root && drawableWidth != 0 && drawableHeight != 0) {
             drawRoot(client.Root, Camera);
             bgfx::frame();
         }

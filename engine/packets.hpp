@@ -52,6 +52,8 @@ enum class StrictPropertyType : uint8_t {
 
 
 /*
+// Мутация и перемещение
+
 // Причина мутации свойств инстанса
 enum class InstanceMutationReason : uint8_t {
     Idk, // Значение по умолчанию, если не дано
@@ -59,6 +61,13 @@ enum class InstanceMutationReason : uint8_t {
     Event, // Изменено в результате тика любого другого инстанса
     Scripted // Мутацция вызвана скриптом
 };
+
+enum class InstanceMoveReason : uint8_t {
+    Moved, // Перемещён внутри древа
+    Removed, // Удалён из древа, где корнем становится тот, кто принимает событие
+    Created // Инстанс появился в древе
+};
+
 */
 
 enum class ClientOutputBackend : uint8_t {

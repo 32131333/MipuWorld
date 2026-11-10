@@ -3,13 +3,12 @@
 #include <cstdint>
 #include <bitset>
 #include <string>
-#include <sstream>
 
 struct Flags8 {
-    uint8_t num = 0;
+    uint8_t num = 0U;
 
-    void make(uint8_t n, bool active) {
-        uint8_t f = 1 << (7-n);
+    void make(uint8_t n, bool active) noexcept {
+        uint8_t f = 1U << (7-n);
 
         if (active) {
             num |= f;
@@ -17,15 +16,13 @@ struct Flags8 {
             num &= ~f;
         }
     }
-    bool is(uint8_t n) {
-        uint8_t f = 1 << (7-n);
+    bool is(uint8_t n) noexcept {
+        uint8_t f = 1U << (7-n);
 
         return (num & f) != 0;
     }
 
-    std::string toString() const {
-        std::stringstream ss;
-        ss << std::bitset<8>(num);
-        return ss.str();
+    std::string toString() const noexcept {
+        return std::bitset<8>(num).to_string();
     }
 };

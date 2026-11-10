@@ -3,15 +3,29 @@
 #include <cstdint>
 #include <bitset>
 #include <string>
-#include <sstream>
 #include <bit>
 
 
-struct Flags32 {
-    uint32_t num = 0;
+/*
 
-    void make(uint32_t n, bool active) {
-        uint32_t f = 1 << (31-n);
+Flag32
+Он упаковывает до 32-флагов в одно значение.
+Почему 32?
+Потому что это int и float
+А bool - это 1 бит
+Чтобы не заполнять юниформы одним 1.0 и 0.0. Можно упаковать на битах флаги
+Это устранит проблему того, что мне нужно тонны юниформ ради проверок
+
+Есть также версия на 8бит. Единственное, что оно может решить - это то, что не придётся передавать bool одним байтом
+
+*/
+
+
+struct Flags32 {
+    uint32_t num = 0U;
+
+    void make(uint32_t n, bool active) noexcept {
+        uint32_t f = 1U << (31-n);
 
         if (active) {
             num |= f;
@@ -19,13 +33,13 @@ struct Flags32 {
             num &= ~f;
         }
     }
-    bool is(uint32_t n) {
-        uint32_t f = 1 << (31-n);
+    bool is(uint32_t n) noexcept {
+        uint32_t f = 1U << (31-n);
 
         return (num & f) != 0;
     }
 
-    float toFloat() const {
+    float toFloat() const noexcept {
         // Для передачи куда-нибудь, например, в шейдер
         return std::bit_cast<float>(num);
     }
@@ -33,8 +47,6 @@ struct Flags32 {
 
 
     std::string toString() const {
-        std::stringstream ss;
-        ss << std::bitset<32>(num);
-        return ss.str();
+        return std::bitset<32>(num).to_string();
     }
 };

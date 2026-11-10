@@ -433,7 +433,9 @@ class Instance {
 		Signal<PropertyID> onPropertyLerping;
 		Signal<std::optional<Instance*>> onOwnerChanged;
 		Signal<> onDestroy;
+		Signal<Instance*> _onDestroy;
 		Signal<Instance*, std::string> _onAny;
+		Signal<Instance*> onDescendantRemoved;
 
 		/*std::string hllo() {
 			return "Hewwo world :3!!";
@@ -450,6 +452,7 @@ class Instance {
 			registerSignal("onBeforePropertyChanged", static_cast<SoRawSignal*>(&onBeforePropertyChanged));
 			registerSignal("onMoved", static_cast<SoRawSignal*>(&onMoved));
 			registerSignal("onDestroy", static_cast<SoRawSignal*>(&onDestroy));
+			registerSignal("onDescendantDestroy", static_cast<SoRawSignal*>(&_onDestroy));
 			registerSignal("onOwnerChanged", static_cast<SoRawSignal*>(&onOwnerChanged));
 
 			registerSignal("onDescendantPropertyChanged", static_cast<SoRawSignal*>(&_onPropertyChanged));
@@ -457,6 +460,8 @@ class Instance {
 			registerSignal("onDescendantMoved", static_cast<SoRawSignal*>(&_onChildMoved));
 			registerSignal("onDescendantOwnerChanged", static_cast<SoRawSignal*>(&_onOwnerChanged));
 			registerSignal("onPropertyLerping", static_cast<SoRawSignal*>(&onPropertyLerping));
+
+			registerSignal("onDescendantRemoved", static_cast<SoRawSignal*>(&onDescendantRemoved));
 			
 
 			//registerMethod("___hllo", &Instance::hllo);
@@ -668,6 +673,13 @@ class Instance {
 			}
 		}
 		
+
+		void seeWhatIWillLossIfRemove(Instance* i, std::vector<Instance*> buff) {
+			buff.push_back(i);
+			for (auto* c : i->childrens) {
+				seeWhatIWillLossIfRemove(c);
+			}
+		};
 		void removeChild(Instance* i, bool e = true) {
 			if (i->ParentID == this->InstanceID) {
 				i->ParentID = 0;
@@ -675,10 +687,18 @@ class Instance {
 				children.erase(std::remove(children.begin(), children.end(), i), children.end());
 
 				if (e) {
+					std::vector<Instance*> whatIWillLoss;
+					seeWhatIWillLossIfRemove(i, whatIWillLoss);
+					
 					i->onMoved.fire(nullptr);
 					Instance* current = this;
 					while (current != nullptr) {
 						current->_onChildMoved.fire(i, "removed");
+
+						for (auto* d : whatIWillLoss) {
+							current->onDescendantRemoved.fire(d);
+						}
+						
 						current = current->Parent;
 					}
 				}
@@ -834,6 +854,12 @@ class Instance {
 
 			if (Parent) {
 				Parent->removeChild(this);
+
+				Instance* a = Parent;
+				while (a!=nullptr) {
+					a->_onDestroy.fire(this);
+					a = a->Parent;
+				}
 			}
 
 			auto childrenCopy = children;
