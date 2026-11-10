@@ -356,6 +356,50 @@ class MeshPart : public BasePart {
 					}
 				}
 			});
+
+
+
+			onDescendantRemoved.connect([this](Insatnce* d) {
+				if (d->isA("SkinningBone")) {
+					SkinningBone* b = static_cast<SkinningBone*>(d);
+					
+					if (b->_binded) {
+						if (indx >= 0 && InstancesByIndices.size() > indx) {
+							InstancesByIndices[indx] = nullptr;
+							skinningLocalTransformByIndices[indx] = glm::mat4(1.0f);
+						}
+
+						auto it = std::find_if(InstancesByIndices.rbegin(), InstancesByIndices.rend(), [](const Instance* ptr) {
+							return ptr != nullptr;
+						});
+
+						size_t size = std::distance(InstancesByIndices.begin(), it.base());
+
+						InstancesByIndices.resize(size);
+						skinningLocalTransformByIndices.resize(size);
+					}
+				} else if (d->isA("Morph")) {
+					Morph* m = static_cast<Morph*>(d);
+
+					if (m->_binded) {
+						const int& indx = m->index;
+
+						if (indx >= 0 && morphInstanceByIndex.size() > indx) {
+							morphInstanceByIndex[indx] = nullptr;
+							morphByIndex[indx] = 0.0f;
+						}
+
+						auto it = std::find_if(morphInstanceByIndex.rbegin(), morphInstanceByIndex.rend(), [](const Instance* ptr) {
+							return ptr != nullptr;
+						});
+
+						size_t size = std::distance(morphInstanceByIndex.begin(), it.base());
+
+						morphInstanceByIndex.resize(size);
+						morphByIndex.resize(size);
+					}
+				}
+			});
 #endif
 		}
 };

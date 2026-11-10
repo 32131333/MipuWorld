@@ -433,7 +433,6 @@ class Instance {
 		Signal<PropertyID> onPropertyLerping;
 		Signal<std::optional<Instance*>> onOwnerChanged;
 		Signal<> onDestroy;
-		Signal<Instance*> _onDestroy;
 		Signal<Instance*, std::string> _onAny;
 		Signal<Instance*> onDescendantRemoved;
 
@@ -452,7 +451,6 @@ class Instance {
 			registerSignal("onBeforePropertyChanged", static_cast<SoRawSignal*>(&onBeforePropertyChanged));
 			registerSignal("onMoved", static_cast<SoRawSignal*>(&onMoved));
 			registerSignal("onDestroy", static_cast<SoRawSignal*>(&onDestroy));
-			registerSignal("onDescendantDestroy", static_cast<SoRawSignal*>(&_onDestroy));
 			registerSignal("onOwnerChanged", static_cast<SoRawSignal*>(&onOwnerChanged));
 
 			registerSignal("onDescendantPropertyChanged", static_cast<SoRawSignal*>(&_onPropertyChanged));
@@ -674,10 +672,10 @@ class Instance {
 		}
 		
 
-		void seeWhatIWillLossIfRemove(Instance* i, std::vector<Instance*> buff) {
-			buff.push_back(i);
-			for (auto* c : i->childrens) {
-				seeWhatIWillLossIfRemove(c);
+		void seeWhatIWillLossIfRemove(Instance* i, std::vector<Instance*>& out) {
+			out.push_back(i);
+			for (auto* c : i->children) {
+				seeWhatIWillLossIfRemove(c, out);
 			}
 		};
 		void removeChild(Instance* i, bool e = true) {
@@ -698,7 +696,7 @@ class Instance {
 						for (auto* d : whatIWillLoss) {
 							current->onDescendantRemoved.fire(d);
 						}
-						
+
 						current = current->Parent;
 					}
 				}
@@ -854,12 +852,6 @@ class Instance {
 
 			if (Parent) {
 				Parent->removeChild(this);
-
-				Instance* a = Parent;
-				while (a!=nullptr) {
-					a->_onDestroy.fire(this);
-					a = a->Parent;
-				}
 			}
 
 			auto childrenCopy = children;
