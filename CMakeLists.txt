@@ -149,6 +149,7 @@ add_compile_options(
 find_package(nlohmann_json REQUIRED)
 find_package(Jolt REQUIRED)
 find_package(glm REQUIRED)
+find_package(RmlUi REQUIRED)
 
 target_link_libraries(tinygltf INTERFACE nlohmann_json::nlohmann_json)
 
@@ -210,6 +211,7 @@ target_link_libraries(mpclient PRIVATE
     magic_enum
     sol2::sol2
     PkgConfig::LUAJIT
+    RmlUi::RmlUi
 )
 
 add_executable(mpserver server/main.cpp)

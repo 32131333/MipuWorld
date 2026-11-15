@@ -3,6 +3,7 @@
 bgfx.cmake/
 tinygltf/
 magic_enum/
+RmlUi/
 
 # Тестируемые файлы
 main.cpp

@@ -279,8 +279,8 @@ int main(int argc, char* argv[]) {
         // А здесь будет типо рендер всего дерева
         if (client.Root && drawableWidth != 0 && drawableHeight != 0) {
             drawRoot(client.Root, Camera);
-            bgfx::frame();
         }
+        bgfx::frame();
     }
 
     client.disconnect();
