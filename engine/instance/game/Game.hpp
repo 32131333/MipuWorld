@@ -20,13 +20,13 @@ class Game : public Instance {
             }
             //this->InstancesByID.erase(child->InstanceID);
         }
-        void fireOnChildMovedInRoot(Instance* th, Instance* child, const std::string& state) {
+        void fireOnChildMovedInRoot(Instance* th, Instance* child, const InstanceMoveType& state) {
             th->_onChildMovedInRoot.fire(child, state);
             for (Instance* ch : th->children) {
                 this->fireOnChildMovedInRoot(ch, child, state);
             }
         }
-        void handleOnChildMove(Instance* child, std::string& state) {
+        void handleOnChildMove(Instance* child, InstanceMoveType& state) {
             /*if (state == "created") {
                 handleChildAdd(child);
             } else if (state == "deleted") {
@@ -43,7 +43,7 @@ class Game : public Instance {
 
             setProperty<std::string>(PropertyID::Name, "game");
 
-            this->_onChildMoved.connect([this](Instance* i, std::string state) {
+            this->_onChildMoved.connect([this](Instance* i, InstanceMoveType state) {
                 this->handleOnChildMove(i, state);
                 this->fireOnChildMovedInRoot(this, i, state);
             });

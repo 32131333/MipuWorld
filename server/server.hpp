@@ -274,7 +274,7 @@ class GameServer {
             }
         }
 
-        void handleOnInstanceMove(Instance* i, std::string& state) {
+        void handleOnInstanceMove(Instance* i, InstanceMoveType state) {
             if (i->local) return;
 
             if (state == "created") {
@@ -284,12 +284,12 @@ class GameServer {
             BinaryPacket b;
             b.write(i->InstanceID);
 
-            if (state == "removed") b.write((uint8_t)1);
-            if (state == "moved") b.write((uint8_t)2);
+            if (state == InstanceMoveType::Removed) b.write((uint8_t)1);
+            if (state == InstanceMoveType::Moved) b.write((uint8_t)2);
 
-            if (state != "removed") b.write(i->ParentID);
+            if (state != InstanceMoveType::Removed) b.write(i->ParentID);
 
-            if (state == "removed") {
+            if (state == InstanceMoveType::Removed) {
                 clearDirtyRecursive(i);
             }
 
@@ -483,7 +483,7 @@ class GameServer {
             //DreamModel->appendChild(*asstsMngr);
             //std::cout << "[Server] Done! 0w0" << std::endl;
 
-            DreamModel->_onChildMoved.connect([this](Instance* i, std::string state) {
+            DreamModel->_onChildMoved.connect([this](Instance* i, InstanceMoveType state) {
                 this->handleOnInstanceMove(i, state);
             });
             DreamModel->_onPropertyChanged.connect([this](Instance* i, PropertyID key, std::string whoami) {

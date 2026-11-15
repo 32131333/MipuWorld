@@ -427,8 +427,8 @@ class Instance {
 		Signal<PropertyID, std::string> onPropertyChanged;
 		Signal<Instance*, PropertyID, std::string> _onPropertyChanged;
 		Signal<Instance*, PropertyID, std::string> _onBeforePropertyChanged;
-		Signal<Instance*, std::string> _onChildMoved;
-		Signal<Instance*, std::string> _onChildMovedInRoot; // Вызывается только из Game
+		Signal<Instance*, InstanceMoveType> _onChildMoved;
+		Signal<Instance*, InstanceMoveType> _onChildMovedInRoot; // Вызывается только из Game
 		Signal<Instance*> onMoved;
 		Signal<Instance*, std::optional<Instance*>> _onOwnerChanged;
 		Signal<PropertyID> onPropertyLerping;
@@ -463,6 +463,7 @@ class Instance {
 			registerSignal("onPropertyLerping", static_cast<SoRawSignal*>(&onPropertyLerping));
 
 			registerSignal("onRemove", static_cast<SoRawSignal*>(&onRemove));
+			registerSignal("onAdd", static_cast<SoRawSignal*>(&onAdd));
 			
 
 			//registerMethod("___hllo", &Instance::hllo);
@@ -695,14 +696,14 @@ class Instance {
 			i->onMoved.fire(this);
 			Instance* current = this;
 			while (current != commonParent) {
-				if (e) current->_onChildMoved.fire(i, "created"); // Относительно этого парента инстанс "появилсяя"
+				if (e) current->_onChildMoved.fire(i, InstanceMoveType::Created); // Относительно этого парента инстанс "появилсяя"
 				current->onAdd.fire(whatIWillGet);
 
 				current = current->Parent;
 			}
 			if (commonParent != nullptr) {
 				while (current != nullptr) {
-					if (e) current->_onChildMoved.fire(i, "moved"); // Относительно него он просто переместился. Он его не потерял, не получил
+					if (e) current->_onChildMoved.fire(i, InstanceMoveType::Moved); // Относительно него он просто переместился. Он его не потерял, не получил
 					
 					current = current->Parent;
 				}
@@ -720,11 +721,11 @@ class Instance {
 				std::vector<Instance*> whatIWillLoss;
 				getSubtree(i, whatIWillLoss);
 
-				if (e) i->onMoved.fire(nullptr);
+				if (e && !commonParent) i->onMoved.fire(nullptr);
 					
 				Instance* current = this;
 				while (current != commonParent) {
-					if (e) current->_onChildMoved.fire(i, "removed");
+					if (e) current->_onChildMoved.fire(i, InstanceMoveType::Removed);
 					current->onRemove.fire(whatIWillLoss);
 
 					current = current->Parent;

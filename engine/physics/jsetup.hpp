@@ -27,8 +27,8 @@ mpJtWorld* setupMpJtWorld(Instance* i, Instance* whoami = nullptr) {
             }
         });
 
-        auto handleOnWorldChMoved = [i, w](Instance* ch, std::string state, auto&& self) -> void {
-            if (state == "created") {
+        auto handleOnWorldChMoved = [i, w](Instance* ch, InstanceMoveType state, auto&& self) -> void {
+            if (state == InstanceMoveType::Created) {
                 for (auto* d : ch->children) {
                     self(d, state, self);
                 }
@@ -64,7 +64,7 @@ mpJtWorld* setupMpJtWorld(Instance* i, Instance* whoami = nullptr) {
                 // Это тоже, что и создание? Ладно, тогда отнесу к главному условию
             }
         };
-        i->_onChildMoved.connect([i, handleOnWorldChMoved](Instance* ch, std::string state) {
+        i->_onChildMoved.connect([i, handleOnWorldChMoved](Instance* ch, InstanceMoveType state) {
             handleOnWorldChMoved(ch, state, handleOnWorldChMoved);
         });
 

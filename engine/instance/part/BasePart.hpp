@@ -174,7 +174,7 @@ class MeshPart : public BasePart {
 
 #if defined(CLIENT)
 			// Сбор костей. Для рендеринга
-			_onChildMoved.connect([this](Instance* i, const std::string& state) {
+			_onChildMoved.connect([this](Instance* i, const InstanceMoveType& state) {
 				// Я не доверяю state
 				// У него есть три состояния: moved, created, removed
 				// Когда-нибудь мне надо проверить достоверность работы состояния
