@@ -174,92 +174,58 @@ class MeshPart : public BasePart {
 
 #if defined(CLIENT)
 			// Сбор костей. Для рендеринга
-			_onChildMoved.connect([this](Instance* i, const InstanceMoveType& state) {
-				// Я не доверяю state
-				// У него есть три состояния: moved, created, removed
-				// Когда-нибудь мне надо проверить достоверность работы состояния
-				// а пока я вручную проверю, принадлежит ли этот объект мне
+
+			onAdd.connect([this](const std::vector<Instance*>& c_) {
 				Instance* rawThis = static_cast<Instance*>(this);
 
-				if (i->isA("SkinningBone")) {
-					SkinningBone* b = static_cast<SkinningBone*>(i);
-					bool isd = this->isAncestorOf(b);
-					const int& indx = b->indice;
-					if (b->_bindedWith != nullptr && b->_bindedWith != rawThis) return;
-
-					if (isd && b->_bindedWith != rawThis) {
-						if (indx >= 0 && indx >= InstancesByIndices.size()) {
-							InstancesByIndices.resize(indx+1);
-							skinningLocalTransformByIndices.resize(indx+1, glm::mat4(1.0f));
-						}
-						if (indx >= 0) {
-							if (InstancesByIndices[indx] != nullptr) {
-								auto* a = static_cast<SkinningBone*>(InstancesByIndices[indx]);
-								a->_bindedWith = nullptr;
+				for (auto i : c_) {
+					if (i->isA("SkinningBone")) {
+						SkinningBone* b = static_cast<SkinningBone*>(i);
+						const int& indx = b->indice;
+						
+						if (b->_bindedWith == nullptr) {
+							if (indx >= 0 && indx >= InstancesByIndices.size()) {
+								InstancesByIndices.resize(indx+1);
+								skinningLocalTransformByIndices.resize(indx+1, glm::mat4(1.0f));
 							}
+							if (indx >= 0) {
+								if (InstancesByIndices[indx] != nullptr) {
+									auto* a = static_cast<SkinningBone*>(InstancesByIndices[indx]);
+									a->_bindedWith = nullptr;
+								}
 
-							b->_bindedWith = rawThis;
-							InstancesByIndices[indx] = i;
+								b->_bindedWith = rawThis;
+								InstancesByIndices[indx] = i;
 
-							skinningLocalTransformByIndices[indx] = b->getMatrix();
-						}
-					} else if (!isd && b->_bindedWith == rawThis) {
-						if (indx >= 0 && InstancesByIndices.size() > indx) {
-							InstancesByIndices[indx] = nullptr;
-							skinningLocalTransformByIndices[indx] = glm::mat4(1.0f);
-						}
-
-						auto it = std::find_if(InstancesByIndices.rbegin(), InstancesByIndices.rend(), [](const Instance* ptr) {
-							return ptr != nullptr;
-						});
-
-						size_t size = std::distance(InstancesByIndices.begin(), it.base());
-
-						InstancesByIndices.resize(size);
-						skinningLocalTransformByIndices.resize(size);
-					}
-				} else if (i->isA("Morph")) {
-					Morph* m = static_cast<Morph*>(i);
-					bool isd = this->isAncestorOf(i);
-					//morphByIndex
-					if (m->_bindedWith != nullptr && m->_bindedWith != rawThis) return;
-					
-					if (isd && m->_bindedWith != rawThis) {
-						const int& indx = m->index;
-						if (indx >= 0 && indx >= morphInstanceByIndex.size()) {
-							morphByIndex.resize(indx+1, 0.0f);
-							morphInstanceByIndex.resize(indx+1);
-						}
-						if (indx >= 0) {
-							if (morphInstanceByIndex[indx] != nullptr) {
-								auto* a = static_cast<Morph*>(morphInstanceByIndex[indx]);
-								a->_bindedWith = nullptr;
+								skinningLocalTransformByIndices[indx] = b->getMatrix();
 							}
+						}
+					} else if (i->isA("Morph")) {
+						Morph* m = static_cast<Morph*>(i);
+
+						if (m->_bindedWith == nullptr) {
+							const int& indx = m->index;
+							if (indx >= 0 && indx >= morphInstanceByIndex.size()) {
+								morphByIndex.resize(indx+1, 0.0f);
+								morphInstanceByIndex.resize(indx+1);
+							}
+							if (indx >= 0) {
+								if (morphInstanceByIndex[indx] != nullptr) {
+									auto* a = static_cast<Morph*>(morphInstanceByIndex[indx]);
+									a->_bindedWith = nullptr;
+								}
 							
-							m->_bindedWith = rawThis;
-							morphInstanceByIndex[indx] = i;
+								m->_bindedWith = rawThis;
+								morphInstanceByIndex[indx] = i;
 
-							morphByIndex[indx] = m->value;
+								morphByIndex[indx] = m->value;
+							}
 						}
-					} else if (!isd && m->_bindedWith == rawThis) {
-						const int& indx = m->index;
-
-						if (indx >= 0 && morphInstanceByIndex.size() > indx) {
-							morphInstanceByIndex[indx] = nullptr;
-							morphByIndex[indx] = 0.0f;
-						}
-
-						auto it = std::find_if(morphInstanceByIndex.rbegin(), morphInstanceByIndex.rend(), [](const Instance* ptr) {
-							return ptr != nullptr;
-						});
-
-						size_t size = std::distance(morphInstanceByIndex.begin(), it.base());
-
-						morphInstanceByIndex.resize(size);
-						morphByIndex.resize(size);
 					}
 				}
 			});
+
+			
 			_onBeforePropertyChanged.connect([this](Instance* i, PropertyID type, const std::string& whoami) {
 				Instance* rawThis = static_cast<Instance*>(this);
 				// Событие вызывается ровно до смены свойства

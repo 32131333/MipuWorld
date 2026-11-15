@@ -27,46 +27,23 @@ mpJtWorld* setupMpJtWorld(Instance* i, Instance* whoami = nullptr) {
             }
         });
 
-        auto handleOnWorldChMoved = [i, w](Instance* ch, InstanceMoveType state, auto&& self) -> void {
-            if (state == InstanceMoveType::Created) {
-                for (auto* d : ch->children) {
-                    self(d, state, self);
+
+        // Теперь меньше проверок, должно быть
+        i->onAdd.connect([i,w](const std::vector<Instance*>& _c) {
+            for (auto c : _c) {
+                if (c->isA("BasePart")) {
+                    w->mpCreatePhysicsBody(c);
+                } else if (c->isA("Weld")) {
+                    w->mpUpdateWeld(c);
                 }
             }
-            // Я только что нашел критический баг :D
-
-            if (!ch->isA("BasePart") && !ch->isA("Constraint")) return;
-
-            /*
-            
-            Не работает
-            Ладно, что я должен выяснить?
-            1. Событие _onChildMoved от инстанса срабатывает, если один из элементов принаделжит
-            самому инстансу
-            2. Мне нужно переделать все
-            
-            */
-
-            if (state == InstanceMoveType::Created || i->isDescendantOf(ch)) {
-                if (ch->isA("BasePart")) {
-                    w->mpCreatePhysicsBody(ch);
-                }
-                if (ch->isA("Weld")) {
-                    w->mpUpdateWeld(ch);
-                }
-            } else {
-                // Случай 1: Если инстанс больше не принадлежит
-                // Я точно проверил, isAncestorOf(предок для) - это если ch лежит внутри дерева i
-                if (!i->isDescendantOf(ch)) {
-                    w->mpRemoveInstance(ch);
-                }
-                // Случай 2: Если принадлежит
-                // Это тоже, что и создание? Ладно, тогда отнесу к главному условию
-            }
-        };
-        i->_onChildMoved.connect([i, handleOnWorldChMoved](Instance* ch, InstanceMoveType state) {
-            handleOnWorldChMoved(ch, state, handleOnWorldChMoved);
         });
+        i->onRemove.connect([i,w](const std::vector<Instance*>& _c) {
+            for (auto c : _c) {
+                w->mpRemoveInstance(c);
+            }
+        });
+
 
         i->_onPropertyChanged.connect([i, w](Instance* ch, PropertyID key, std::string whoami) {
             if (ch->isA("BasePart")) w->mpOnPropertyChange(ch, key, whoami);
