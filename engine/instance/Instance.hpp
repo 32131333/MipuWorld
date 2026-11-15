@@ -671,14 +671,12 @@ class Instance {
 		void appendChild(Instance* i, bool e = true) {
 			if (i->isAncestorOf(this)) { return; }
 			
-			bool hadChildEarly = false;
 
 			Instance* commonParent = nullptr;
 			std::vector<Instance*> whatIWillGet;
 			getSubtree(i, whatIWillGet);
 
 
-			i->ParentID = this->InstanceID;
 			if (i->Parent != nullptr) {
 				Instance* p = i->Parent;
 
@@ -688,9 +686,8 @@ class Instance {
 				//if (e) {
 				//	p->_onChildMoved.fire(i, "moved");
 				//}
-
-				hadChildEarly = true;
 			};
+			i->ParentID = this->InstanceID;
 			i->Parent = this;
 			children.push_back(i);
 
