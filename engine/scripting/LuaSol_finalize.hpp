@@ -13,7 +13,8 @@
 #define ENUM_REGISTER_LIST \
     X(PropertyID) \
     X(InstanceClassID) \
-    X(PlayerCameraMode)
+    X(PlayerCameraMode) \
+    X(InstanceMoveType)
 
 #define SOL_REGISTERED_USERDATAS \
     X(CFrame) \
@@ -732,6 +733,14 @@ namespace {
                     Instance* firstChild = i->findFisrtChild(name);
                     if (firstChild) return sol::make_object(ts, InstancePointer{ firstChild->InstanceID });
 
+
+                    // Если свойство, написенное строкой
+                    auto eid = magic_enum::enum_cast<PropertyID>(name);
+                    if (eid.has_value()) {
+                        return ____InstanceGetProperty(ts, i, eid.value(), true);
+                    }
+
+
                     return sol::nil;
                 }
                 
@@ -741,11 +750,21 @@ namespace {
 
                 return sol::nil;
             },
-            sol::meta_function::new_index, [](InstancePointer& self, PropertyID key, sol::object value) {
+            sol::meta_function::new_index, [](InstancePointer& self, sol::object key, sol::object value) {
                 auto* i = self.resolve();
                 if (!i) return;
 
-                ____InstanceSetProperty(i, key, value, false);
+                if (key.is<PropertyID>()) {
+                    auto _key = key.as<PropertyID>();
+                    ____InstanceSetProperty(i, _key, value, false);
+                } else if (key.is<std::string>()) {
+                    auto name = key.as<std::string>();
+                    // Если свойство, написенное строкой
+                    auto eid = magic_enum::enum_cast<PropertyID>(name);
+                    if (eid.has_value()) {
+                        ____InstanceSetProperty(i, eid.value(), value, false);
+                    }
+                }
             }
         );
 
@@ -785,6 +804,7 @@ namespace {
         */
     }
 
+    /*
     template <typename E>
     void registerEnum(sol::state& state, const std::string& name) {
         auto table = state["Enum"].get_or_create<sol::table>();
@@ -799,6 +819,42 @@ namespace {
         }
 
         table[name] = a;
+    }*/
+    /*template <typename E>
+    void registerEnum(sol::state& state, const std::string& name) {
+        auto table = state["Enum"].get_or_create<sol::table>();
+
+        constexpr auto entries = magic_enum::enum_entries<E>();
+
+        std::vector<std::pair<std::string_view, E>> items;
+        items.reserve(entries.size());
+    
+        for (const auto& [value, enum_name] : entries) {
+            items.emplace_back(enum_name, value);
+        }
+
+        table.new_enum<E, true>(name, items);
+    }*/
+
+
+    template <typename E, std::size_t... I>
+    void register_enum_impl(sol::table& table, std::string_view name, std::index_sequence<I...>) {
+        constexpr auto entries = magic_enum::enum_entries<E>();
+        
+        // Распаковываем пары в плоский список аргументов: name, key0, val0, key1, val1, ...
+        std::apply([&](auto&&... args) {
+            table.new_enum<true>(name, std::forward<decltype(args)>(args)...);
+        }, std::tuple_cat(std::make_tuple(entries[I].second, entries[I].first)...));
+    }
+
+    template <typename E>
+    void registerEnum(sol::state& state, const std::string& name) {
+        static_assert(std::is_enum_v<E>, "Template argument E must be an enum");
+
+        auto table = state["Enum"].get_or_create<sol::table>();
+        constexpr std::size_t count = magic_enum::enum_count<E>();
+
+        register_enum_impl<E>(table, name, std::make_index_sequence<count>{});
     }
 
     // что делает constexpr? Ну, вроде бы сохраняет значения прямо во время компиляции кода и записывает результат в коде? Врядли
