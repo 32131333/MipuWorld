@@ -277,7 +277,7 @@ class GameServer {
         void handleOnInstanceMove(Instance* i, InstanceMoveType state) {
             if (i->local) return;
 
-            if (state == "created") {
+            if (state == InstanceMoveType::Created) {
                 return handleInstanceCreated(i);
             }
 
