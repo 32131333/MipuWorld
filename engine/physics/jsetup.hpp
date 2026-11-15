@@ -47,7 +47,7 @@ mpJtWorld* setupMpJtWorld(Instance* i, Instance* whoami = nullptr) {
             
             */
 
-            if (state == "created" || i->isDescendantOf(ch)) {
+            if (state == InstanceMoveType::Created || i->isDescendantOf(ch)) {
                 if (ch->isA("BasePart")) {
                     w->mpCreatePhysicsBody(ch);
                 }
