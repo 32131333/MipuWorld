@@ -729,16 +729,16 @@ namespace {
                     }
 
 
-                    // Первый ребёнок
-                    Instance* firstChild = i->findFisrtChild(name);
-                    if (firstChild) return sol::make_object(ts, InstancePointer{ firstChild->InstanceID });
-
-
-                    // Если свойство, написенное строкой
+                    // Если свойство, написанное строкой
                     auto eid = magic_enum::enum_cast<PropertyID>(name);
                     if (eid.has_value()) {
                         return ____InstanceGetProperty(ts, i, eid.value(), true);
                     }
+
+
+                    // Первый ребёнок
+                    Instance* firstChild = i->findFisrtChild(name);
+                    if (firstChild) return sol::make_object(ts, InstancePointer{ firstChild->InstanceID });
 
 
                     return sol::nil;
@@ -759,11 +759,15 @@ namespace {
                     ____InstanceSetProperty(i, _key, value, false);
                 } else if (key.is<std::string>()) {
                     auto name = key.as<std::string>();
-                    // Если свойство, написенное строкой
+                    // Если свойство, написанное строкой
                     auto eid = magic_enum::enum_cast<PropertyID>(name);
                     if (eid.has_value()) {
                         ____InstanceSetProperty(i, eid.value(), value, false);
+                    } else {
+                        throw std::runtime_error("Undefined property (only properties supported)");
                     }
+                } else {
+                    throw std::runtime_error("Undefined type (only properties supported)");
                 }
             }
         );
