@@ -435,7 +435,9 @@ class Instance {
 		Signal<std::optional<Instance*>> onOwnerChanged;
 		Signal<> onDestroy;
 		Signal<Instance*, std::string> _onAny;
+
 		Signal<std::vector<Instance*>&> onRemove;
+		Signal<std::vector<Instance*>&> onAdd;
 
 		/*std::string hllo() {
 			return "Hewwo world :3!!";
@@ -643,43 +645,74 @@ class Instance {
 			return all;
 		}
 
+
+
+		void getSubtree(Instance* i, std::vector<Instance*>& out) {
+			out.push_back(i);
+			for (auto* c : i->children) {
+				getSubtree(c, out);
+			}
+		};
+
+		// Находит общего родителя для двух инстансов
+		// Сложность O(N+M)
+		Instance* getCommonParent(Instance* i1, Instance* i2) {
+		    Instance* p1 = i1;
+		    Instance* p2 = i2;
+
+		    while (p1 != p2) {
+        		p1 = (p1 == nullptr) ? i2 : p1->Parent;
+		        p2 = (p2 == nullptr) ? i1 : p2->Parent;
+		    }
+
+		    return p1;
+		}
+
 		void appendChild(Instance* i, bool e = true) {
 			if (i->isAncestorOf(this)) { return; }
 			
 			bool hadChildEarly = false;
 
+			Instance* commonParent = nullptr;
+			std::vector<Instance*> whatIWillGet;
+			getSubtree(i, whatIWillGet);
+
+
 			i->ParentID = this->InstanceID;
 			if (i->Parent != nullptr) {
 				Instance* p = i->Parent;
 
-				p->removeChild(i, false);
-				if (e) {
-					p->_onChildMoved.fire(i, "moved");
-				}
+				commonParent = getCommonParent(p, this);
+
+				p->removeChild(i, e, commonParent);
+				//if (e) {
+				//	p->_onChildMoved.fire(i, "moved");
+				//}
 
 				hadChildEarly = true;
 			};
 			i->Parent = this;
 			children.push_back(i);
 
-			if (e) {
-				i->onMoved.fire(this);
-				Instance* current = this;
+
+			i->onMoved.fire(this);
+			Instance* current = this;
+			while (current != commonParent) {
+				if (e) current->_onChildMoved.fire(i, "created"); // Относительно этого парента инстанс "появилсяя"
+				current->onAdd.fire(whatIWillGet);
+
+				current = current->Parent;
+			}
+			if (commonParent != nullptr) {
 				while (current != nullptr) {
-					current->_onChildMoved.fire(i, hadChildEarly ? "moved" : "created");
+					if (e) current->_onChildMoved.fire(i, "moved"); // Относительно него он просто переместился. Он его не потерял, не получил
+					
 					current = current->Parent;
 				}
 			}
 		}
 		
-
-		void seeWhatIWillLossIfRemove(Instance* i, std::vector<Instance*>& out) {
-			out.push_back(i);
-			for (auto* c : i->children) {
-				seeWhatIWillLossIfRemove(c, out);
-			}
-		};
-		void removeChild(Instance* i, bool e = true) {
+		void removeChild(Instance* i, bool e = true, Instance* commonParent = nullptr) {
 			if (i->ParentID == this->InstanceID) {
 				i->ParentID = 0;
 				i->Parent = nullptr;
@@ -688,12 +721,12 @@ class Instance {
 
 				
 				std::vector<Instance*> whatIWillLoss;
-				seeWhatIWillLossIfRemove(i, whatIWillLoss);
+				getSubtree(i, whatIWillLoss);
 
 				if (e) i->onMoved.fire(nullptr);
 					
 				Instance* current = this;
-				while (current != nullptr) {
+				while (current != commonParent) {
 					if (e) current->_onChildMoved.fire(i, "removed");
 					current->onRemove.fire(whatIWillLoss);
 
