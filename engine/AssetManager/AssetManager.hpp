@@ -203,7 +203,7 @@ namespace MipuWorldAssetManager {
 
         AssetType confirmedType = AssetType::IDK;
 
-        std::jthrad getting_thread;
+        std::jthread getting_thread;
 
         // 1. Данные готовы
         // 2. Асинхронность больше не задействуется
@@ -269,13 +269,13 @@ namespace MipuWorldAssetManager {
             isRawReady = false; // Незн вызываются ли атомарные операции, но вприцнипе тут многопоточность уже не важна
         }
     
-        // Принудительно выполняет парс файла вне тиков
+        // Принудительно выполняет парс файла вне тиков синхронно
         void forceHandle() {
-            if (!it->dataIsHandled) {
-                if (it->isSuccesfullyLoaded) {
-                    it->whenDataReady();
+            if (!dataIsHandled) {
+                if (isSuccesfullyLoaded) {
+                    whenDataReady();
                 }
-                it->dataIsHandled = true;
+                dataIsHandled = true;
             }
         }
         

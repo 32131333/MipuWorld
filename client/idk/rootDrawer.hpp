@@ -561,7 +561,13 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
 
     // Ортогоналка
     float ortho[16];
-    bx::mtxOrtho(ortho, 0.0f, (float)drawableWidth, (float)drawableHeight, 0.0f, 0.0f, 1000.0f);
+    bx::mtxOrtho(ortho,
+        0.0f, (float)drawableWidth,
+        (float)drawableHeight, 0.0f, 
+        0.0f, 1000.0f,
+        0.0f,
+        bgfx::getCaps()->homogeneousDepth,
+        bx::Handedness::Left);
 
 
     // Достаем свойства из камеры

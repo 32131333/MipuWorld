@@ -3,8 +3,10 @@
 #include "../../engine/assetmanager/AssetManager.hpp"
 #include "../../engine/assetmanager/AssetTypes/Image.hpp"
 #include "../idk/ClientImageImport.hpp"
-#include "../values.hpp"
+#include "../idk/values.hpp"
+#include "../idk/some.hpp"
 
+#include <RmlUi/Core.h>
 extern bgfx::TextureHandle NoTextureFallback;
 extern int drawableWidth;
 extern int drawableHeight;
@@ -30,7 +32,7 @@ private:
 
     
     bool scissor_enabled_ = false;
-    Rml::Rectanglei scissor_region_ = {0, 0, 0, 0};
+    Rml::Rectanglei scissor_region_ = {};
 public:
     RenderInterface_() : Rml::RenderInterface() {}
 
@@ -51,7 +53,7 @@ public:
             dimensions.x = state->width;
             dimensions.y = state->height;
 
-            RIEntity* e = new RIEntity{RILoadedTextureType::Asset, asset.second};
+            RIEntity* e = new RIEntity{RILoadedTextureType::Asset, (uintptr_t)asset.second};
 
             return (Rml::TextureHandle)e;
         } else {
@@ -61,24 +63,22 @@ public:
         }
     }
 
-    TextureHandle GenerateTexture(Rml::Span<const Rml::byte> source,
+    Rml::TextureHandle GenerateTexture(Rml::Span<const Rml::byte> source,
                                    Rml::Vector2i source_dimensions) override {
-        const uint32_t stride = source_dimensions.x * 4;
-        std::vector<uint8_t> flipped(stride * source_dimensions.y);
-        for (int y = 0; y < source_dimensions.y; ++y) {
-            std::memcpy(flipped.data() + y * stride,
-                        source.data() + (source_dimensions.y - 1 - y) * stride,
-                        stride);
-        }
+        const uint32_t w = (uint32_t)source_dimensions.x;
+        const uint32_t h = (uint32_t)source_dimensions.y;
+        const uint32_t bytes = w * h * 4u;
 
-        const bgfx::Memory* mem = bgfx::copy(flipped.data(), (uint32_t)flipped.size());
+        if (source.size() < bytes) return 0;   // защита от мусора
+
+        const bgfx::Memory* mem = bgfx::copy(source.data(), bytes);
         bgfx::TextureHandle tex = bgfx::createTexture2D(
-            (uint16_t)source_dimensions.x, (uint16_t)source_dimensions.y,
+            (uint16_t)w, (uint16_t)h,
             false, 1, bgfx::TextureFormat::RGBA8, 0, mem
         );
+        if (!bgfx::isValid(tex)) return 0;
 
-
-        RIEntity* e = new RIEntity{RILoadedTextureType::Generated, tex.idx};
+        RIEntity* e = new RIEntity{RILoadedTextureType::Generated, (uintptr_t)tex.idx};
         return (Rml::TextureHandle)e;
     }
 
@@ -99,9 +99,9 @@ public:
         delete e;
     }
 
-    CompiledGeometryHandle CompileGeometry(Rml::Span<const Rml::Vertex> vertices,
+    Rml::CompiledGeometryHandle CompileGeometry(Rml::Span<const Rml::Vertex> vertices,
                                                 Rml::Span<const int> indices) override {
-        std::vector<PosColTextCoordVertex> v;
+        std::vector<PosColTexCoordVertex> v;
         for (const auto& a : vertices) {
             v.push_back({
                 a.position.x,a.position.y,0,
@@ -110,14 +110,14 @@ public:
             });
         }
 
-        const bgfx::Memory* vmem = bgfx::copy(v.data(), (uint32_t)(sizeof(PosColTextCoordVertex) * v.size()));
-        bgfx::VertexBufferHandle v_ = bgfx::createVertexBuffer(vmem, PosColTextCoordVertex::ms_layout);
+        const bgfx::Memory* vmem = bgfx::copy(v.data(), (uint32_t)(sizeof(PosColTexCoordVertex) * v.size()));
+        bgfx::VertexBufferHandle v_ = bgfx::createVertexBuffer(vmem, PosColTexCoordVertex::ms_layout);
         
         const bgfx::Memory* imem = bgfx::copy(indices.data(), (uint32_t)(sizeof(int) * indices.size()));
         bgfx::IndexBufferHandle i_ = bgfx::createIndexBuffer(imem, BGFX_BUFFER_INDEX32);
 
         RIGeomEntity* e = new RIGeomEntity{v_, i_};
-        return (CompiledGeometryHandle)e;
+        return (Rml::CompiledGeometryHandle)e;
     }
 
     void ReleaseGeometry(Rml::CompiledGeometryHandle geometry) override {
@@ -138,7 +138,7 @@ public:
     void SetScissorRegion(Rml::Rectanglei region) override {
         scissor_region_ = region;
         if (scissor_enabled_) {
-            bgfx::setScissor(region.x, region.y, region.width, region.height);
+            bgfx::setScissor(region.Left(), region.Top(), region.Width(), region.Height());
         }
     }
 
@@ -156,10 +156,10 @@ public:
 
         bgfx::TextureHandle tex = NoTextureFallback;
         if (hasTexture) {
-            switch (e->type) {
+            switch (et->type) {
                 case RILoadedTextureType::Asset: {
                     MipuWorldAssetManager::Asset* a = (MipuWorldAssetManager::Asset*)et->addr;
-                    tex = asset->Imported[1].get<ClientImageImport::Data>()->texture;
+                    tex = a->Imported[1].get<ClientImageImport::Data>()->texture;
                     break;
                 }
                 case RILoadedTextureType::Generated: {

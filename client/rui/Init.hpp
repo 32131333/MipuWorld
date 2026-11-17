@@ -3,13 +3,15 @@
 #include <RmlUi/Core.h>
 
 // Импорт всеих зависемостеи после импорта самаво rmlui
-#include "AssetFile.hpp"
 #include "AssetFileInterface.hpp"
 #include "RenderInterface.hpp"
 #include "SystemInterface.hpp"
 
 Rml::Context* gctx = nullptr;
 Rml::ElementDocument* gdoc = nullptr;
+
+
+extern int drawableWidth, drawableHeight;
 
 int RmlUiGetKeyModifierState() {
     SDL_Keymod sdl_mods = SDL_GetModState();
@@ -27,17 +29,16 @@ int RmlUiGetKeyModifierState() {
 Rml::Input::KeyIdentifier RmlUiConvertKey(SDL_Keycode sdl_key) {
     switch (sdl_key) {
         // Буквы (регистр не важен, RmlUi сам разберётся с Shift)
-        #define L(l_, L_) case SDLK_l_: return Rml::Input::KI_L_
+        #define L(l_, L_) case SDLK_##l_: return Rml::Input::KI_##L_
         L(a, A);L(b, B);L(c, C);L(d, D);L(e, E);L(f, F);
         L(g, G);L(h, H);L(i, I);L(j, J);L(k, K);L(l, L);
         L(m, M);L(n, N);L(o, O);L(p, P);L(q, Q);L(r, R);
         L(s, S);L(t, T);L(u, U);L(v, V);L(w, W);L(x, X);
         L(y, Y);L(z, Z);
         #undef L
-        // ... и так далее для всех букв ...
 
         // Цифры
-        #define N(N_) case SDLK_N_: return Rml::Input::KI_N_
+        #define N(N_) case SDLK_##N_: return Rml::Input::KI_##N_
         N(1);N(2);N(3);N(4);N(5);N(6);N(7);N(8);N(9);N(0);
         #undef N
 
@@ -55,7 +56,7 @@ Rml::Input::KeyIdentifier RmlUiConvertKey(SDL_Keycode sdl_key) {
         case SDLK_DOWN:  return Rml::Input::KI_DOWN;
 
         // Функциональные клавиши
-        #define F(F_) case SDLK_F_: return Rml::Input::KI_F_
+        #define F(F_) case SDLK_F##F_: return Rml::Input::KI_F##F_
         F(1);F(2);F(3);F(4);F(5);F(6);F(7);F(8);F(9);F(10);F(11);F(12);
         #undef F
 
@@ -72,17 +73,17 @@ Rml::Input::KeyIdentifier RmlUiConvertKey(SDL_Keycode sdl_key) {
     }
 }
 
-inline void RmlUiInit() {
-    Rml::SetFileInterface(&AssetFileInterface);
-    Rml::SetSystemInterface(&SystemInterface_);
-    Rml::SetRenderInterface(&RenderInterface_);
+inline void RmlUiInit(const int& w, const int& h) {
+    Rml::SetFileInterface(new AssetFileInterface());
+    Rml::SetSystemInterface(new SystemInterface_());
+    Rml::SetRenderInterface(new RenderInterface_());
 
     Rml::Initialise();
     Rml::LoadFontFace("asset://MKawaii.ttf");
 
     //Rml::Shutdown()
-    ctx = Rml::CreateContext("main", { (int)w, (int)h });
-    doc = ctx->LoadDocument("asset://ui/main.rml");
+    gctx = Rml::CreateContext("main", { w,h });
+    gdoc = gctx->LoadDocument("asset://ui/main.rml");
 
-    doc->Show();
+    gdoc->Show();
 }

@@ -90,8 +90,9 @@ struct PosColTexCoordVertex {
             .add(bgfx::Attrib::TexCoord0, 2, bgfx::AttribType::Float)
             .end();
     }
+    static bgfx::VertexLayout ms_layout;
 };
-bgfx::VertexLayout PosVertex::ms_layout;
+bgfx::VertexLayout PosColTexCoordVertex::ms_layout;
 
 
 
@@ -171,12 +172,12 @@ struct Mesh {
             // а в примитивных шейдерах юниформа глобальной трансформацции более не используется
             bgfx::setUniform(u_MeshGlobalTransform, glm::value_ptr(globalTransform));
 
-            float meshData[4] = {
-                bgfx::isValid(texture) ? 1.0f : 0.0f,
-                bgfx::isValid(materialMap) ? 1.0f : 0.0f, 
-                bgfx::isValid(normalMap) ? 1.0f : 0.0f,
-                (bgfx::isValid(emissiveMap) || (emissiveFactor[0] > 0.0f || emissiveFactor[1] > 0.0f || emissiveFactor[2] > 0.0f || emissiveFactor[3] > 0.0f)) ? 1.0f : 0.0f,
-            };
+
+            
+            if (morphed && hasMorphs) {
+                bgfx::setTexture(5, s_MorphsPosTex, morphPosTex);
+                bgfx::setTexture(6, s_MorphsNrmTex, morphNrmTex);
+            }
           
             float meshSkinningData[4] = { // mpclient.exe caused an Access Violation at location 00007FFE2F85155E in module aticfx64.dll Reading from location 000001A2E76853D0.
                 rigged && hasSkinning ? 1.0f : 0.0f,
@@ -185,10 +186,13 @@ struct Mesh {
                 morphed && hasMorphs ? static_cast<float>(morphCount) : 0.0f
             };
 
-            if (morphed && hasMorphs) {
-                bgfx::setTexture(5, s_MorphsPosTex, morphPosTex);
-                bgfx::setTexture(6, s_MorphsNrmTex, morphNrmTex);
-            }
+
+            float meshData[4] = {
+                bgfx::isValid(texture) ? 1.0f : 0.0f,
+                bgfx::isValid(materialMap) ? 1.0f : 0.0f, 
+                bgfx::isValid(normalMap) ? 1.0f : 0.0f,
+                (bgfx::isValid(emissiveMap) || (emissiveFactor[0] > 0.0f || emissiveFactor[1] > 0.0f || emissiveFactor[2] > 0.0f || emissiveFactor[3] > 0.0f)) ? 1.0f : 0.0f,
+            };
 
             bgfx::setUniform(u_MeshParams, meshData);
             bgfx::setUniform(u_MeshSkinningParams, meshSkinningData);

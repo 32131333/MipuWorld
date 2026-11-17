@@ -1,6 +1,7 @@
 #pragma once
 
 
+#include <RmlUi/Core.h>
 
 class SystemInterface_ : public Rml::SystemInterface {
     public:

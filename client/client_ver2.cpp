@@ -13,6 +13,7 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
+#include <bx/math.h>
 
 #include <magic_enum.hpp>
 
@@ -213,15 +214,13 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    RmlUiInit();
-
     
     const bgfx::Caps* caps = bgfx::getCaps();
     isInstancingSupported = (caps->supported & BGFX_CAPS_INSTANCING) != 0;
     std::cout << "[Client] isInstancingSupported is " << (isInstancingSupported ? "true" : "false") << std::endl;
 
     PosColorVertex::init();
-    PosColTexCoordVertex::Init();
+    PosColTexCoordVertex::init();
     initiliazePrimitives(GeometricalPrimitives);
     initQuad();
     initializeUniformHandle();
@@ -246,11 +245,14 @@ int main(int argc, char* argv[]) {
     blueNoiseAsset = asset.second;
     
     updateGBuffer(drawableWidth, drawableHeight);
+
+    
+    RmlUiInit(drawableWidth, drawableHeight);
     
     while (!quit) {
         while (SDL_PollEvent(&e) != 0) {
             auto key_modifier_state = RmlUiGetKeyModifierState();
-            bool takedByRml = false;
+            bool untakedByRml = true;
 
             if (e.type == SDL_QUIT) {
                 quit = true;
@@ -269,49 +271,46 @@ int main(int argc, char* argv[]) {
                 }
             }
             else if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_LEAVE) {
-                takedByRml = gctx->ProcessMouseLeave();
+                untakedByRml = gctx->ProcessMouseLeave();
             }
             else if (e.type == SDL_MOUSEMOTION) {
-                takedByRml = gctx->ProcessMouseMove(e.motion.x, e.motion.y, key_modifier_state);
+                untakedByRml = gctx->ProcessMouseMove(e.motion.x, e.motion.y, key_modifier_state);
             }
             else if (e.type == SDL_MOUSEBUTTONDOWN) {
-                takedByRml = gctx->ProcessMouseButtonDown(e.button.button, key_modifier_state);
+                untakedByRml = gctx->ProcessMouseButtonDown(e.button.button, key_modifier_state);
             }
             else if (e.type == SDL_MOUSEBUTTONUP) {
-                takedByRml = gctx->ProcessMouseButtonUp(e.button.button, key_modifier_state);
+                untakedByRml = gctx->ProcessMouseButtonUp(e.button.button, key_modifier_state);
             }
             else if (e.type == SDL_MOUSEWHEEL) {
-                takedByRml = gctx->ProcessMouseButtonUp(-(float)e.wheel.y, key_modifier_state);
+                untakedByRml = gctx->ProcessMouseWheel(-(float)e.wheel.y, key_modifier_state);
             }
             else if (e.type == SDL_KEYDOWN) {
                 const Rml::Input::KeyIdentifier key = RmlUiConvertKey(e.key.keysym.sym);
-                takedByRml = context->ProcessKeyDown(key, key_modifier_state);
+                untakedByRml = gctx->ProcessKeyDown(key, key_modifier_state);
 
                 // Особый случай: Enter в текстовых полях
                 if (key == Rml::Input::KI_RETURN || key == Rml::Input::KI_NUMPADENTER) {
-                    takedByRml = context->ProcessTextInput('\n');
+                    untakedByRml = gctx->ProcessTextInput('\n');
                 }
-                break;
-            }
-            else if (e.type == SDL_KEYUP) {
-                const Rml::Input::KeyIdentifier key = RmlUiConvertKey(e.key.keysym.sym);
-                takedByRml = context->ProcessKeyUp(key, key_modifier_state);
-                break;
-            }
-            else if (e.type == SDL_TEXTINPUT) {
-                takedByRml = context->ProcessTextInput(Rml::String(e.text.text));
-                break;
-            }
-            else if (e.type == SDL_KEYDOWN && !e.key.repeat) {
-                // Тут больше для отладки
-                if (e.key.keysym.scancode == SDL_SCANCODE_TAB) {
+
+
+                
+                if (!e.key.repeat && e.key.keysym.scancode == SDL_SCANCODE_TAB) {
                     // dump.hpp
                     std::string d = makeDump(client);
                     createDumpFile(d);
                 }
             }
+            else if (e.type == SDL_KEYUP) {
+                const Rml::Input::KeyIdentifier key = RmlUiConvertKey(e.key.keysym.sym);
+                untakedByRml = gctx->ProcessKeyUp(key, key_modifier_state);
+            }
+            else if (e.type == SDL_TEXTINPUT) {
+                untakedByRml = gctx->ProcessTextInput(Rml::String(e.text.text));
+            }
             // idk/handleEvent.hpp
-            if (!takedByRml) handleEvent(e, &client); // Передача событий уже на игровой мир
+            if (untakedByRml) handleEvent(e, &client); // Передача событий уже на игровой мир
         }
         client.tick(); // Время с прошлого тика dt определяется внутри класса автоматически
         CRASH_HANDLER_ROOT_POINTER = client.Root;
@@ -326,7 +325,13 @@ int main(int argc, char* argv[]) {
         } else {
             // Фалбек
             float ortho[16];
-            bx::mtxOrtho(ortho, 0.0f, (float)drawableWidth, (float)drawableHeight, 0.0f, 0.0f, 1000.0f);
+            bx::mtxOrtho(ortho,
+             0.0f, (float)drawableWidth,
+             (float)drawableHeight, 0.0f, 
+             0.0f, 1000.0f,
+             0.0f,
+             bgfx::getCaps()->homogeneousDepth,
+             bx::Handedness::Left);
         
             bgfx::setViewTransform(13, nullptr, ortho);
             bgfx::setViewFrameBuffer(13, BGFX_INVALID_HANDLE);
