@@ -4,8 +4,14 @@ $input v_color0, v_texcoord0
 
 SAMPLER2D(s_gBufferAlbedo, 0);
 
+uniform vec4 u_MeshParams;
+
 void main()
 {
-    vec4 texColor = texture2D(s_gBufferAlbedo, v_texcoord0);
-    gl_FragColor = texColor * v_color0;
+    gl_FragColor = texColor;
+
+    if (u_MeshParams.x > 0.0f) {
+        vec4 texColor = texture2D(s_gBufferAlbedo, v_texcoord0);
+        gl_FragColor = texColor * v_color0;
+    }
 }

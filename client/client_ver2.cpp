@@ -24,6 +24,8 @@
 
 #include "idk/ClientMeshImport.hpp"
 
+#include "rui/Init.hpp"
+
 #include "../engine/utils/crash_handler.hpp"
 
 extern Instance* CRASH_HANDLER_ROOT_POINTER;
@@ -58,6 +60,7 @@ MipuWorldAssetManager::Asset* blueNoiseAsset;
 #include "idk/rootDrawer.hpp"
 #include "idk/handleEvent.hpp"
 
+extern Rml::Context* gctx;
 
 int main(int argc, char* argv[]) {
     std::set_terminate(crash_handler);
@@ -210,6 +213,8 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
+    RmlUiInit();
+
     
     const bgfx::Caps* caps = bgfx::getCaps();
     isInstancingSupported = (caps->supported & BGFX_CAPS_INSTANCING) != 0;
@@ -244,6 +249,9 @@ int main(int argc, char* argv[]) {
     
     while (!quit) {
         while (SDL_PollEvent(&e) != 0) {
+            auto key_modifier_state = RmlUiGetKeyModifierState();
+            bool takedByRml = false;
+
             if (e.type == SDL_QUIT) {
                 quit = true;
             }
@@ -257,7 +265,42 @@ int main(int argc, char* argv[]) {
                 
                 if (drawableWidth != 0 && drawableHeight != 0) {
                     updateGBuffer(drawableWidth, drawableHeight);
+                    gctx->SetDimensions({drawableWidth, drawableHeight});
                 }
+            }
+            else if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_LEAVE) {
+                takedByRml = gctx->ProcessMouseLeave();
+            }
+            else if (e.type == SDL_MOUSEMOTION) {
+                takedByRml = gctx->ProcessMouseMove(e.motion.x, e.motion.y, key_modifier_state);
+            }
+            else if (e.type == SDL_MOUSEBUTTONDOWN) {
+                takedByRml = gctx->ProcessMouseButtonDown(e.button.button, key_modifier_state);
+            }
+            else if (e.type == SDL_MOUSEBUTTONUP) {
+                takedByRml = gctx->ProcessMouseButtonUp(e.button.button, key_modifier_state);
+            }
+            else if (e.type == SDL_MOUSEWHEEL) {
+                takedByRml = gctx->ProcessMouseButtonUp(-(float)e.wheel.y, key_modifier_state);
+            }
+            else if (e.type == SDL_KEYDOWN) {
+                const Rml::Input::KeyIdentifier key = RmlUiConvertKey(e.key.keysym.sym);
+                takedByRml = context->ProcessKeyDown(key, key_modifier_state);
+
+                // Особый случай: Enter в текстовых полях
+                if (key == Rml::Input::KI_RETURN || key == Rml::Input::KI_NUMPADENTER) {
+                    takedByRml = context->ProcessTextInput('\n');
+                }
+                break;
+            }
+            else if (e.type == SDL_KEYUP) {
+                const Rml::Input::KeyIdentifier key = RmlUiConvertKey(e.key.keysym.sym);
+                takedByRml = context->ProcessKeyUp(key, key_modifier_state);
+                break;
+            }
+            else if (e.type == SDL_TEXTINPUT) {
+                takedByRml = context->ProcessTextInput(Rml::String(e.text.text));
+                break;
             }
             else if (e.type == SDL_KEYDOWN && !e.key.repeat) {
                 // Тут больше для отладки
@@ -268,7 +311,7 @@ int main(int argc, char* argv[]) {
                 }
             }
             // idk/handleEvent.hpp
-            handleEvent(e, &client);
+            if (!takedByRml) handleEvent(e, &client); // Передача событий уже на игровой мир
         }
         client.tick(); // Время с прошлого тика dt определяется внутри класса автоматически
         CRASH_HANDLER_ROOT_POINTER = client.Root;
@@ -280,11 +323,24 @@ int main(int argc, char* argv[]) {
         // А здесь будет типо рендер всего дерева
         if (client.Root && drawableWidth != 0 && drawableHeight != 0) {
             drawRoot(client.Root, Camera);
+        } else {
+            // Фалбек
+            float ortho[16];
+            bx::mtxOrtho(ortho, 0.0f, (float)drawableWidth, (float)drawableHeight, 0.0f, 0.0f, 1000.0f);
+        
+            bgfx::setViewTransform(13, nullptr, ortho);
+            bgfx::setViewFrameBuffer(13, BGFX_INVALID_HANDLE);
+            bgfx::setViewRect(13, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
         }
+        // ui, нативный ui
+        gctx->Update();
+        gctx->Render();
+
         bgfx::frame();
     }
 
     client.disconnect();
+    Rml::Shutdown();
     MipuWorldAssetManager::freeAllAssets();
     bgfx::shutdown();
     SDL_DestroyWindow(window);

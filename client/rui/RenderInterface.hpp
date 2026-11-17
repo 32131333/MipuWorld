@@ -3,10 +3,13 @@
 #include "../../engine/assetmanager/AssetManager.hpp"
 #include "../../engine/assetmanager/AssetTypes/Image.hpp"
 #include "../idk/ClientImageImport.hpp"
+#include "../values.hpp"
 
 extern bgfx::TextureHandle NoTextureFallback;
 extern int drawableWidth;
 extern int drawableHeight;
+
+extern bgfx::ProgramHandle RmlUiRenderProgram;
 
 #include <cstdint>
 
@@ -165,6 +168,12 @@ public:
                 }
             }
         } // Надо передать в шейдер шо текстура может быть да типо да без текстуры
+
+        float meshData[4] = {
+            hasTexture ? 1.0f : 0.0f,
+            0.0f,0.0f,0.0f
+        };
+        bgfx::setUniform(u_MeshParams, meshData);
 
         bgfx::setTexture(0, s_gBufferAlbedo, tex); // Мне лень регистрировать новые юниформы
 

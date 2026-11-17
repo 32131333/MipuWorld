@@ -22,6 +22,7 @@ bgfx::ProgramHandle upSampleProgram = BGFX_INVALID_HANDLE;
 bgfx::ProgramHandle blurProgram = BGFX_INVALID_HANDLE;
 bgfx::ProgramHandle downSampleProgram = BGFX_INVALID_HANDLE;
 bgfx::ProgramHandle brightPassProgram = BGFX_INVALID_HANDLE;
+bgfx::ProgramHandle RmlUiRenderProgram = BGFX_INVALID_HANDLE;
 
 
 // Загрузка шейдера
@@ -99,6 +100,7 @@ inline void loadShaders() {
     LOADSHDR(blurProgram, vs_2d_simple.bin, fs_blur.bin);
     LOADSHDR(downSampleProgram, vs_2d_simple.bin, fs_downsample.bin);
     LOADSHDR(brightPassProgram, vs_2d_simple.bin, fs_brightpass.bin);
+    LOADSHDR(RmlUiRenderProgram, vs_rmlui.bin, fs_rmlui.bin);
 
     std::cout << "\nHope that all shahers is OK :< \n\n" << std::endl;
 
