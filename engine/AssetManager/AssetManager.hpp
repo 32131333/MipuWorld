@@ -268,6 +268,16 @@ namespace MipuWorldAssetManager {
             notUsing = true;
             isRawReady = false; // Незн вызываются ли атомарные операции, но вприцнипе тут многопоточность уже не важна
         }
+    
+        // Принудительно выполняет парс файла вне тиков
+        void forceHandle() {
+            if (!it->dataIsHandled) {
+                if (it->isSuccesfullyLoaded) {
+                    it->whenDataReady();
+                }
+                it->dataIsHandled = true;
+            }
+        }
         
         ~Asset() {
             // Плевать, готова ли структура
@@ -336,6 +346,15 @@ namespace MipuWorldAssetManager {
         }
 
         return a;
+    }
+
+    void unuse(Asset* asset) {
+        if (asset->notUsing) return;
+
+        if (asset->usedCount != 0) asset->usedCount--;
+        else {
+            asset->unusedTickLeft = 255;
+        }
     }
 
     void unuse(size_t idx) {

@@ -170,6 +170,8 @@ compile_shader_all_types(fs_upsample fragment "${CMAKE_SYSTEM_NAME}")
 compile_shader_all_types(fs_downsample fragment "${CMAKE_SYSTEM_NAME}")
 compile_shader_all_types(fs_blur fragment "${CMAKE_SYSTEM_NAME}")
 compile_shader_all_types(fs_brightpass fragment "${CMAKE_SYSTEM_NAME}")
+compile_shader_all_types(fs_rmlui fragment "${CMAKE_SYSTEM_NAME}")
+compile_shader_all_types(vs_rmlui vertex "${CMAKE_SYSTEM_NAME}")
 message(STATUS "Platform: ${CMAKE_SYSTEM_NAME}")
 
 get_property(GENERATED_SHADERS GLOBAL PROPERTY GLOBAL_GENERATED_SHADERS)

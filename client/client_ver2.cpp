@@ -216,6 +216,7 @@ int main(int argc, char* argv[]) {
     std::cout << "[Client] isInstancingSupported is " << (isInstancingSupported ? "true" : "false") << std::endl;
 
     PosColorVertex::init();
+    PosColTexCoordVertex::Init();
     initiliazePrimitives(GeometricalPrimitives);
     initQuad();
     initializeUniformHandle();

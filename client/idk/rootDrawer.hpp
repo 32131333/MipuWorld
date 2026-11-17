@@ -558,7 +558,12 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
     //float frmidx = 0.0f;
     
     // Преобразуем в данные glm::mat4(вроде матрица4 из opengl math для bgfx)
-    
+
+    // Ортогоналка
+    float ortho[16];
+    bx::mtxOrtho(ortho, 0.0f, (float)drawableWidth, (float)drawableHeight, 0.0f, 0.0f, 1000.0f);
+
+
     // Достаем свойства из камеры
     CFrame& CameraCF = Camera->cf;
     PlayerCameraMode CameraMode = (PlayerCameraMode)Camera->mode;
@@ -990,6 +995,8 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
     }
 
 
+
+    bgfx::setViewTransform(13, nullptr, ortho);
 
     // Финал
     bgfx::setViewFrameBuffer(13, BGFX_INVALID_HANDLE);
