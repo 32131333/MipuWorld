@@ -203,6 +203,8 @@ namespace MipuWorldAssetManager {
 
         AssetType confirmedType = AssetType::IDK;
 
+        std::jthrad getting_thread;
+
         // 1. Данные готовы
         // 2. Асинхронность больше не задействуется
         // 3. К данным можно обращаться
@@ -238,11 +240,11 @@ namespace MipuWorldAssetManager {
 
 
             // Процесс получения данных
-            std::thread([this]() {
+            getting_thread = std::jthread([this]() {
                 IOGetter::handle(AssetName, rawData, [this](bool success) {
                     this->whenReady(success);
                 });
-            }).detach();
+            });
         }
         void releaseImported() {
             for (auto& i : Imported) {
