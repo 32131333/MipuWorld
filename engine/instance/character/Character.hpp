@@ -8,6 +8,8 @@
 
 #include "../../utils/rotateVector.hpp"
 
+#include "../../structures/keycode.hpp"
+
 #include <string>
 
 class Character : public Instance {
@@ -106,18 +108,18 @@ class Character : public Instance {
 
             Vec3 moveDir{0.0f, 0.0f, 0.0f};
 
-            if (uis->isKeyPressed("W")) moveDir += dirF; 
-            if (uis->isKeyPressed("S")) moveDir -= dirF; 
-            if (uis->isKeyPressed("D")) moveDir += dirR; 
-            if (uis->isKeyPressed("A")) moveDir -= dirR; 
+            if (uis->isKeyPressed(KeyCode::Key_W)) moveDir += dirF; 
+            if (uis->isKeyPressed(KeyCode::Key_S)) moveDir -= dirF; 
+            if (uis->isKeyPressed(KeyCode::Key_D)) moveDir += dirR; 
+            if (uis->isKeyPressed(KeyCode::Key_A)) moveDir -= dirR; 
             moveDir = moveDir.normalized();
 
-            if (uis->isKeyPressed("Left Shift")) WalkSpeed *= runmultipler;
+            if (uis->isKeyPressed(KeyCode::Key_LShift)) WalkSpeed *= runmultipler;
 
             moveDir = moveDir * WalkSpeed;
 
 
-            bool jumping = uis->isKeyPressed("Space");
+            bool jumping = uis->isKeyPressed(KeyCode::Key_Space);
             /*if (moveDir.x != 0 || moveDir.y != 0 || moveDir.z != 0 || jumping) {
                 walk(moveDir, jumping);
             }*/

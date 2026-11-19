@@ -26,6 +26,7 @@
 #include "idk/ClientMeshImport.hpp"
 
 #include "rui/Init.hpp"
+#include "rui/HandleRmlEvents.hpp"
 
 #include "../engine/utils/crash_handler.hpp"
 
@@ -252,7 +253,7 @@ int main(int argc, char* argv[]) {
     while (!quit) {
         while (SDL_PollEvent(&e) != 0) {
             auto key_modifier_state = RmlUiGetKeyModifierState();
-            bool untakedByRml = true;
+            bool untakenByRml = true;
 
             if (e.type == SDL_QUIT) {
                 quit = true;
@@ -270,47 +271,19 @@ int main(int argc, char* argv[]) {
                     gctx->SetDimensions({drawableWidth, drawableHeight});
                 }
             }
-            else if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_LEAVE) {
-                untakedByRml = gctx->ProcessMouseLeave();
-            }
-            else if (e.type == SDL_MOUSEMOTION) {
-                untakedByRml = gctx->ProcessMouseMove(e.motion.x, e.motion.y, key_modifier_state);
-            }
-            else if (e.type == SDL_MOUSEBUTTONDOWN) {
-                untakedByRml = gctx->ProcessMouseButtonDown(e.button.button, key_modifier_state);
-            }
-            else if (e.type == SDL_MOUSEBUTTONUP) {
-                untakedByRml = gctx->ProcessMouseButtonUp(e.button.button, key_modifier_state);
-            }
-            else if (e.type == SDL_MOUSEWHEEL) {
-                untakedByRml = gctx->ProcessMouseWheel(-(float)e.wheel.y, key_modifier_state);
-            }
             else if (e.type == SDL_KEYDOWN) {
-                const Rml::Input::KeyIdentifier key = RmlUiConvertKey(e.key.keysym.sym);
-                untakedByRml = gctx->ProcessKeyDown(key, key_modifier_state);
-
-                // Особый случай: Enter в текстовых полях
-                if (key == Rml::Input::KI_RETURN || key == Rml::Input::KI_NUMPADENTER) {
-                    untakedByRml = gctx->ProcessTextInput('\n');
-                }
-
-
-                
                 if (!e.key.repeat && e.key.keysym.scancode == SDL_SCANCODE_TAB) {
                     // dump.hpp
                     std::string d = makeDump(client);
                     createDumpFile(d);
                 }
             }
-            else if (e.type == SDL_KEYUP) {
-                const Rml::Input::KeyIdentifier key = RmlUiConvertKey(e.key.keysym.sym);
-                untakedByRml = gctx->ProcessKeyUp(key, key_modifier_state);
-            }
-            else if (e.type == SDL_TEXTINPUT) {
-                untakedByRml = gctx->ProcessTextInput(Rml::String(e.text.text));
-            }
+
+            // Вызов Rml
+            HandleRmlEvents(gctx, e, untakenByRml, key_modifier_state);
+
             // idk/handleEvent.hpp
-            if (untakedByRml) handleEvent(e, &client); // Передача событий уже на игровой мир
+            if (untakenByRml) handleEvent(e, &client); // Передача событий уже на игровой мир
         }
         client.tick(); // Время с прошлого тика dt определяется внутри класса автоматически
         CRASH_HANDLER_ROOT_POINTER = client.Root;

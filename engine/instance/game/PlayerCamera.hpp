@@ -18,6 +18,8 @@
 
 #include "../../utils/rotateVector.hpp"
 
+#include "../../structures/keycode.hpp"
+
 #include <string>
 
 enum class PlayerCameraMode : uint8_t {
@@ -89,15 +91,15 @@ class PlayerCamera : public Transformable {
                 float freecamSpeed = freecamspeed;
                 Vec3 m = Vec3::zero();
 
-                if (uis->isKeyPressed("Left Shift")) freecamSpeed *= 50.0f;
+                if (uis->isKeyPressed(KeyCode::Key_LShift)) freecamSpeed *= 50.0f;
 
-                if (uis->isKeyPressed("W")) m.z -= freecamSpeed * dt; 
-                if (uis->isKeyPressed("S")) m.z += freecamSpeed * dt; 
-                if (uis->isKeyPressed("A")) m.x -= freecamSpeed * dt;
-                if (uis->isKeyPressed("D")) m.x += freecamSpeed * dt;
+                if (uis->isKeyPressed(KeyCode::Key_W)) m.z -= freecamSpeed * dt; 
+                if (uis->isKeyPressed(KeyCode::Key_S)) m.z += freecamSpeed * dt; 
+                if (uis->isKeyPressed(KeyCode::Key_A)) m.x -= freecamSpeed * dt;
+                if (uis->isKeyPressed(KeyCode::Key_D)) m.x += freecamSpeed * dt;
 
-                if (uis->isKeyPressed("E")) m.y += freecamSpeed * dt; 
-                if (uis->isKeyPressed("Q")) m.y -= freecamSpeed * dt;
+                if (uis->isKeyPressed(KeyCode::Key_E)) m.y += freecamSpeed * dt; 
+                if (uis->isKeyPressed(KeyCode::Key_Q)) m.y -= freecamSpeed * dt;
 
                 if (m.x != 0 || m.y != 0 || m.z != 0) {
                     CFrame camCF = cf; // Унаследован от Transofmable

@@ -918,6 +918,29 @@ class Instance {
 					break; \
 				} 
 
+			// lerp > Result = Start + (End - Start) * t
+			#define INTERPOLATED_PRIMITIVE(Type, RealType) \
+				case StrictPropertyType::Type: { \
+					bool tooClose = false; \
+					\
+					RealType* d = getProperty<RealType>(data); \
+					RealType* end = getProperty<RealType>(data, true); \
+					\
+					RealType interpolated = std::lerp(*d, *end, alpha); \
+					\
+					tooClose = std::abs(interpolated - *end) <= 0.01; \
+					\
+					*d = interpolated; \
+					\
+					if (tooClose) { \
+						*d = *end; \
+						data.lerping = false; \
+					} \
+					\
+					onPropertyLerping.fire(name);\
+					break; \
+				}
+
 #if defined(CLIENT)	
     		for (auto& [name, data] : PropertiesData) {
         		if (data.canLerp && data.lerping) {
@@ -926,12 +949,14 @@ class Instance {
 					switch (data.type) {
 						INTERPOLATED(Vector3, Vec3)
 						INTERPOLATED(CFrame, CFrame)
+						INTERPOLATED_PRIMITIVE(Float, float)
 					}
     		    }
     		}
 #endif
 			
 			#undef INTERPOLATED
+			#undef INTERPOLATED_PRIMITIVE
 			
     		// Рекурсия по детям
     		for (auto child : children) child->update(dt);

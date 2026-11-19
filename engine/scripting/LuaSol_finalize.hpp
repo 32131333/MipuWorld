@@ -14,7 +14,8 @@
     X(PropertyID) \
     X(InstanceClassID) \
     X(PlayerCameraMode) \
-    X(InstanceMoveType)
+    X(InstanceMoveType) \
+    X(KeyCode)
 
 #define SOL_REGISTERED_USERDATAS \
     X(CFrame) \
