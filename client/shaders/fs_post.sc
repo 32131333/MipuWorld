@@ -249,7 +249,7 @@ vec3 getSunLight(
     // Тестовый блок: Specular
     vec3 specularComponent = vec3(0.0, 0.0, 0.0);
 
-    if (diffuseFactor > 0.0 && specularStrength > 0.0) {
+    if (/*diffuseFactor > 0.0 && */specularStrength > 0.0) {
         vec3 viewDir = normalize(cameraPos - worldPos);
         vec3 halfDir = normalize(lightDir + viewDir);
         float ndoth = max(dot(normal, halfDir), 0.0);
@@ -263,10 +263,27 @@ vec3 getSunLight(
         float specFactor = pow(ndoth, shininess) * specularStrength;
 
         // Блик затухает так же, как солнце, и гасится окклюзией (ao), чтобы не блестеть в глубоких щелях
-        specularComponent = lightColor * specFactor * attenuation * ao;
-    }
+        
+        // 2-ой тестовый блок. ОТражение НЕБА
+        // 1. Нужно получить способ посмотреть от объета, имея позицию и нормаль
+        // 2. Это вообще практично?
 
-    return diffuseComponent + specularComponent*Metalness; 
+        // Вообщем, если верить теории, мне нужен отраженный вектор
+        vec3 reflectDir = reflect(viewDir, normalize(normal));
+        vec4 clipSpace = mul(u_viewProj, float4(reflectDir, 0.0));
+        vec2 ndc = clipSpace.xy / clipSpace.w;
+        vec2 fakeUV = ndc * 0.5 + 0.5;
+        
+        vec3 skySpec = getSkyColor(
+            fakeUV, 
+            reflectDir
+        );
+
+        //specularComponent= skySpec;
+        specularComponent = (specFactor*skySpec + (specFactor * attenuation * diffuseFactor * lightColor))*ao;
+    }
+ 
+    return diffuseComponent + specularComponent;
 }
 
 
