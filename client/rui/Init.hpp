@@ -27,7 +27,7 @@ int RmlUiGetKeyModifierState() {
     return key_modifier_state;
 }
 
-inline void RmlUiInit(const int& w, const int& h) {
+inline void RmlUiInit(const int& w, const int& h, const float& a) {
     Rml::SetFileInterface(new AssetFileInterface());
     Rml::SetSystemInterface(new SystemInterface_());
     Rml::SetRenderInterface(new RenderInterface_());
@@ -37,6 +37,7 @@ inline void RmlUiInit(const int& w, const int& h) {
 
     //Rml::Shutdown()
     gctx = Rml::CreateContext("main", { w,h });
+    gctx->SetDensityIndependentPixelRatio(a);
     gdoc = gctx->LoadDocument("asset://ui/main.rml");
 
     gdoc->Show();

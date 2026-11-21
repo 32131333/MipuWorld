@@ -49,6 +49,7 @@ const int HEIGHT = 450;
 bool isInstancingSupported;
 
 int drawableWidth, drawableHeight;
+int winWidth, winHeight;
 
 //MeshMap Meshes;
 
@@ -178,6 +179,9 @@ int main(int argc, char* argv[]) {
     }
 
     SDL_GL_GetDrawableSize(window, &drawableWidth, &drawableHeight);
+    SDL_GetWindowSize(window, &winWidth, &winHeight);
+    float dpi_scale = dpi_scale = (float)drawableWidth / (float)winWidth;
+
 
     if (rendererType == bgfx::RendererType::OpenGL) {
         // Создаем контекст OpenGL через SDL2
@@ -248,7 +252,7 @@ int main(int argc, char* argv[]) {
     updateGBuffer(drawableWidth, drawableHeight);
 
     
-    RmlUiInit(drawableWidth, drawableHeight);
+    RmlUiInit(drawableWidth, drawableHeight, dpi_scale);
     
     while (!quit) {
         while (SDL_PollEvent(&e) != 0) {
@@ -267,8 +271,11 @@ int main(int argc, char* argv[]) {
                 bgfx::setViewRect(0, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
                 
                 if (drawableWidth != 0 && drawableHeight != 0) {
+                    dpi_scale = (float)drawableWidth / (float)winWidth;
+
                     updateGBuffer(drawableWidth, drawableHeight);
                     gctx->SetDimensions({drawableWidth, drawableHeight});
+                    gctx->SetDensityIndependentPixelRatio(dpi_scale);
                 }
             }
             else if (e.type == SDL_KEYDOWN) {
