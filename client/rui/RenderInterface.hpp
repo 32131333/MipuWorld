@@ -33,6 +33,8 @@ private:
     
     bool scissor_enabled_ = false;
     Rml::Rectanglei scissor_region_ = {};
+
+    Rml::Matrix4f transform;
 public:
     RenderInterface_() : Rml::RenderInterface() {}
 
@@ -171,22 +173,38 @@ public:
 
         float meshData[4] = {
             hasTexture ? 1.0f : 0.0f,
-            0.0f,0.0f,0.0f
+            translation.x, translation.y,
+            0.0f
         };
         bgfx::setUniform(u_MeshParams, meshData);
 
-        bgfx::setTexture(0, s_gBufferAlbedo, tex); // Мне лень регистрировать новые юниформы
+        bgfx::setTexture(0, s_gBufferAlbedo, tex/*, 
+            BGFX_SAMPLER_MIN_POINT | 
+            BGFX_SAMPLER_MAG_POINT | 
+            BGFX_SAMPLER_U_CLAMP | 
+            BGFX_SAMPLER_V_CLAMP
+        */); // Мне лень регистрировать новые юниформы
 
-        float transformData[4] = {translation.x, translation.y, 0.0f, 0.0f};
+        float transformData[16];
+        std::memcpy(transformData, transform.data(), sizeof(float)*16);
         bgfx::setUniform(u_MeshGlobalTransform, transformData);
 
 
         auto state = BGFX_STATE_WRITE_RGB
              | BGFX_STATE_WRITE_A
-             | BGFX_STATE_BLEND_FUNC(BGFX_STATE_BLEND_ONE, BGFX_STATE_BLEND_INV_SRC_ALPHA);
+             | BGFX_STATE_MSAA
+             | BGFX_STATE_BLEND_ALPHA;
         bgfx::setState(state);
 
 
         bgfx::submit(pass, RmlUiRenderProgram);
+    }
+
+    void SetTransform(const Rml::Matrix4f* _transform) {
+        if (_transform) {
+            transform = *_transform;
+        } else {
+            transform = Rml::Matrix4f::Identity();
+        }
     }
 };

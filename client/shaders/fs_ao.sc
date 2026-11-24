@@ -85,14 +85,14 @@ float getIGN(vec2 screenPos) {
 
 
 float makeOcclusion(vec3 fragPos, vec3 viewNormal, vec2 uv) {
-    if (dot(viewNormal, -fragPos) < 0.0) {
+    /*if (dot(viewNormal, -fragPos) < 0.0) {
         viewNormal = -viewNormal;
-    }
+    }*/
 
     const int kernelSize = 16;
 
     float radius    = 0.8;   // Ширина ореола тени (0.4 - 0.8)
-    float bias      = 0.0002; // Микро-порог (чем МЕНЬШЕ, тем ближе тень к щели)
+    float bias      = 0.05; // Микро-порог (чем МЕНЬШЕ, тем ближе тень к щели)
     float intensity = 1.5;   // Множитель силы (2.0 - 3.5)
     float power     = 1.5;   // Контрастность: 1.0 = линейно, 2.0+ = сочные тёмные стыки
 

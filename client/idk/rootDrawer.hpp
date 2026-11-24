@@ -1007,7 +1007,7 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
     // Финал
     bgfx::setViewFrameBuffer(13, BGFX_INVALID_HANDLE);
     bgfx::setViewRect(13, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
-    bgfx::setState(BGFX_STATE_WRITE_RGB);
+    bgfx::setState(BGFX_STATE_WRITE_RGB | BGFX_STATE_MSAA);
 
     bgfx::setTexture(0, s_gBufferAlbedo, gBufferPostTextures[0]);
     bgfx::setTexture(1, s_gBufferAO,     gBufferUpSamplePassTextures[0]); // Переиспользован

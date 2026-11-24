@@ -198,6 +198,7 @@ int main(int argc, char* argv[]) {
     init.type              = rendererType;
     init.resolution.width  = static_cast<uint32_t>(drawableWidth);
     init.resolution.height = static_cast<uint32_t>(drawableHeight);
+    init.resolution.reset  = BGFX_RESET_VSYNC | BGFX_RESET_MSAA_X4;
     init.resolution.reset  = BGFX_RESET_VSYNC;
 
 #if defined(_WIN32)
@@ -267,7 +268,10 @@ int main(int argc, char* argv[]) {
                 
                 SDL_GetWindowSizeInPixels(window, &drawableWidth, &drawableHeight);
                 
-                bgfx::reset(static_cast<uint32_t>(drawableWidth), static_cast<uint32_t>(drawableHeight), BGFX_RESET_VSYNC);
+                bgfx::reset(
+                    static_cast<uint32_t>(drawableWidth), static_cast<uint32_t>(drawableHeight), 
+                    BGFX_RESET_VSYNC | BGFX_RESET_MSAA_X4
+                );
                 bgfx::setViewRect(0, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
                 
                 if (drawableWidth != 0 && drawableHeight != 0) {

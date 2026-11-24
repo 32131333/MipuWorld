@@ -23,8 +23,7 @@ namespace ClientImageImport {
 
         Data* data = new Data{};
 
-        bgfx::TextureFormat::Enum fmt = (state->channels == 4) ? 
-            bgfx::TextureFormat::RGBA8 : bgfx::TextureFormat::RGB8; // Что насчёт изображений с HDR? Ладно это врядли поддерживается
+        bgfx::TextureFormat::Enum fmt = bgfx::TextureFormat::RGBA8;
         
         uint64_t flags = BGFX_SAMPLER_NONE;
 
