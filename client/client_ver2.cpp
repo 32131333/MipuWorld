@@ -337,6 +337,7 @@ int main(int argc, char* argv[]) {
             (float)drawableHeight,
             0.0f,0.0f,
             1000.0f,
+            0.0f,
             bgfx::getCaps()->homogeneousDepth,
             bx::Handedness::Left
         );
