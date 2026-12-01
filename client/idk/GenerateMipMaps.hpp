@@ -1,5 +1,8 @@
 #pragma once
 
+extern bgfx::ViewId globalViewId;
+extern uint8_t usingViewsForRendering;
+
 struct TextureMipmaps {
     // На базовом размере: 1024
     bgfx::TextureHandle x2  = BGFX_INVALID_HANDLE; // 512
@@ -8,6 +11,10 @@ struct TextureMipmaps {
     bgfx::TextureHandle x16 = BGFX_INVALID_HANDLE; // 64
 
     bool generate(bgfx::TextureHandle tid, uint16_t realWidth, uint16_t realHeight) {
+        // Если невожможно сгенерировать мипмапы, пусть будут сгенерированы в последующем кадре
+        if (globalViewId+4>(256-usingViewsForRendering)) return false;
+
+
         bgfx::TextureFormat::Enum fmt = bgfx::TextureFormat::RGBA8;
         uint64_t flags = BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP | BGFX_TEXTURE_RT;
 
@@ -27,15 +34,14 @@ struct TextureMipmaps {
         // Генерация содержимой текстуры
         // т.к. у меня есть шейдер downSample, я попробую сгенерировать на GPU
 
-        uint16_t p = 0;
         auto state = BGFX_STATE_WRITE_RGB
             | BGFX_STATE_WRITE_A;
 
 
         #define ProcessTexture(X, takeFrom, width, height) \
             bgfx::FrameBufferHandle frameX##X = bgfx::createFrameBuffer(1, &x##X, false); \
-            bgfx::setViewFrameBuffer(p, frameX##X); \
-            bgfx::setViewRect(p, 0, 0, widthX##X, heightX##X); \
+            bgfx::setViewFrameBuffer(globalViewId, frameX##X); \
+            bgfx::setViewRect(globalViewId, 0, 0, widthX##X, heightX##X); \
             bgfx::setTexture(0, s_gBufferAlbedo, takeFrom); \
             bgfx::setState(state); \
             \
@@ -47,9 +53,9 @@ struct TextureMipmaps {
             \
             bgfx::setVertexBuffer(0, s_quadVB); \
             bgfx::setIndexBuffer(s_quadIB); \
-            bgfx::submit(p, downSampleProgram); \
+            bgfx::submit(globalViewId, downSampleProgram); \
             bgfx::destroy(frameX##X); \
-            p++
+            globalViewId++
         
         ProcessTexture(2, tid, realWidth, realHeight);
         ProcessTexture(4,  x2, widthX2,   heightX2);
@@ -58,7 +64,7 @@ struct TextureMipmaps {
 
         #undef DefineTexture
         #undef ProcessTexture
-        
+
         return true;
     }
 

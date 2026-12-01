@@ -43,6 +43,10 @@ extern bgfx::ProgramHandle shadowMapProgram;
 extern bgfx::ProgramHandle AOProgram;
 extern bgfx::ProgramHandle AOBLProgram;
 
+inline bgfx::ViewId globalViewId = 0;
+bgfx::ViewId usedViews = 0;
+const uint8_t usingViewsForRendering = 14;
+
 const int WIDTH = 800;
 const int HEIGHT = 450;
 
@@ -317,15 +321,25 @@ int main(int argc, char* argv[]) {
              bgfx::getCaps()->homogeneousDepth,
              bx::Handedness::Left);
         
-            bgfx::setViewTransform(13, nullptr, ortho);
-            bgfx::setViewFrameBuffer(13, BGFX_INVALID_HANDLE);
-            bgfx::setViewRect(13, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
+            bgfx::setViewTransform(globalViewId, nullptr, ortho);
+            bgfx::setViewFrameBuffer(globalViewId, BGFX_INVALID_HANDLE);
+            bgfx::setViewRect(globalViewId, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
         }
         // ui, нативный ui
         gctx->Update();
         gctx->Render();
 
+        globalViewId++;
+
         bgfx::frame();
+
+        // Очистка висячих view
+        for (bgfx::ViewId i = globalViewId; i < usedViews; ++i) {
+            bgfx::resetView(i);
+        }
+
+        usedViews = globalViewId;
+        globalViewId = 0;
     }
 
     client.disconnect();
