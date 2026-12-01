@@ -12,9 +12,7 @@ extern int drawableWidth;
 extern int drawableHeight;
 
 extern bgfx::ProgramHandle RmlUiRenderProgram;
-
-// View, в который RmlUi сабмитит геометрию. Выставляется в main каждый кадр
-extern bgfx::ViewId uiViewId;
+extern bgfx::ViewId globalViewId;
 
 #include <cstdint>
 
@@ -148,8 +146,6 @@ public:
     }
 
     void RenderGeometry(Rml::CompiledGeometryHandle geometry, Rml::Vector2f translation, Rml::TextureHandle texture) override {
-        const bgfx::ViewId pass = uiViewId; // Раньше был const int pass = 13: view 13 больше не настраивался и UI рисовался без проекции
-
         RIGeomEntity* geo = (RIGeomEntity*)geometry;
         RIEntity* et = (RIEntity*)texture;
 
@@ -196,11 +192,10 @@ public:
         auto state = BGFX_STATE_WRITE_RGB
              | BGFX_STATE_WRITE_A
              | BGFX_STATE_MSAA
-             | BGFX_STATE_BLEND_ALPHA;
+             | BGFX_STATE_BLEND_FUNC(BGFX_STATE_BLEND_ONE, BGFX_STATE_BLEND_INV_SRC_ALPHA);
         bgfx::setState(state);
 
-
-        bgfx::submit(pass, RmlUiRenderProgram);
+        bgfx::submit(globalViewId, RmlUiRenderProgram);
     }
 
     void SetTransform(const Rml::Matrix4f* _transform) {
