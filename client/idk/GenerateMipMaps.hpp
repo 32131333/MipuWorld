@@ -7,7 +7,7 @@ struct TextureMipmaps {
     bgfx::TextureHandle x8  = BGFX_INVALID_HANDLE; // 128
     bgfx::TextureHandle x16 = BGFX_INVALID_HANDLE; // 64
 
-    void generate(bgfx::TextureHandle tid, uint16_t realWidth, uint16_t realHeight) {
+    bool generate(bgfx::TextureHandle tid, uint16_t realWidth, uint16_t realHeight) {
         bgfx::TextureFormat::Enum fmt = bgfx::TextureFormat::RGBA8;
         uint64_t flags = BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP | BGFX_TEXTURE_RT;
 
@@ -58,6 +58,8 @@ struct TextureMipmaps {
 
         #undef DefineTexture
         #undef ProcessTexture
+        
+        return true;
     }
 
     ~TextureMipmaps() {
