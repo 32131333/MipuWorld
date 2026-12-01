@@ -12,6 +12,7 @@ extern int drawableWidth;
 extern int drawableHeight;
 
 extern bgfx::ProgramHandle RmlUiRenderProgram;
+extern bgfx::ViewId globalViewId;
 
 #include <cstdint>
 
@@ -145,8 +146,6 @@ public:
     }
 
     void RenderGeometry(Rml::CompiledGeometryHandle geometry, Rml::Vector2f translation, Rml::TextureHandle texture) override {
-        const int pass = 13; // <- МНЕИ НАДА НЕ ЗАБЫТЬ УКАЗАТЬ ПРОХОД, ЕСЛИ ТАКОВОЕ ИСПОЛЬЗУИТСЯ
-
         RIGeomEntity* geo = (RIGeomEntity*)geometry;
         RIEntity* et = (RIEntity*)texture;
 
@@ -193,11 +192,10 @@ public:
         auto state = BGFX_STATE_WRITE_RGB
              | BGFX_STATE_WRITE_A
              | BGFX_STATE_MSAA
-             | BGFX_STATE_BLEND_ALPHA;
+             | BGFX_STATE_BLEND_FUNC(BGFX_STATE_BLEND_ONE, BGFX_STATE_BLEND_INV_SRC_ALPHA);
         bgfx::setState(state);
 
-
-        bgfx::submit(pass, RmlUiRenderProgram);
+        bgfx::submit(globalViewId, RmlUiRenderProgram);
     }
 
     void SetTransform(const Rml::Matrix4f* _transform) {

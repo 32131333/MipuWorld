@@ -17,6 +17,12 @@
 
 #include <magic_enum.hpp>
 
+
+bgfx::ViewId globalViewId = 0;
+bgfx::ViewId usedViews = 0;
+const uint8_t usingViewsForRendering = 14;
+
+
 #include "GameClient.hpp"
 #include "dump.hpp"
 
@@ -43,9 +49,6 @@ extern bgfx::ProgramHandle shadowMapProgram;
 extern bgfx::ProgramHandle AOProgram;
 extern bgfx::ProgramHandle AOBLProgram;
 
-inline bgfx::ViewId globalViewId = 0;
-bgfx::ViewId usedViews = 0;
-const uint8_t usingViewsForRendering = 14;
 
 const int WIDTH = 800;
 const int HEIGHT = 450;
@@ -326,17 +329,20 @@ int main(int argc, char* argv[]) {
             bgfx::setViewRect(globalViewId, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
         }
         // ui, нативный ui
+
+        
         gctx->Update();
         gctx->Render();
 
         globalViewId++;
 
-        bgfx::frame();
-
         // Очистка висячих view
         for (bgfx::ViewId i = globalViewId; i < usedViews; ++i) {
             bgfx::resetView(i);
         }
+
+
+        bgfx::frame();
 
         usedViews = globalViewId;
         globalViewId = 0;
