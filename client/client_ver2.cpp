@@ -17,12 +17,6 @@
 
 #include <magic_enum.hpp>
 
-
-bgfx::ViewId globalViewId = 0;
-bgfx::ViewId usedViews = 0;
-const uint8_t usingViewsForRendering = 14;
-
-
 #include "GameClient.hpp"
 #include "dump.hpp"
 
@@ -49,6 +43,10 @@ extern bgfx::ProgramHandle shadowMapProgram;
 extern bgfx::ProgramHandle AOProgram;
 extern bgfx::ProgramHandle AOBLProgram;
 
+inline bgfx::ViewId globalViewId = 0;
+bgfx::ViewId usedViews = 0;
+bgfx::ViewId uiViewId = 0;
+const uint8_t usingViewsForRendering = 14;
 
 const int WIDTH = 800;
 const int HEIGHT = 450;
@@ -252,7 +250,7 @@ int main(int argc, char* argv[]) {
     bool quit = false;
     SDL_Event e;
 
-    GameClient client(addr); // Инициализаия клиента
+    GameClient client(addr); // Инициаия клиента
 
     auto asset = MipuWorldAssetManager::use("asset://bluenoise.png");
     blueNoiseAsset = asset.second;
@@ -328,35 +326,34 @@ int main(int argc, char* argv[]) {
             bgfx::setViewFrameBuffer(globalViewId, BGFX_INVALID_HANDLE);
             bgfx::setViewRect(globalViewId, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
         }
-        // ui, нативный ui
 
-        float aaaaa[16];
-        bx::mtxOrtho(aaaaa,
+        // ui, нативный ui: отдельный view сразу после финального прохода мира
+        globalViewId++;
+        uiViewId = globalViewId;
+
+        float uiOrtho[16];
+        bx::mtxOrtho(uiOrtho,
+            0.0f, (float)drawableWidth,
+            (float)drawableHeight, 0.0f,
+            0.0f, 1000.0f,
             0.0f,
-            (float)drawableWidth,
-            (float)drawableHeight,
-            0.0f,0.0f,
-            1000.0f,
             bgfx::getCaps()->homogeneousDepth,
-            bx::Handedness::Left
-        );
-        globalViewId++;
-        bgfx::setViewTransform(globalViewId, nullptr, aaaaa);
-        bgfx::setViewFrameBuffer(globalViewId, BGFX_INVALID_HANDLE);
-        bgfx::setViewRect(globalViewId, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
-        
+            bx::Handedness::Left);
+        bgfx::setViewTransform(uiViewId, nullptr, uiOrtho);
+        bgfx::setViewFrameBuffer(uiViewId, BGFX_INVALID_HANDLE);
+        bgfx::setViewRect(uiViewId, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
+
         gctx->Update();
-        gctx->Render();
+        gctx->Render(); // RmlUi сабмитит в uiViewId
 
         globalViewId++;
+
+        bgfx::frame();
 
         // Очистка висячих view
         for (bgfx::ViewId i = globalViewId; i < usedViews; ++i) {
             bgfx::resetView(i);
         }
-
-
-        bgfx::frame();
 
         usedViews = globalViewId;
         globalViewId = 0;
