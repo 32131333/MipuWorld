@@ -330,6 +330,20 @@ int main(int argc, char* argv[]) {
         }
         // ui, нативный ui
 
+        float aaaaa[16];
+        bx::mtxOrtho(aaaaa,
+            0.0f,
+            (float)drawableWidth,
+            (float)drawableHeight,
+            0.0f,0.0f,
+            1000.0f,
+            bgfx::getCaps()->homogeneousDepth,
+            bx::Handedness::Left
+        );
+        globalViewId++;
+        bgfx::setViewTransform(globalViewId, nullptr, aaaaa);
+        bgfx::setViewFrameBuffer(globalViewId, BGFX_INVALID_HANDLE);
+        bgfx::setViewRect(globalViewId, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
         
         gctx->Update();
         gctx->Render();
