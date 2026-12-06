@@ -70,7 +70,9 @@ MipuWorldAssetManager::Asset* blueNoiseAsset;
 #include "idk/rootDrawer.hpp"
 #include "idk/handleEvent.hpp"
 
+#include "rui/RmlTextureDefferedLoader.hpp"
 extern Rml::Context* gctx;
+
 
 int main(int argc, char* argv[]) {
     std::set_terminate(crash_handler);
@@ -299,6 +301,12 @@ int main(int argc, char* argv[]) {
 
             // Вызов Rml
             HandleRmlEvents(gctx, e, untakenByRml, key_modifier_state);
+            if (RmlTextureDefferedLoader::u) {
+                for (int i = 0; i < gctx->GetNumDocuments(); ++i) {
+                    gctx->GetDocument(i)->ReloadStyleSheet();
+                }
+                RmlTextureDefferedLoader::u = false;
+            }
 
             // idk/handleEvent.hpp
             if (untakenByRml) handleEvent(e, &client); // Передача событий уже на игровой мир

@@ -6,6 +6,8 @@
 #include "../idk/values.hpp"
 #include "../idk/some.hpp"
 
+#include "RIEntity.hpp"
+
 #include <RmlUi/Core.h>
 extern bgfx::TextureHandle NoTextureFallback;
 extern int drawableWidth;
@@ -18,13 +20,6 @@ extern bgfx::ViewId globalViewId;
 
 class RenderInterface_ : public Rml::RenderInterface {
 private:
-    enum class RILoadedTextureType : uint8_t {
-        Asset, Generated
-    };
-    struct RIEntity {
-        RILoadedTextureType type;
-        uintptr_t addr = 0;
-    };
 
     struct RIGeomEntity {
         bgfx::VertexBufferHandle v = BGFX_INVALID_HANDLE;
@@ -41,28 +36,37 @@ public:
 
     Rml::TextureHandle LoadTexture(Rml::Vector2i& dimensions, const Rml::String& source) override {
         auto asset = MipuWorldAssetManager::use(source);
-        if (!asset.second->isRawReady.load()) asset.second->getting_thread.join();
+        //if (!asset.second->isRawReady.load()) asset.second->getting_thread.join();
 
-        if (!asset.second->isSuccesfullyLoaded) {
-            MipuWorldAssetManager::unuse(asset.first);
-            return 0;
-        }
-
-        asset.second->forceHandle();
-        if (asset.second->confirmedType == MipuWorldAssetManager::AssetType::Image) {
-            //auto* data = asset.second->Imported[1].get<ClientImageImport::Data>(); // В этой структуре живёт уже импортированный через bgfx текстура
-            auto* state = asset.second->Imported[0].get<MipuWorldAssetManager::AssetTypes::Image::State>(); // Тут хрнаятся декодированные данные
-
-            dimensions.x = state->width;
-            dimensions.y = state->height;
-
-            RIEntity* e = new RIEntity{RILoadedTextureType::Asset, (uintptr_t)asset.second};
+        if (!asset.second->isRawReady.load()) {
+            RIEntity* e = new RIEntity{RILoadedTextureType::Placeholder, (uintptr_t)asset.second};
+            asset.second->Imported[2].write(e);
+            dimensions.x = 1;
+            dimensions.y = 1;
 
             return (Rml::TextureHandle)e;
         } else {
-            // Система не подтвердила файл или не прочла, как изображение
-            MipuWorldAssetManager::unuse(asset.first);
-            return 0;
+            if (!asset.second->isSuccesfullyLoaded) {
+                MipuWorldAssetManager::unuse(asset.first);
+                return 0;
+            }
+            
+            if (asset.second->confirmedType == MipuWorldAssetManager::AssetType::Image) {
+                //auto* data = asset.second->Imported[1].get<ClientImageImport::Data>(); // В этой структуре живёт уже импортированный через bgfx текстура
+                auto* state = asset.second->Imported[0].get<MipuWorldAssetManager::AssetTypes::Image::State>(); // Тут хрнаятся декодированные данные
+
+                dimensions.x = state->width;
+                dimensions.y = state->height;
+
+                RIEntity* e = new RIEntity{RILoadedTextureType::Asset, (uintptr_t)asset.second};
+                asset.second->Imported[2].write(e);
+
+                return (Rml::TextureHandle)e;
+            } else {
+                // Система не подтвердила файл или не прочла, как изображение
+                MipuWorldAssetManager::unuse(asset.first);
+                return 0;
+            }
         }
     }
 
@@ -89,15 +93,19 @@ public:
         if (texture == 0) return;
         RIEntity* e = (RIEntity*)texture;
 
-        if (e->type == RILoadedTextureType::Asset) {
+        if (e->type == RILoadedTextureType::Asset || e->type == RILoadedTextureType::Placeholder) {
             MipuWorldAssetManager::Asset* aptr = (MipuWorldAssetManager::Asset*)e->addr;
             MipuWorldAssetManager::unuse(aptr);
             // Освобождение, зная адрес ассета. Текстура удалится, если она не используется
             // перегруженная функция
+
+            aptr->Imported[2].write(nullptr);
         } else if (e->type == RILoadedTextureType::Generated) {
             auto idx = (uint16_t)e->addr;
             bgfx::destroy((bgfx::TextureHandle){idx});
         }
+
+        // С типом RILoadedTextureType::Placeholder ничего не делаем
 
         delete e;
     }
@@ -165,6 +173,10 @@ public:
                 }
                 case RILoadedTextureType::Generated: {
                     tex = bgfx::TextureHandle{(uint16_t)et->addr};
+                    break;
+                }
+                case RILoadedTextureType::Placeholder: {
+                    hasTexture = false;
                     break;
                 }
             }
