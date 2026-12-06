@@ -270,7 +270,7 @@ vec3 getSunLight(
 
         // Вообщем, если верить теории, мне нужен отраженный вектор
         vec3 reflectDir = reflect(viewDir, normalize(normal));
-        vec4 clipSpace = mul(u_viewProj, float4(reflectDir, 0.0));
+        vec4 clipSpace = mul(u_viewProj, vec4(reflectDir, 0.0));
         vec2 ndc = clipSpace.xy / clipSpace.w;
         vec2 fakeUV = ndc * 0.5 + 0.5;
         

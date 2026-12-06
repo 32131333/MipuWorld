@@ -101,7 +101,8 @@ function (compile_shader_all_types SHADER_NAME TYPE PLATFORM)
 
         # ПОЕТОМУ ЕСЛИ ЧТОТА НИ РАБОТАЕТ
         # Нада профиль 150
-        __compile_shader("${SHADER_NAME}" "${TYPE}" "${p}" 440 opengl)
+        # __compile_shader("${SHADER_NAME}" "${TYPE}" "${p}" 440 opengl)
+        __compile_shader("${SHADER_NAME}" "${TYPE}" "${p}" 150 opengl)
     endif()  
 
     # OpenGL ES. Вроде только Android и вебе (WebGL)

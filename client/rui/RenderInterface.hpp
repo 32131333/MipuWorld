@@ -35,7 +35,7 @@ private:
     bool scissor_enabled_ = false;
     Rml::Rectanglei scissor_region_ = {};
 
-    Rml::Matrix4f transform;
+    Rml::Matrix4f transform = Rml::Matrix4f::Identity(); // < Вот оно-то зло окоянное, инициализация, погубило мне всё
 public:
     RenderInterface_() : Rml::RenderInterface() {}
 
