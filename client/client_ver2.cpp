@@ -34,6 +34,8 @@ const uint8_t usingViewsForRendering = 14;
 #include "rui/Init.hpp"
 #include "rui/HandleRmlEvents.hpp"
 
+#include "idk/TaskQueue.hpp"
+
 #include "../engine/utils/crash_handler.hpp"
 
 extern Instance* CRASH_HANDLER_ROOT_POINTER;
@@ -314,6 +316,8 @@ int main(int argc, char* argv[]) {
         client.tick(); // Время с прошлого тика dt определяется внутри класса автоматически
         CRASH_HANDLER_ROOT_POINTER = client.Root;
 
+        TaskQueue::tick(); // ЖЕЛАТЕЛЬНО ДО РЕНДЕРА
+
         // Рендер
         PlayerCamera* Camera = static_cast<PlayerCamera*>(client.CameraInstance); // Вообще, объявлен как Instance*. PlayerCamra от него наследован
         
@@ -356,13 +360,14 @@ int main(int argc, char* argv[]) {
         
         gctx->Update();
         gctx->Render();
-
-        globalViewId++;
-
+        
         // Очистка висячих view
+        //if (globalViewId != usedViews) std::cout << "[Client] globalViewId " << globalViewId << " usedViews " << usedViews << std::endl;
+        
         for (bgfx::ViewId i = globalViewId; i < usedViews; ++i) {
             bgfx::resetView(i);
         }
+
 
 
         bgfx::frame();

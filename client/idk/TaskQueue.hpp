@@ -35,4 +35,8 @@ namespace TaskQueue {
             }
         }
     }
+
+    void make(Task task) {
+        queue.push_back(std::move(task));
+    }
 };

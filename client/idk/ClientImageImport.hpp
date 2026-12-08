@@ -5,9 +5,13 @@
 #include "../../engine/assetmanager/AssetType.hpp"
 #include "../../engine/assetmanager/AssetTypes/Image.hpp"
 
+#include "GenerateMipMaps.hpp"
+
 namespace ClientImageImport {
     struct Data {
         bgfx::TextureHandle texture = BGFX_INVALID_HANDLE;
+
+        TextureMipmaps mipmaps; // Впринципе, она самоуничтожится
 
         ~Data() {
             if (bgfx::isValid(texture)) bgfx::destroy(texture);
@@ -33,6 +37,13 @@ namespace ClientImageImport {
             false, 1, fmt, flags,
             bgfx::copy(state->pixels, state->width*state->height*state->channels)
         );
+
+        TextureMipmaps::deferOrGenerate({
+            &data->mipmaps,
+            data->texture,
+            static_cast<uint16_t>(state->width),
+            static_cast<uint16_t>(state->height),
+        });
 
         asset->Imported[1].write(data);
         asset->Imported[1].writeRemover(Remove);

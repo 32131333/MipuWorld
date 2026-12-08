@@ -1,5 +1,5 @@
 $input a_position, a_normal, a_texcoord0, a_indices, a_weight, i_data0, i_data1, i_data2, i_data3, i_data4
-$output v_color0, v_normal, v_texcoord0, v_material0
+$output v_position, v_color0, v_normal, v_texcoord0, v_material0
 
 #include <bgfx_shader.sh>
 
@@ -156,7 +156,10 @@ void main()
     }
 
     vec4 worldPos = mul(finalModelMatrix, localAnimatedPos);
-    gl_Position = mul(u_viewProj, worldPos);
+    
+    vec4 a_pos = mul(u_viewProj, worldPos);
+    gl_Position = a_pos;
+    v_position = a_pos;
 
     
     if (u_MeshParams.z > 0.0) {

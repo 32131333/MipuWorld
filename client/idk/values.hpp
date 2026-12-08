@@ -124,6 +124,13 @@ bgfx::TextureHandle gBufferBlurBlumPass1Textures[1] = {
 
 bgfx::TextureHandle NoTextureFallback = BGFX_INVALID_HANDLE;
 
+
+// Сэмплеры мипмапов
+bgfx::UniformHandle s_MipmapX2 = BGFX_INVALID_HANDLE;
+bgfx::UniformHandle s_MipmapX4 = BGFX_INVALID_HANDLE;
+bgfx::UniformHandle s_MipmapX8 = BGFX_INVALID_HANDLE;
+bgfx::UniformHandle s_MipmapX16 = BGFX_INVALID_HANDLE;
+
 void updateGBuffer(int width, int height) {
     halfWidth = width * 0.5;
     halfHeight = height * 0.5;
@@ -330,4 +337,9 @@ void initializeUniformHandle() {
 
     s_MorphsPosTex = bgfx::createUniform("s_MorphsPosTex",  bgfx::UniformType::Sampler);
     s_MorphsNrmTex = bgfx::createUniform("s_MorphsNrmTex",  bgfx::UniformType::Sampler);
+
+    s_MipmapX2 = bgfx::createUniform("s_MipmapX2",  bgfx::UniformType::Sampler);
+    s_MipmapX4 = bgfx::createUniform("s_MipmapX4",  bgfx::UniformType::Sampler);
+    s_MipmapX8 = bgfx::createUniform("s_MipmapX8",  bgfx::UniformType::Sampler);
+    s_MipmapX16 = bgfx::createUniform("s_MipmapX16",  bgfx::UniformType::Sampler);
 }

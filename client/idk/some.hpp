@@ -17,6 +17,7 @@
 
 #include "values.hpp"
 #include "BoneMap.hpp"
+#include "GenerateMipMaps.hpp"
 extern bgfx::UniformHandle u_MeshGlobalTransform;
 extern bgfx::UniformHandle u_MeshParams;
 extern bgfx::UniformHandle u_MeshSkinningParams;
@@ -28,73 +29,19 @@ extern bgfx::UniformHandle u_MeshEmissiveFactor;
 extern bgfx::UniformHandle s_MorphsPosTex;
 extern bgfx::UniformHandle s_MorphsNrmTex;
 
-// Старое название структуры
-// Надо потом перемеиновать
-// PosNormalUVIndicesWeightVertex
-struct PosColorVertex {
-    float x, y, z;
-    float nx, ny, nz;
-    float u, v;
+#include "Vertices.hpp"
 
-    float i1, i2, i3, i4;
-    // Индексы костей (скиннинг)
-    // Вроде бы должно хватать, но на случай можно больше
-    float w1, w2, w3, w4;
-    // Веса (скиннинг)
+extern bgfx::VertexBufferHandle s_quadVB;
+extern bgfx::IndexBufferHandle s_quadIB;
 
-    
-    static void init() {
-        ms_layout
-            .begin()
-            .add(bgfx::Attrib::Position, 3, bgfx::AttribType::Float)
-            .add(bgfx::Attrib::Normal,    3, bgfx::AttribType::Float)
-            .add(bgfx::Attrib::TexCoord0, 2, bgfx::AttribType::Float)
-            // Проблема
-            // Vulkan спокойно впитывает любые данные
-            // А вот DirectX, который по-умолчанию для Windows, не хочет
-            // Поэтому воли здесь меньше
-            .add(bgfx::Attrib::Indices,   4, bgfx::AttribType::Float) 
-            .add(bgfx::Attrib::Weight, 4, bgfx::AttribType::Float)
-            .end();
-    }
-    
-    static bgfx::VertexLayout ms_layout;
+
+enum MeshFlags : uint8_t {
+    HasTexture = 1 << 0,
+    HasMaterialMap = 1 << 1,
+    HasNormalMap = 1 << 2,
+    HasEmissiveMap = 1 << 3,
+    HasTextureMipmaps = 1 << 4
 };
-bgfx::VertexLayout PosColorVertex::ms_layout;
-
-struct PosTexCoordVertex {
-    float x, y, z;
-    float u, v;
-
-    static void init() {
-        ms_layout
-            .begin()
-            .add(bgfx::Attrib::Position,  3, bgfx::AttribType::Float)
-            .add(bgfx::Attrib::TexCoord0, 2, bgfx::AttribType::Float)
-            .end();
-    }
-    static bgfx::VertexLayout ms_layout;
-};
-bgfx::VertexLayout PosTexCoordVertex::ms_layout;
-
-
-struct PosColTexCoordVertex {
-    float x,y,z;
-    uint8_t r,g,b,a;
-    float u,v;
-    static void init() {
-        ms_layout
-            .begin()
-            .add(bgfx::Attrib::Position,  3, bgfx::AttribType::Float)
-            .add(bgfx::Attrib::Color0,    4, bgfx::AttribType::Uint8, true)
-            .add(bgfx::Attrib::TexCoord0, 2, bgfx::AttribType::Float)
-            .end();
-    }
-    static bgfx::VertexLayout ms_layout;
-};
-bgfx::VertexLayout PosColTexCoordVertex::ms_layout;
-
-
 
 struct ImportedToMipuWorldModel; // Опережающее объявление
 struct Mesh {
@@ -108,6 +55,9 @@ struct Mesh {
     bgfx::TextureHandle normalMap = BGFX_INVALID_HANDLE;   // карта нормалей
     bgfx::TextureHandle emissiveMap = BGFX_INVALID_HANDLE; // карта самосвечения/излучения
     float emissiveFactor[4] = {0.0f, 0.0f, 0.0f, 0.0f};    // фактор самоизлучения. Я не знаю, используется ли четвертый канал, но bgfx в юниформах обычно принимает тоьлко vec4 или sampler
+
+    TextureMipmaps* mipmaps = nullptr;
+    // Мипмапы
 
     glm::mat4 globalTransform = glm::mat4(1.0f);
     glm::mat4 invGlobalTransform = glm::mat4(1.0f); // Важно, для скиннинга
@@ -187,11 +137,30 @@ struct Mesh {
             };
 
 
+            uint32_t meshFlags = 0;
+
+            if (bgfx::isValid(texture)) meshFlags |= MeshFlags::HasTexture;
+            if (bgfx::isValid(materialMap)) meshFlags |= MeshFlags::HasMaterialMap;
+            if (bgfx::isValid(normalMap)) meshFlags |= MeshFlags::HasNormalMap;
+            if (bgfx::isValid(emissiveMap)) meshFlags |= MeshFlags::HasEmissiveMap;
+            // мипмапы для texture
+            // if (...) meshFlags |= MeshFlags::HasTextureMipmaps;
+            if (mipmaps != nullptr && mipmaps->ready) {
+                meshFlags |= MeshFlags::HasTextureMipmaps;
+                mipmaps->readyUniforms(7);
+            }
+
+            // Проблема:
+            // Битовые маски могут быть нестабильны при передаче в GPU
+            // особенно через bgfx, который из-за своей кроссплатформенности
+            // передает только 32-битные float
+            // На самом деле я не знаю, безоасно ли, или нет
+            // Но я добавлю что-то что-то
+
             float meshData[4] = {
-                bgfx::isValid(texture) ? 1.0f : 0.0f,
-                bgfx::isValid(materialMap) ? 1.0f : 0.0f, 
-                bgfx::isValid(normalMap) ? 1.0f : 0.0f,
-                (bgfx::isValid(emissiveMap) || (emissiveFactor[0] > 0.0f || emissiveFactor[1] > 0.0f || emissiveFactor[2] > 0.0f || emissiveFactor[3] > 0.0f)) ? 1.0f : 0.0f,
+                std::bit_cast<float>(0x3F800000u | meshFlags),
+                0.0f,0.0f,
+                (emissiveFactor[0] > 0.0f || emissiveFactor[1] > 0.0f || emissiveFactor[2] > 0.0f) ? 1.0f : 0.0f,
             };
 
             bgfx::setUniform(u_MeshParams, meshData);
@@ -223,12 +192,13 @@ struct Mesh {
         d(morphNrmTex);
 
         #undef d
+
+        if (mipmaps != nullptr) {
+            delete mipmaps;
+            mipmaps = nullptr;
+        }
     }
 };
-
-
-bgfx::VertexBufferHandle s_quadVB = BGFX_INVALID_HANDLE;
-bgfx::IndexBufferHandle s_quadIB = BGFX_INVALID_HANDLE;
 
 void initQuad() {
     PosTexCoordVertex::init();
@@ -866,7 +836,12 @@ static bgfx::TextureHandle createMorphTexture(
         flags, mem);
 }
 
-static bgfx::TextureHandle loadTexture(const tinygltf::Model& model, int textureIndex, bool sRGBMode = false) {
+static bgfx::TextureHandle loadTexture(
+        const tinygltf::Model& model,
+        int textureIndex,
+        bool sRGBMode = false,
+        TextureMipmaps* mipmaps = nullptr
+    ) {
     if (textureIndex < 0 || textureIndex >= static_cast<int>(model.textures.size()))
         return BGFX_INVALID_HANDLE;
 
@@ -903,11 +878,24 @@ static bgfx::TextureHandle loadTexture(const tinygltf::Model& model, int texture
             if (sRGBMode) flags |= BGFX_TEXTURE_SRGB;
         }
 
-        return bgfx::createTexture2D(
+        auto result = bgfx::createTexture2D(
             image.width, image.height, false, 1, fmt,
             flags,
             bgfx::copy(image.image.data(), image.image.size())
         );
+
+        if (mipmaps != nullptr) {
+            TextureMipmaps::deferOrGenerate({
+                mipmaps,
+                result,
+                (uint16_t)image.width,
+                (uint16_t)image.height,
+                true,
+                flags
+            });
+        }
+
+        return result;
     }
     return BGFX_INVALID_HANDLE;
 }
@@ -1188,13 +1176,15 @@ static void processNode(
                 int baseColorTexIdx = mat.pbrMetallicRoughness.baseColorTexture.index;
                 if (baseColorTexIdx >= 0) {
                     auto it = texturesByIndex.find(baseColorTexIdx);
-                    if (it != texturesByIndex.end()) {
+                    /*if (it != texturesByIndex.end()) {
                         newMesh.texture = it->second;
                     } 
                     else {
                         newMesh.texture = loadTexture(model, baseColorTexIdx, enableSRGBMode);
                         texturesByIndex[baseColorTexIdx] = newMesh.texture;
-                    }
+                    }*/
+                    newMesh.mipmaps = new TextureMipmaps();
+                    newMesh.texture = loadTexture(model, baseColorTexIdx, enableSRGBMode, newMesh.mipmaps);
                 }
 
                 // Карта нормалей и материала
@@ -1203,23 +1193,25 @@ static void processNode(
 
                 if (normalTexIndex >= 0) {
                     auto it = texturesByIndex.find(normalTexIndex);
-                    if (it != texturesByIndex.end()) {
+                    /*if (it != texturesByIndex.end()) {
                         newMesh.normalMap = it->second;
                     } 
                     else {
                         newMesh.normalMap = loadTexture(model, normalTexIndex, false);
                         texturesByIndex[normalTexIndex] = newMesh.normalMap;
-                    }
+                    }*/
+                   newMesh.normalMap = loadTexture(model, normalTexIndex, false);
                 }
                 if (metallicRoughnessTexIndex >= 0) {
                     auto it = texturesByIndex.find(metallicRoughnessTexIndex);
-                    if (it != texturesByIndex.end()) {
+                    /*if (it != texturesByIndex.end()) {
                         newMesh.materialMap = it->second;
                     } 
                     else {
                         newMesh.materialMap = loadTexture(model, metallicRoughnessTexIndex, false);
                         texturesByIndex[metallicRoughnessTexIndex] = newMesh.materialMap;
-                    }
+                    }*/
+                    texturesByIndex[metallicRoughnessTexIndex] = newMesh.materialMap;
                 }
 
 
@@ -1231,13 +1223,14 @@ static void processNode(
 
                 if (emissiveTexIndex >= 0) {
                     auto it = texturesByIndex.find(emissiveTexIndex);
-                    if (it != texturesByIndex.end()) {
+                    /*if (it != texturesByIndex.end()) {
                         newMesh.emissiveMap = it->second;
                     } 
                     else {
                         newMesh.emissiveMap = loadTexture(model, emissiveTexIndex, enableSRGBMode);
                         texturesByIndex[emissiveTexIndex] = newMesh.emissiveMap;
-                    }
+                    }*/
+                    newMesh.emissiveMap = loadTexture(model, emissiveTexIndex, enableSRGBMode);
                 }
             }
 

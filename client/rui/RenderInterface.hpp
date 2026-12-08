@@ -164,11 +164,14 @@ public:
         bgfx::setIndexBuffer(geo->i);
 
         bgfx::TextureHandle tex = NoTextureFallback;
+        TextureMipmaps* mips = nullptr;
+
         if (hasTexture) {
             switch (et->type) {
                 case RILoadedTextureType::Asset: {
                     MipuWorldAssetManager::Asset* a = (MipuWorldAssetManager::Asset*)et->addr;
                     tex = a->Imported[1].get<ClientImageImport::Data>()->texture;
+                    mips = &(a->Imported[1].get<ClientImageImport::Data>()->mipmaps);
                     break;
                 }
                 case RILoadedTextureType::Generated: {
@@ -185,9 +188,13 @@ public:
         float meshData[4] = {
             hasTexture ? 1.0f : 0.0f,
             translation.x, translation.y,
-            0.0f
+            (mips != nullptr && mips->ready) ? 1.0f : 0.0f
         };
         bgfx::setUniform(u_MeshParams, meshData);
+
+        if (mips != nullptr && mips->ready) {
+            mips->readyUniforms(1);
+        }
 
         bgfx::setTexture(0, s_gBufferAlbedo, tex/*, 
             BGFX_SAMPLER_MIN_POINT | 

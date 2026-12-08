@@ -10,6 +10,7 @@ vec4 i_data2 : TEXCOORD5;
 vec4 i_data3 : TEXCOORD4;
 vec4 i_data4 : TEXCOORD3;
 
+vec4 v_position : TEXCOORD2;
 vec4 v_color0   : COLOR0;
 vec3 v_normal : NORMAL;
 vec2 v_texcoord0 : TEXCOORD0;
