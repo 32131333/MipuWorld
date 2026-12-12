@@ -53,6 +53,18 @@ void main()
     );
     mat4 finalModelMatrix = mul(modelMatrix, u_MeshGlobalTransform);
 
+    uint params = floatBitsToUint(u_MeshParams.x) & 0x007FFFFFu;
+    /*
+        enum MeshFlags : uint8_t {
+            HasTexture = 1 << 0,
+            HasMaterialMap = 1 << 1,
+            HasNormalMap = 1 << 2,
+            HasEmissiveMap = 1 << 3,
+            HasTextureMipmaps = 1 << 4
+        }; 
+    */
+    bool hasNormalMap = (params & (1u << 2u)) != 0u;
+
     float emissive;
     float roughness;
     float specular;
@@ -162,7 +174,7 @@ void main()
     v_position = a_pos;
 
     
-    if (u_MeshParams.z > 0.0) {
+    if (hasNormalMap) {
         nrm = texture2DLod(s_MeshNormalMap, a_texcoord0, 0.0).xyz * 2.0 - 1.0;
     }
 

@@ -18,10 +18,7 @@ void main()
 
     if (u_MeshParams.x > 0.0) {
         if (u_MeshParams.w > 0.0) {
-            // Получаем размер базовой текстуры в пикселях.
-            // Если u_pixelSize.xy — это размер одного текселя (1.0 / width, 1.0 / height):
-            vec2 texSize = 1.0 / u_pixelSize.xy; 
-            // (Если в u_pixelSize.xy уже лежат ширина и высота, просто напишите: vec2 texSize = u_pixelSize.xy;)
+            vec2 texSize = 1.0 / max(u_pixelSize.xy, vec2(1e-6, 1e-6)); 
 
             // Вычисляем скорость изменения текстурных координат в текселях на 1 пиксель экрана
             vec2 dx = dFdx(v_texcoord0) * texSize;
