@@ -115,6 +115,9 @@ struct TextureMipmaps {
     bool generate(bgfx::TextureHandle tid, uint16_t realWidth, uint16_t realHeight) {
         if (ready) return true;
 
+        height = realHeight;
+        width = realWidth;
+
         auto state = BGFX_STATE_WRITE_RGB
             | BGFX_STATE_WRITE_A;
 
@@ -185,11 +188,6 @@ struct TextureMipmaps {
     }
 
     void readyUniforms(uint16_t startingFrom=0) {
-        /*bgfx::setTexture(startingFrom,   s_MipmapX2,  x2);
-        bgfx::setTexture(startingFrom+1, s_MipmapX4,  x4);
-        bgfx::setTexture(startingFrom+2, s_MipmapX8,  x8);
-        bgfx::setTexture(startingFrom+3, s_MipmapX16, x16);*/
-
         float sizeData[4] = {
             1.0f/static_cast<float>(width), 1.0f/static_cast<float>(height),
             static_cast<float>(width), static_cast<float>(height)
