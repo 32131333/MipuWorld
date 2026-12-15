@@ -18,6 +18,7 @@
 #include "values.hpp"
 #include "BoneMap.hpp"
 #include "GenerateMipMaps.hpp"
+#include "flags.hpp"
 extern bgfx::UniformHandle u_MeshGlobalTransform;
 extern bgfx::UniformHandle u_MeshParams;
 extern bgfx::UniformHandle u_MeshSkinningParams;
@@ -851,8 +852,39 @@ static bgfx::TextureHandle loadTexture(
 
     const auto& image = model.images[tex.source];
     if (!image.image.empty()) {
-        bgfx::TextureFormat::Enum fmt = (image.component == 4) ? 
-            bgfx::TextureFormat::RGBA8 : bgfx::TextureFormat::RGB8;
+        std::vector<unsigned char> rgbaDatIfNeeded;
+        
+        unsigned char* src = const_cast<unsigned char*>(image.image.data()); // const usigned char*, перевожу в uint8_t
+        auto size = image.image.size();
+
+        auto fmt = bgfx::TextureFormat::RGBA8;
+
+        // Перевожу в RGBA8, у меня нету гарантии, что каналов будет 3 или 4, или меньше
+
+        if (image.component > 0 && image.component < 4) {
+            const size_t pixelCount = image.image.size() / image.component;
+            rgbaDatIfNeeded.reserve(pixelCount * 4);
+
+            for (size_t i = 0; i < pixelCount; ++i) {
+                if (image.component == 1) {
+                    uint8_t g = src[0];
+                    rgbaDatIfNeeded.insert(rgbaDatIfNeeded.end(), {g, g, g, 255});
+                } 
+                else if (image.component == 2) {
+                    uint8_t g = src[0];
+                    uint8_t a = src[1];
+                    rgbaDatIfNeeded.insert(rgbaDatIfNeeded.end(), {g, g, g, a});
+                } 
+                else if (image.component == 3) {
+                    rgbaDatIfNeeded.insert(rgbaDatIfNeeded.end(), {src[0], src[1], src[2], 255});
+                }
+                src += image.component;
+            }
+
+
+            src = rgbaDatIfNeeded.data();
+            size = rgbaDatIfNeeded.size();
+        }
 
         // По умолчанию ставим REPEAT (в bgfx это отсутствие флагов CLAMP)
         uint64_t flags = BGFX_SAMPLER_NONE; 
@@ -874,28 +906,45 @@ static bgfx::TextureHandle loadTexture(
             } else if (sampler.wrapT == 33648) {
                 flags |= BGFX_SAMPLER_V_MIRROR;
             }
-
-            if (sRGBMode) flags |= BGFX_TEXTURE_SRGB;
         }
+        if (sRGBMode) flags |= BGFX_TEXTURE_SRGB;
 
-        auto result = bgfx::createTexture2D(
-            image.width, image.height, false, 1, fmt,
-            flags,
-            bgfx::copy(image.image.data(), image.image.size())
-        );
+
 
         if (mipmaps != nullptr) {
+            flags |= MWC_SUPPORT_MIPMAPS;
+            auto result = bgfx::createTexture2D(
+                image.width, image.height, true, 1, fmt,
+                flags,
+                nullptr
+            );
+
+            bgfx::updateTexture2D(
+                result,
+                0, // _layer = 0
+                0, // _mip = 0 (пишем только в нулевой уровень)
+                0, 0, // _x = 0, _y = 0
+                image.width,
+                image.height,
+                bgfx::copy(src, size)
+            );
+
+            
             TextureMipmaps::deferOrGenerate({
                 mipmaps,
                 result,
                 (uint16_t)image.width,
-                (uint16_t)image.height,
-                true,
-                flags
+                (uint16_t)image.height
             });
-        }
 
-        return result;
+            return result;
+        } else {
+            return bgfx::createTexture2D(
+                image.width, image.height, false, 1, fmt,
+                flags,
+                bgfx::copy(src, size)
+            );
+        }
     }
     return BGFX_INVALID_HANDLE;
 }

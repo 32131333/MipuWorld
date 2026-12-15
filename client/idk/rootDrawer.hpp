@@ -45,7 +45,6 @@ extern bgfx::IndexBufferHandle s_quadIB;
 
 extern int drawableWidth, drawableHeight;
 extern int halfWidth, halfHeight;
-extern bool isInstancingSupported;
 
 extern MipuWorldAssetManager::Asset* blueNoiseAsset;
 
@@ -109,68 +108,6 @@ void setPartDrawState(bool a = false, bool t = false, bool deepthOnly = false) {
     bgfx::setState(
         state       
     );
-}
-void DrawPart(Instance* Part, bool t = false, int vid = 0, bgfx::ProgramHandle* shdrPtr = nullptr, bool d = false) {
-    BasePart* p = static_cast<BasePart*>(Part);
-
-    Color4& color = p->color;
-    int& primitiveType = p->shape;
-
-    if (color.transparent() && !t) {
-        if (!shdrPtr) transparency.push_back(Part);
-        return;
-    }
-    
-
-    float rawColor[4];
-    color.copy(rawColor);
-    // Функция автоматически перенесёт цвета в массив
-
-    bgfx::setUniform(u_color, rawColor);
-
-    float materialData[4] = {
-        p->emissive, p->roughness, p->specular, p->metalness
-    };
-    bgfx::setUniform(u_Material, materialData);
-
-    bgfx::ProgramHandle* shdr = shdrPtr;
-    if (!shdr) {
-        if (!t) {
-            shdr = &shaderProgram;
-        } else {
-            shdr = &transparencyProgram;
-        }
-    }
-
-
-    ImportedToMipuWorldModel* modelPtr = nullptr;
-    if (Part->isA("MeshPart")) {
-        MeshPart* mp = static_cast<MeshPart*>(p);
-        MipuWorldAssetManager::Asset* ptr = mp->mdl;
-        if (ptr != nullptr && ptr->confirmedType == MipuWorldAssetManager::AssetType::Model) {
-            modelPtr = ptr->Imported[4].get<ClientMeshImport::Data>()->ptr;
-        }
-    }
-
-    if (modelPtr) {
-        auto& meshes = modelPtr->meshes;
-        for(size_t i = 0; i < meshes.size(); ++i) {
-            bgfx::setTransform(glm::value_ptr(p->getMatrix()));
-            setPartDrawState(false, t, d);
-
-            meshes[i].set(true, false); // Скиннинг потом
-            bgfx::submit(vid, *shdr);
-        }
-    } else {
-        bgfx::setTransform(glm::value_ptr(p->getMatrix()));
-        setPartDrawState(true, t, d);
-
-        // А вот здесь совсем примитивные (Part и BasePart)
-        int i = primitiveType >= GeometricalPrimitives.size() ? 0 : primitiveType;
-        GeometricalPrimitives[i].set(true, false);
-        
-        bgfx::submit(vid, *shdr);
-    }
 }
 
 void InstancePart(Instance* Part) {
@@ -510,11 +447,7 @@ void DrawWorld(Instance* World, Instance* ch = nullptr, int vid = 0, bgfx::Progr
     for (auto* child : World->children) {
         Instance* _ch = nullptr;
         if (child->isA("BasePart")) {
-            if (!isInstancingSupported) {
-                DrawPart(child, false, vid, shdrPtr, d);
-            } else {
-                InstancePart(child);
-            }
+            InstancePart(child);
             _ch = child;
         };
         
@@ -602,7 +535,7 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
     float screenSizeData[4] = {
         float(drawableWidth),
         float(drawableHeight),
-        isInstancingSupported ? 1.0f : 0.0f,
+        1.0f, // Инстансинг: Теперь инстансинг в bgfx считается обязательной
         Bloom ? 1.0f : 0.0f
     };
 
@@ -641,15 +574,13 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
         return;
     }
     
-    if (isInstancingSupported) {
-        resortInstancing();     
+    resortInstancing();     
         
-        generateBoneMapForInstancing(false);
-        generateBoneMapForInstancing(true);
+    generateBoneMapForInstancing(false);
+    generateBoneMapForInstancing(true);
 
-        DrawInstancing(false, globalViewId);
-    }
-
+    DrawInstancing(false, globalViewId);
+    
 
     // Теневая карта
     if (ShadowsEnabled) {
@@ -689,11 +620,7 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
         bgfx::setViewRect(globalViewId, 0, 0, uint16_t(shadowMapResolution), uint16_t(shadowMapResolution));
         //bgfx::touch(1);
 
-        if (isInstancingSupported) {
-            DrawInstancing(false, globalViewId, &shadowMapProgram, true);
-        } else {
-            DrawWorld(World, nullptr, globalViewId, &shadowMapProgram, true);
-        }
+        DrawInstancing(false, globalViewId, &shadowMapProgram, true);
 
         glm::mat4 biasMatrix(
             0.5f,  0.0f, 0.0f, 0.0f,
@@ -821,15 +748,7 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
     bgfx::setViewRect(globalViewId, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
     bgfx::setViewTransform(globalViewId, glm::value_ptr(CameraViewMatrix), glm::value_ptr(CameraProjMatrix));
 
-    if (isInstancingSupported) {
-        DrawInstancing(true, globalViewId);
-    }
-    else {
-        for (auto* t : transparency) {
-            // Старый forward
-            DrawPart(t, true, globalViewId);
-        }
-    }
+    DrawInstancing(true, globalViewId);
 
     if (AOEnabled) {
         //bgfx::touch(4);

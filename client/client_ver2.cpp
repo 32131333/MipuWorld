@@ -9,7 +9,6 @@
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_syswm.h>
 #include <bgfx/bgfx.h>
-#include <bgfx/platform.h>
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
@@ -55,7 +54,6 @@ extern bgfx::ProgramHandle AOBLProgram;
 const int WIDTH = 800;
 const int HEIGHT = 450;
 
-bool isInstancingSupported;
 
 int drawableWidth, drawableHeight;
 int winWidth, winHeight;
@@ -204,25 +202,23 @@ int main(int argc, char* argv[]) {
         }
     }
 
-
     bgfx::Init init;
     init.type              = rendererType;
-    init.resolution.width  = static_cast<uint32_t>(drawableWidth);
-    init.resolution.height = static_cast<uint32_t>(drawableHeight);
-    init.resolution.reset  = BGFX_RESET_VSYNC | BGFX_RESET_MSAA_X4;
-    init.resolution.reset  = BGFX_RESET_VSYNC;
+    init.swapChain.width  = static_cast<uint32_t>(drawableWidth);
+    init.swapChain.height = static_cast<uint32_t>(drawableHeight);
+    init.reset  = BGFX_RESET_VSYNC;
 
 #if defined(_WIN32)
-    init.platformData.nwh = wminfo.info.win.window;
+    init.swapChain.nwh = wminfo.info.win.window;
 #elif defined(__APPLE__)
-    init.platformData.nwh = wminfo.info.cocoa.window;
+    init.swapChain.nwh = wminfo.info.cocoa.window;
 #elif defined(__linux__)
     if (wminfo.subsystem == SDL_SYSWM_WAYLAND) {
-        init.platformData.ndt = wminfo.info.wl.display;
-        init.platformData.nwh = wminfo.info.wl.surface;
+        init.swapChain.nwh = wminfo.info.wl.display;
+        init.swapChain.nwh = wminfo.info.wl.surface;
     } else if (wminfo.subsystem == SDL_SYSWM_X11) {
-        init.platformData.ndt = wminfo.info.x11.display;
-        init.platformData.nwh = reinterpret_cast<void*>(uintptr_t(wminfo.info.x11.window));
+        init.swapChain.nwh = wminfo.info.x11.display;
+        init.swapChain.nwh = reinterpret_cast<void*>(uintptr_t(wminfo.info.x11.window));
     }
 #endif
 
@@ -233,8 +229,6 @@ int main(int argc, char* argv[]) {
 
     
     const bgfx::Caps* caps = bgfx::getCaps();
-    isInstancingSupported = (caps->supported & BGFX_CAPS_INSTANCING) != 0;
-    std::cout << "[Client] isInstancingSupported is " << (isInstancingSupported ? "true" : "false") << std::endl;
 
     PosColorVertex::init();
     PosColTexCoordVertex::init();
@@ -280,8 +274,7 @@ int main(int argc, char* argv[]) {
                 SDL_GetWindowSizeInPixels(window, &drawableWidth, &drawableHeight);
                 
                 bgfx::reset(
-                    static_cast<uint32_t>(drawableWidth), static_cast<uint32_t>(drawableHeight), 
-                    BGFX_RESET_VSYNC | BGFX_RESET_MSAA_X4
+                    BGFX_RESET_VSYNC, &init.swapChain
                 );
                 bgfx::setViewRect(0, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
                 
@@ -377,8 +370,8 @@ int main(int argc, char* argv[]) {
     }
 
     client.disconnect();
-    Rml::Shutdown();
     MipuWorldAssetManager::freeAllAssets();
+    Rml::Shutdown();
     bgfx::shutdown();
     SDL_DestroyWindow(window);
     SDL_Quit();

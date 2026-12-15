@@ -33,19 +33,20 @@ pkg_check_modules(LUAJIT REQUIRED IMPORTED_TARGET luajit)
 find_package(sol2 REQUIRED)
 
 # Напоминание на будущее мне: надо позаботиться о кроссплатформенности
+# UDP: Пути прописаны ровно так, какие образуются при компиляции, если следовать инструкции из самой репозитории
 add_library(bgfx STATIC IMPORTED)
-set_target_properties(bgfx PROPERTIES IMPORTED_LOCATION "${CMAKE_CURRENT_SOURCE_DIR}/bgfx.cmake/cmake/bgfx/libbgfx.a")
+set_target_properties(bgfx PROPERTIES IMPORTED_LOCATION "${CMAKE_CURRENT_SOURCE_DIR}/bgfx.cmake/cmake-build/cmake/bgfx/libbgfx.a")
 
 add_library(bx STATIC IMPORTED)
-set_target_properties(bx PROPERTIES IMPORTED_LOCATION "${CMAKE_CURRENT_SOURCE_DIR}/bgfx.cmake/cmake/bx/libbx.a")
+set_target_properties(bx PROPERTIES IMPORTED_LOCATION "${CMAKE_CURRENT_SOURCE_DIR}/bgfx.cmake/cmake-build/cmake/bx/libbx.a")
 
 add_library(bimg STATIC IMPORTED)
-set_target_properties(bimg PROPERTIES IMPORTED_LOCATION "${CMAKE_CURRENT_SOURCE_DIR}/bgfx.cmake/cmake/bimg/libbimg.a")
+set_target_properties(bimg PROPERTIES IMPORTED_LOCATION "${CMAKE_CURRENT_SOURCE_DIR}/bgfx.cmake/cmake-build/cmake/bimg/libbimg.a")
 
 set(SHADER_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/client/shaders")
 set(SHADER_BIN_DIR "${CMAKE_CURRENT_BINARY_DIR}/shaders")
 
-set(SHADERC_EXE "${CMAKE_CURRENT_SOURCE_DIR}/bgfx.cmake/cmake/bgfx/shaderc.exe") 
+set(SHADERC_EXE "${CMAKE_CURRENT_SOURCE_DIR}/bgfx.cmake/cmake-build/cmake/bgfx/shaderc") 
 
 
 function(__compile_shader SHADER_NAME TYPE PLATFORM PROFILE SHADERPFOEILEDIR)
@@ -63,8 +64,8 @@ function(__compile_shader SHADER_NAME TYPE PLATFORM PROFILE SHADERPFOEILEDIR)
             --type ${TYPE} 
             --platform ${PLATFORM}
             -p ${PROFILE}
-            -i "${CMAKE_CURRENT_SOURCE_DIR}/bgfx.cmake/cmake/bgfx"
-            -i "${CMAKE_CURRENT_SOURCE_DIR}/bgfx.cmake/bgfx/src"
+            -i "${CMAKE_CURRENT_SOURCE_DIR}/bgfx.cmake/cmake-build/_deps/bgfx-src"
+            -i "${CMAKE_CURRENT_SOURCE_DIR}/bgfx.cmake/cmake-build/_deps/bgfx-src/src"
         DEPENDS "${SHADER_SRC_DIR}/${SHADER_NAME}.sc"
         COMMENT "Compiling shader ${SHADER_NAME} with ${PROFILE} (${SHADERPFOEILEDIR}) profile for ${PLATFORM} platform..."
     )
@@ -101,8 +102,9 @@ function (compile_shader_all_types SHADER_NAME TYPE PLATFORM)
 
         # ПОЕТОМУ ЕСЛИ ЧТОТА НИ РАБОТАЕТ
         # Нада профиль 150
-        # __compile_shader("${SHADER_NAME}" "${TYPE}" "${p}" 440 opengl)
-        __compile_shader("${SHADER_NAME}" "${TYPE}" "${p}" 150 opengl)
+        # UDP: 150 профиль пропал из bgfx
+         __compile_shader("${SHADER_NAME}" "${TYPE}" "${p}" 440 opengl)
+        #__compile_shader("${SHADER_NAME}" "${TYPE}" "${p}" 150 opengl)
     endif()  
 
     # OpenGL ES. Вроде только Android и вебе (WebGL)
@@ -193,9 +195,9 @@ target_compile_definitions(mpclient PRIVATE
 )
 
 target_include_directories(mpclient PRIVATE client engine
-    "${CMAKE_CURRENT_SOURCE_DIR}/bgfx.cmake/bgfx/include"
-    "${CMAKE_CURRENT_SOURCE_DIR}/bgfx.cmake/bx/include"
-    "${CMAKE_CURRENT_SOURCE_DIR}/bgfx.cmake/bimg/include"
+    "${CMAKE_CURRENT_SOURCE_DIR}/bgfx.cmake/cmake-build/_deps/bgfx-src/include"
+    "${CMAKE_CURRENT_SOURCE_DIR}/bgfx.cmake/cmake-build/_deps/bx-src/include"
+    "${CMAKE_CURRENT_SOURCE_DIR}/bgfx.cmake/cmake-build/_deps/bimg-src/include"
 )
 
 # Эта инструкция полностью снимает все ограничения компилятора, что очень важно для sol2
@@ -261,6 +263,8 @@ if(uppercase_CMAKE_BUILD_TYPE STREQUAL "DEBUG")
         add_link_options(-g)
 
         add_compile_options(-Wall -Wextra -Wpedantic)
+        
+        # На практике такая сборка в разы тяжелее, чем с оптмизацией, почему-тов
     endif()
 else()
     if (CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")

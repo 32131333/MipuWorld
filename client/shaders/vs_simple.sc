@@ -74,35 +74,28 @@ void main()
     /*uint packedBits = asuint(i_data3.w);
     uint packedBits1 = asuint(i_data2.w);*/
     
-    if (u_ScreenSize.z == 0.0) {
-        // Если без инстансинга(я записал параметр в u_ScreenSize.z)
-        emissive   = u_Material.x;
-        roughness  = u_Material.y;
-        specular  = u_Material.z;
-        metalness = u_Material.w;
-        finalColor = u_color;
-    } else {
-        /*
-        // packFloats(Emissive, Roughness, Specular, 1.0f)
-        emissive  = float((packedBits >> 0u)  & 0xffu) / 255.0; // uR
-        roughness = float((packedBits >> 8u)  & 0xffu) / 255.0; // uG
-        specular  = float((packedBits >> 16u) & 0xffu) / 255.0; // uB
-        // (packedBits >> 24u) — это Альфа (1.0f)
 
-        // packFloats(Metalness, 0.0f, 0.0f, 1.0f)
-        metalness = float((packedBits1 >> 0u) & 0xffu) / 255.0; // uR
-        */
+    /*
+    // packFloats(Emissive, Roughness, Specular, 1.0f)
+    emissive  = float((packedBits >> 0u)  & 0xffu) / 255.0; // uR
+    roughness = float((packedBits >> 8u)  & 0xffu) / 255.0; // uG
+    specular  = float((packedBits >> 16u) & 0xffu) / 255.0; // uB
+    // (packedBits >> 24u) — это Альфа (1.0f)
 
-        // Другое решение
-        emissive = i_data0.w;
-        roughness = i_data1.w;
-        specular = i_data2.w;
-        metalness = i_data3.w;
-        // На это задействуется меньше мощностей, так как не требует сувания битов и превращение в float
-        // Но во всяком это решение провалится, если появятся другие ползунки 
+    // packFloats(Metalness, 0.0f, 0.0f, 1.0f)
+    metalness = float((packedBits1 >> 0u) & 0xffu) / 255.0; // uR
+    */
 
-        finalColor = i_data4;
-    }
+    // Другое решение
+    emissive = i_data0.w;
+    roughness = i_data1.w;
+    specular = i_data2.w;
+    metalness = i_data3.w;
+    // На это задействуется меньше мощностей, так как не требует сувания битов и превращение в float
+    // Но во всяком это решение провалится, если появятся другие ползунки 
+    // Но гл. плюс: свобода самого ползунка, 32-битного
+
+    finalColor = i_data4;
 
 
     

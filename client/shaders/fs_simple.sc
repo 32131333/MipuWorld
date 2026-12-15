@@ -46,7 +46,7 @@ void main()
     vec2 uvdy = dFdy(v_texcoord0) * texSize;
 
     if (hasTexture) {
-        if (hasTextureMipmaps) {
+        if (false) {
 
             float deltaMaxSqr = max(dot(uvdx, uvdx), dot(uvdy, uvdy));
 
