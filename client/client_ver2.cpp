@@ -228,10 +228,12 @@ int main(int argc, char* argv[]) {
     }
 
     
-    const bgfx::Caps* caps = bgfx::getCaps();
+    //const bgfx::Caps* caps = bgfx::getCaps();
 
     PosColorVertex::init();
+    PosTexCoordVertex::init();
     PosColTexCoordVertex::init();
+
     initiliazePrimitives(GeometricalPrimitives);
     initQuad();
     initializeUniformHandle();
@@ -273,6 +275,9 @@ int main(int argc, char* argv[]) {
                 
                 SDL_GetWindowSizeInPixels(window, &drawableWidth, &drawableHeight);
                 
+                init.swapChain.width = drawableWidth;
+                init.swapChain.height = drawableHeight;
+
                 bgfx::reset(
                     BGFX_RESET_VSYNC, &init.swapChain
                 );

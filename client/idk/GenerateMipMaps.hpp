@@ -262,6 +262,7 @@ struct TextureMipmaps {
             while (it != b.end()) {
                 bgfx::destroy(it->fb);
                 delete it->a;
+                it++;
             }
         }
 

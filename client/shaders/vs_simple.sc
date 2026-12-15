@@ -85,6 +85,7 @@ void main()
     // packFloats(Metalness, 0.0f, 0.0f, 1.0f)
     metalness = float((packedBits1 >> 0u) & 0xffu) / 255.0; // uR
     */
+    
 
     // Другое решение
     emissive = i_data0.w;
