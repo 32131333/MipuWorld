@@ -535,9 +535,10 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
     bx::mtxProj(
         camProjMtx,
         glm::radians(CameraFOV),
-        0.0f, // Я не знаю, за что она отвкчает
+        (float)drawableWidth / drawableHeight,
         0.1f, 350000.0f,
-        bgfx::getCaps()->homogeneousDepth
+        bgfx::getCaps()->homogeneousDepth,
+        bx::Handedness::Left
     ); не работает*/
     auto camProjMtx = glm::value_ptr(CameraProjMatrix);
 
