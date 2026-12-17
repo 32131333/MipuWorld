@@ -143,6 +143,37 @@ void updateGBuffer(int width, int height) {
     if (gBufferTransparency.idx != bgfx::kInvalidHandle) {
         bgfx::destroy(gBufferTransparency);
     }
+    // Емаааа что я забыть освободить
+    if (gBufferAO.idx != bgfx::kInvalidHandle) {
+        bgfx::destroy(gBufferAO);
+    }
+    if (gBufferPost.idx != bgfx::kInvalidHandle) {
+        bgfx::destroy(gBufferPost);
+    }
+    if (gBufferBrightPass.idx != bgfx::kInvalidHandle) {
+        bgfx::destroy(gBufferBrightPass);
+    }
+    if (gBufferAOBL.idx != bgfx::kInvalidHandle) {
+        bgfx::destroy(gBufferAOBL);
+    }
+    if (gBufferAOBL1.idx != bgfx::kInvalidHandle) {
+        bgfx::destroy(gBufferAOBL1);
+    }
+    if (gBufferDownSamplePass.idx != bgfx::kInvalidHandle) {
+        bgfx::destroy(gBufferDownSamplePass);
+    }
+    if (gBufferBlurBlumPass.idx != bgfx::kInvalidHandle) {
+        bgfx::destroy(gBufferBlurBlumPass);
+    }
+    if (gBufferBlurBlumPass1.idx != bgfx::kInvalidHandle) {
+        bgfx::destroy(gBufferBlurBlumPass1);
+    }
+    if (gBufferUpSamplePass.idx != bgfx::kInvalidHandle) {
+        bgfx::destroy(gBufferUpSamplePass);
+    }
+
+
+
     for(int i = 0; i < 4; ++i) {
         if (gBufferTextures[i].idx != bgfx::kInvalidHandle) {
             bgfx::destroy(gBufferTextures[i]);
@@ -189,35 +220,7 @@ void updateGBuffer(int width, int height) {
         bgfx::destroy(gBufferBlurBlumPass1Textures[0]);
         gBufferBlurBlumPass1Textures[0].idx = bgfx::kInvalidHandle;
     }
-    
-    // Емаааа что я забыть освободить
-    if (gBufferAO.idx != bgfx::kInvalidHandle) {
-        bgfx::destroy(gBufferAO);
-    }
-    if (gBufferPost.idx != bgfx::kInvalidHandle) {
-        bgfx::destroy(gBufferPost);
-    }
-    if (gBufferBrightPass.idx != bgfx::kInvalidHandle) {
-        bgfx::destroy(gBufferBrightPass);
-    }
-    if (gBufferAOBL.idx != bgfx::kInvalidHandle) {
-        bgfx::destroy(gBufferAOBL);
-    }
-    if (gBufferAOBL1.idx != bgfx::kInvalidHandle) {
-        bgfx::destroy(gBufferAOBL1);
-    }
-    if (gBufferDownSamplePass.idx != bgfx::kInvalidHandle) {
-        bgfx::destroy(gBufferDownSamplePass);
-    }
-    if (gBufferBlurBlumPass.idx != bgfx::kInvalidHandle) {
-        bgfx::destroy(gBufferBlurBlumPass);
-    }
-    if (gBufferBlurBlumPass1.idx != bgfx::kInvalidHandle) {
-        bgfx::destroy(gBufferBlurBlumPass1);
-    }
-    if (gBufferUpSamplePass.idx != bgfx::kInvalidHandle) {
-        bgfx::destroy(gBufferUpSamplePass);
-    }
+
 
 
     // Текстурные флаги: для MRT буферов важен корректный сэмпл
