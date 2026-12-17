@@ -57,7 +57,7 @@ function(__compile_shader SHADER_NAME TYPE PLATFORM PROFILE SHADERPFOEILEDIR)
     set(BIN_OUTPUT_PATH "${SHADER_BIN_DIR}/${SHADERPFOEILEDIR}/${SHADER_NAME}.bin")
 
     if (PROFILE STREQUAL "spirv")
-        message(WARNING "platform with spirv forced to linux (IDK why)")
+        message(WARNING "Any platform with SPIR-V profile will be forced to Linux (IDK why)")
         set(PLATFORM linux)
     endif()
 
