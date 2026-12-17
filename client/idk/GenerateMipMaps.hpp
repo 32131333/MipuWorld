@@ -104,7 +104,7 @@ struct TextureMipmaps {
 
     struct data {
         bgfx::FrameBufferHandle fb;
-        bgfx::Attachment* a;
+        bgfx::Attachment a;
     };
     std::vector<data> b;
     bool initialised = false;
@@ -128,10 +128,10 @@ struct TextureMipmaps {
         );
 
         if (!initialised) {
-            for (uint16_t i = 1U; i < (maxLevel+1); i++) {
+            b.reserve(maxLevel); // Может случиться реалокация и адрес a станет невалидным, так что можно сразу занять
+            for (uint16_t i = 1U; i <= maxLevel; i++) {
                 data dat;
-                dat.a = new bgfx::Attachment();
-                dat.a->init(
+                dat.a.init(
                     tid,
                     bgfx::Access::Write,
                     0,
@@ -139,7 +139,7 @@ struct TextureMipmaps {
                     i
                 );
 
-                dat.fb = bgfx::createFrameBuffer(1, dat.a, false);
+                dat.fb = bgfx::createFrameBuffer(1, &dat.a, false);
                 b.push_back(std::move(dat));
             }
             initialised = true;
@@ -149,14 +149,15 @@ struct TextureMipmaps {
         if (globalViewId+requiredViews>(256-usingViewsForRendering)) return false;
         
         for (uint16_t i = 0U; i < requiredViews; i++) {
-            auto mip = i+1;
+            //auto mip = i+1;
             
             uint16_t srcW = std::max(realWidth  >> i, 1);
             uint16_t srcH = std::max(realHeight >> i, 1);
             uint16_t dstW = std::max(realWidth  >> (i + 1), 1);
             uint16_t dstH = std::max(realHeight >> (i + 1), 1);
 
-            bgfx::setViewFrameBuffer(globalViewId, b[mip].fb);
+            bgfx::setViewClear(globalViewId, BGFX_CLEAR_NONE);
+            bgfx::setViewFrameBuffer(globalViewId, b[i].fb);
             bgfx::setViewRect(globalViewId, 0, 0, dstW, dstH);
 
             bgfx::setTexture(
@@ -164,7 +165,7 @@ struct TextureMipmaps {
                 s_gBufferAlbedo,
                 tid,
                 0, 1,
-                i, 1
+                static_cast<uint8_t>(i), 1
             ); // <- Существует ли вообще в моей установленной версии эта перегрузка?
             // Я обновил bgfx и, кажись, понял, что это новая перегрузка, появившаяся в 2026
 
@@ -259,7 +260,6 @@ struct TextureMipmaps {
             auto it = b.begin();
             while (it != b.end()) {
                 bgfx::destroy(it->fb);
-                delete it->a;
                 it++;
             }
         }
