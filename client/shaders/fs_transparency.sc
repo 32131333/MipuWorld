@@ -1,4 +1,6 @@
-$input v_color0, v_normal, v_texcoord0, v_material0
+$input v_position, v_color0, v_normal, v_texcoord0, v_material0
+
+#include <bgfx_shader.sh>
 
 #include <bgfx_shader.sh>
 
@@ -9,6 +11,7 @@ uniform vec4 u_Brightness;
 uniform vec4 u_Ambient;
 uniform vec4 u_MeshParams;
 uniform vec4 u_morningMidnightCol;
+uniform vec4 u_MeshEmissiveFactor;
 
 SAMPLER2D(s_MeshTexture, 0);
 SAMPLER2D(s_MeshMaterialMap, 1);
@@ -57,12 +60,9 @@ vec3 getWorldLightColor() {
 
 void main()
 {
-    //gl_FragData[0] = vec4(1.0, 1.0, 1.0, 1.0);
-    //return;
-
     vec4 texColor = v_color0;
     if (u_MeshParams.x > 0.0) {
-        texColor *= texture2D(s_MeshTexture, v_texcoord0);
+        texColor *= texture2DLod(s_MeshTexture, v_texcoord0, 0.0);
     }
     
     vec3 sunlight = getWorldLightColor();

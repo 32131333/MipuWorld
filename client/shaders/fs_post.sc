@@ -204,7 +204,7 @@ vec3 getSunLight(
     float ao = 1.0;
     float ao1 = 1.0;
     if (AOEnabled > 0.0) {
-        ao = texture2D(s_gBufferAO, uv).r;
+        ao = texture2DLod(s_gBufferAO, uv, 0.0).r;
     }
 
     // Карта теней
@@ -221,7 +221,7 @@ vec3 getSunLight(
             shadowCoord.y >= 0.0 && shadowCoord.y <= 1.0 &&
             shadowCoord.z >= 0.0 && shadowCoord.z <= 1.0) {
 
-            float closestDepth = texture2D(s_gBufferShadowMap, shadowCoord.xy).x;
+            float closestDepth = texture2DLod(s_gBufferShadowMap, shadowCoord.xy, 0.0).x;
             float currentDepth = shadowCoord.z;
 
             float bias = max(0.001 * (1.0 - dot(normal, lightDir)), 0.0002);
@@ -292,13 +292,13 @@ vec3 getSunLight(
 void main() {
     // v_texcoord0;
     
-    float depth = texture2D(s_gBufferDepth, v_texcoord0).x;
+    float depth = texture2DLod(s_gBufferDepth, v_texcoord0, 0.0).x;
     vec3 cameraPos = mul(u_invView, vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 
-    vec4 albedo = texture2D(s_gBufferAlbedo, v_texcoord0);
-    vec4 light = texture2D(s_gBufferLight, v_texcoord0);
+    vec4 albedo = texture2DLod(s_gBufferAlbedo, v_texcoord0, 0.0);
+    vec4 light = texture2DLod(s_gBufferLight, v_texcoord0, 0.0);
     vec3 worldPos = getPositionFromDepth(v_texcoord0, depth);
-    vec3 normal = normalize(texture2D(s_gBufferNormal, v_texcoord0).xyz * 2.0 - 1.0);
+    vec3 normal = normalize(texture2DLod(s_gBufferNormal, v_texcoord0, 0.0).xyz * 2.0 - 1.0);
 
     vec4 clipPos = vec4(v_texcoord0.x * 2.0 - 1.0, (1.0 - v_texcoord0.y) * 2.0 - 1.0, depth, 1.0);
     vec4 viewPosBuf = mul(u_invProj, clipPos);
@@ -311,6 +311,10 @@ void main() {
     );
     vec3 viewNormal = normalize(mul(u_view_, normal));
     
+    // Тест: шейдер вообще хотябы выводится
+    //gl_FragColor = vec4(1.0, 0.0, 0.0, 1.0);
+    //return;
+
     // Тест: проверка матрицы
     //vec3 matrixTest = abs(u_proj[3].xyz);
     //gl_FragColor = light*vec4(matrixTest, 1.0);
@@ -337,11 +341,11 @@ void main() {
     //return;
 
     // Тест: AO
-    //gl_FragColor = texture2D(s_gBufferAO, v_texcoord0);
+    //gl_FragColor = texture2DLod(s_gBufferAO, v_texcoord0, 0.0);
     //return;
 
     // Материал
-    vec4 material = texture2D(s_gBufferMaterial, v_texcoord0);
+    vec4 material = texture2DLod(s_gBufferMaterial, v_texcoord0, 0.0);
     float Emissive = material.r;
     float Roughness = material.g;
     float Specular = material.b;
