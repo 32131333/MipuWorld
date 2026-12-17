@@ -324,6 +324,10 @@ void main() {
     //gl_FragColor = albedo;
     //return;
 
+    // Тест: глубина
+    //gl_FragColor = vec4(depth,depth,depth, 1.0);
+    //return;
+
     // Тест: позиция
     //gl_FragColor = vec4(abs(worldPos), 1.0);
     //return;
