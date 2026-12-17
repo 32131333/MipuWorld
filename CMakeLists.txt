@@ -56,6 +56,11 @@ function(__compile_shader SHADER_NAME TYPE PLATFORM PROFILE SHADERPFOEILEDIR)
 
     set(BIN_OUTPUT_PATH "${SHADER_BIN_DIR}/${SHADERPFOEILEDIR}/${SHADER_NAME}.bin")
 
+    if (PROFILE STREQUAL "spirv")
+        message(WARNING "platform with spirv forced to linux (IDK why)")
+        set(PLATFORM linux)
+    endif()
+
     add_custom_command(
         OUTPUT "${BIN_OUTPUT_PATH}"
         COMMAND ${SHADERC_EXE} 

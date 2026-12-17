@@ -214,10 +214,10 @@ int main(int argc, char* argv[]) {
     init.swapChain.nwh = wminfo.info.cocoa.window;
 #elif defined(__linux__)
     if (wminfo.subsystem == SDL_SYSWM_WAYLAND) {
-        init.swapChain.nwh = wminfo.info.wl.display;
+        init.swapChain.ndt = wminfo.info.wl.display;
         init.swapChain.nwh = wminfo.info.wl.surface;
     } else if (wminfo.subsystem == SDL_SYSWM_X11) {
-        init.swapChain.nwh = wminfo.info.x11.display;
+        init.swapChain.ndt = wminfo.info.x11.display;
         init.swapChain.nwh = reinterpret_cast<void*>(uintptr_t(wminfo.info.x11.window));
     }
 #endif
@@ -225,6 +225,8 @@ int main(int argc, char* argv[]) {
     if (!bgfx::init(init)) {
         std::cerr << "[Client] Could not initialize bgfx!" << std::endl;
         return 1;
+    } else {
+        std::cout << "[Client] Succesfully initialized bgfx with version " << std::to_string(BGFX_API_VERSION) << "!" << std::endl;
     }
 
     

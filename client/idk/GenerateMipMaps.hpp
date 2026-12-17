@@ -247,15 +247,6 @@ struct TextureMipmaps {
 
 
     ~TextureMipmaps() {
-        // Важно, если структура будет переносимой или чтото в таком духе, где он будет храниться явно не так, 
-        // надо убрать декструктор
-        /*#define D(X) \
-            if (bgfx::isValid(x##X)) bgfx::destroy(x##X); \
-            if (bgfx::isValid(frameX##X)) bgfx::destroy(frameX##X)
-
-        D(2);D(4);D(8);D(16);
-
-        #undef D*/
         if (initialised) {
             auto it = b.begin();
             while (it != b.end()) {

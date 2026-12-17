@@ -531,6 +531,16 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
         // Окей, это нижняя и дальняя плоскость
     );
 
+    /*float camProjMtx[16];
+    bx::mtxProj(
+        camProjMtx,
+        glm::radians(CameraFOV),
+        0.0f, // Я не знаю, за что она отвкчает
+        0.1f, 350000.0f,
+        bgfx::getCaps()->homogeneousDepth
+    ); не работает*/
+    auto camProjMtx = glm::value_ptr(CameraProjMatrix);
+
 
     float screenSizeData[4] = {
         float(drawableWidth),
@@ -547,7 +557,7 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
     TInstancing.clear();
 
     //globalViewId++;
-    bgfx::setViewTransform(globalViewId, glm::value_ptr(CameraViewMatrix), glm::value_ptr(CameraProjMatrix));
+    bgfx::setViewTransform(globalViewId, glm::value_ptr(CameraViewMatrix), camProjMtx/*glm::value_ptr(CameraProjMatrix)*/);
     bgfx::setViewFrameBuffer(globalViewId, gBuffer);
     bgfx::setViewClear(globalViewId, BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH, 0x000000ff, 1.0f, 0);
     bgfx::setViewRect(globalViewId, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
@@ -638,7 +648,7 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
     bgfx::setViewFrameBuffer(globalViewId, gBufferLight);
     bgfx::setViewClear(globalViewId, BGFX_CLEAR_COLOR, 0x00000000, 1.0f, 0); 
     bgfx::setViewRect(globalViewId, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
-    bgfx::setViewTransform(globalViewId, glm::value_ptr(CameraViewMatrix), glm::value_ptr(CameraProjMatrix));
+    bgfx::setViewTransform(globalViewId, glm::value_ptr(CameraViewMatrix), camProjMtx/*glm::value_ptr(CameraProjMatrix)*/);
 
     bgfx::setTexture(0, s_gBufferNormal,   gBufferTextures[1]);
     bgfx::setTexture(1, s_gBufferDepth,    gBufferTextures[3]);
@@ -746,7 +756,7 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
     globalViewId++;
     bgfx::setViewFrameBuffer(globalViewId, gBufferTransparency);
     bgfx::setViewRect(globalViewId, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
-    bgfx::setViewTransform(globalViewId, glm::value_ptr(CameraViewMatrix), glm::value_ptr(CameraProjMatrix));
+    bgfx::setViewTransform(globalViewId, glm::value_ptr(CameraViewMatrix), camProjMtx/*glm::value_ptr(CameraProjMatrix)*/);
 
     DrawInstancing(true, globalViewId);
 
@@ -756,7 +766,7 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
         //bgfx::touch(6);
 
         globalViewId++;
-        bgfx::setViewTransform(globalViewId, glm::value_ptr(CameraViewMatrix), glm::value_ptr(CameraProjMatrix));
+        bgfx::setViewTransform(globalViewId, glm::value_ptr(CameraViewMatrix), camProjMtx/*glm::value_ptr(CameraProjMatrix)*/);
 
         bgfx::setViewFrameBuffer(globalViewId, gBufferAO);
         bgfx::setViewRect(globalViewId, 0, 0, uint16_t(halfWidth), uint16_t(halfHeight));
@@ -771,7 +781,7 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
         bgfx::setVertexBuffer(0, s_quadVB);
         bgfx::setIndexBuffer(s_quadIB);
         bgfx::submit(globalViewId, AOProgram);
-        bgfx::setViewTransform(globalViewId, glm::value_ptr(CameraViewMatrix), glm::value_ptr(CameraProjMatrix));
+        bgfx::setViewTransform(globalViewId, glm::value_ptr(CameraViewMatrix), camProjMtx/*glm::value_ptr(CameraProjMatrix)*/);
 
 
         globalViewId++;
@@ -780,7 +790,7 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
         bgfx::setUniform(u_AOBLDir, d);
 
 
-        bgfx::setViewTransform(globalViewId, glm::value_ptr(CameraViewMatrix), glm::value_ptr(CameraProjMatrix));
+        bgfx::setViewTransform(globalViewId, glm::value_ptr(CameraViewMatrix), camProjMtx/*glm::value_ptr(CameraProjMatrix)*/);
         bgfx::setViewFrameBuffer(globalViewId, gBufferAOBL);
         bgfx::setViewRect(globalViewId, 0, 0, uint16_t(halfWidth), uint16_t(halfHeight));
         bgfx::setViewClear(globalViewId, BGFX_CLEAR_COLOR, 0x00000000, 1.0f, 0);
@@ -801,7 +811,7 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
         d[1] = 1.0f;
         bgfx::setUniform(u_AOBLDir, d);
 
-        bgfx::setViewTransform(globalViewId, glm::value_ptr(CameraViewMatrix), glm::value_ptr(CameraProjMatrix));
+        bgfx::setViewTransform(globalViewId, glm::value_ptr(CameraViewMatrix), camProjMtx/*glm::value_ptr(CameraProjMatrix)*/);
         bgfx::setViewFrameBuffer(globalViewId, gBufferAOBL1);
         bgfx::setViewRect(globalViewId, 0, 0, uint16_t(halfWidth), uint16_t(halfHeight));
         bgfx::setViewClear(globalViewId, BGFX_CLEAR_COLOR, 0x00000000, 1.0f, 0);
@@ -835,7 +845,7 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
 
     bgfx::setState(BGFX_STATE_WRITE_RGB);
     
-    bgfx::setViewTransform(globalViewId, glm::value_ptr(CameraViewMatrix), glm::value_ptr(CameraProjMatrix));
+    bgfx::setViewTransform(globalViewId, glm::value_ptr(CameraViewMatrix), camProjMtx/*glm::value_ptr(CameraProjMatrix)*/);
     bgfx::setVertexBuffer(0, s_quadVB);
     bgfx::setIndexBuffer(s_quadIB);
     bgfx::submit(globalViewId, postProgram);
