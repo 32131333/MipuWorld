@@ -188,7 +188,7 @@ struct TextureMipmaps {
         return true;
     }
 
-    void readyUniforms(uint16_t startingFrom=0) {
+    void readyUniforms() {
         float sizeData[4] = {
             1.0f/static_cast<float>(width), 1.0f/static_cast<float>(height),
             static_cast<float>(width), static_cast<float>(height)

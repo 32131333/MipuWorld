@@ -148,7 +148,7 @@ struct Mesh {
             // if (...) meshFlags |= MeshFlags::HasTextureMipmaps;
             if (mipmaps != nullptr && mipmaps->ready) {
                 meshFlags |= MeshFlags::HasTextureMipmaps;
-                mipmaps->readyUniforms(7);
+                mipmaps->readyUniforms();
             }
 
             // Проблема:

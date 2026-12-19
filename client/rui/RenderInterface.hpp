@@ -193,15 +193,10 @@ public:
         bgfx::setUniform(u_MeshParams, meshData);
 
         if (mips != nullptr && mips->ready) {
-            mips->readyUniforms(1);
+            mips->readyUniforms();
         }
 
-        bgfx::setTexture(0, s_gBufferAlbedo, tex/*, 
-            BGFX_SAMPLER_MIN_POINT | 
-            BGFX_SAMPLER_MAG_POINT | 
-            BGFX_SAMPLER_U_CLAMP | 
-            BGFX_SAMPLER_V_CLAMP
-        */); // Мне лень регистрировать новые юниформы
+        bgfx::setTexture(0, s_gBufferAlbedo, tex); // Мне лень регистрировать новые юниформы
 
         float transformData[16];
         std::memcpy(transformData, transform.data(), sizeof(float)*16);
@@ -210,8 +205,19 @@ public:
 
         auto state = BGFX_STATE_WRITE_RGB
              | BGFX_STATE_WRITE_A
-             | BGFX_STATE_MSAA
-             | BGFX_STATE_BLEND_FUNC(BGFX_STATE_BLEND_SRC_ALPHA, BGFX_STATE_BLEND_INV_SRC_ALPHA);
+             | BGFX_STATE_MSAA;
+
+        if (et->type == RILoadedTextureType::Generated) {
+            // Похоже, RmlUi уже отдает в Premultiplied Alpha
+            // Что с моими изображениями - не знаю, поэтому введу разделение состояний
+            // Здесь основная проблема - тексты "грязные"
+
+            // vscode опять вытротлился и не работают подсказки, поэтому я буду гадать бленды
+            state |= BGFX_STATE_BLEND_FUNC(BGFX_STATE_BLEND_ONE, BGFX_STATE_BLEND_INV_SRC_ALPHA);
+        } else {
+            state |= BGFX_STATE_BLEND_FUNC(BGFX_STATE_BLEND_SRC_ALPHA, BGFX_STATE_BLEND_INV_SRC_ALPHA);
+        }
+
         bgfx::setState(state);
 
         bgfx::submit(globalViewId, RmlUiRenderProgram);

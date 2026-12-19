@@ -9,11 +9,6 @@ SAMPLER2D(s_MeshTexture, 0);
 SAMPLER2D(s_MeshMaterialMap, 1);
 SAMPLER2D(s_MeshEmissiveMap, 3);
 
-
-SAMPLER2D(s_MipmapX2,  7);
-SAMPLER2D(s_MipmapX4,  8);
-SAMPLER2D(s_MipmapX8,  9);
-SAMPLER2D(s_MipmapX16, 10);
 uniform vec4 u_pixelSize;
 
 void main()

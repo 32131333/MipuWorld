@@ -60,18 +60,27 @@ vec3 getWorldLightColor() {
 
 void main()
 {
-    vec4 texColor = v_color0;
-    if (u_MeshParams.x > 0.0) {
-        texColor *= texture2DLod(s_MeshTexture, v_texcoord0, 0.0);
+    vec4 albedo = v_color0;
+
+    uint params = floatBitsToUint(u_MeshParams.x) & 0x007FFFFFu;
+    bool hasTexture = (params & (1u << 0u)) != 0u;
+    bool hasTextureMipmaps = (params & (1u << 4u)) != 0u;
+
+    if (hasTexture) {
+        if (hasTextureMipmaps) {
+            albedo = texture2D(s_MeshTexture, v_texcoord0);
+        } else {
+            albedo = texture2DLod(s_MeshTexture, v_texcoord0, 0.0);
+        }
     }
-    
+
     vec3 sunlight = getWorldLightColor();
 
     vec3 normal = normalize(v_normal);
     float diffuse = max(dot(normal, u_lightPos.xyz), 0.0);
     vec3 diffuseLight = diffuse * sunlight;
     
-    vec3 glassColor = texColor.rgb * (getA() + diffuseLight * getBrightness());
+    vec3 glassColor = albedo.rgb * (getA() + diffuseLight * getBrightness());
     
-    gl_FragColor = vec4(glassColor, texColor.a);
+    gl_FragColor = vec4(glassColor, albedo.a);
 }
