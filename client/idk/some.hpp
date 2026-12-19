@@ -192,6 +192,10 @@ struct Mesh {
         d(morphPosTex);
         d(morphNrmTex);
 
+        d(vert);
+        d(indx);
+
+
         #undef d
 
         if (mipmaps != nullptr) {

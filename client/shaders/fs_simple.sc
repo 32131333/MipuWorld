@@ -46,42 +46,8 @@ void main()
     vec2 uvdy = dFdy(v_texcoord0) * texSize;
 
     if (hasTexture) {
-        if (false) {
-
-            float deltaMaxSqr = max(dot(uvdx, uvdx), dot(uvdy, uvdy));
-
-            float mipFloat = clamp(0.5 * log2(max(deltaMaxSqr, 1.0)), 0.0, 4.0);
-            int mipLevel = int(floor(mipFloat));
-            float blend = smoothstep(0.7, 1.0, fract(mipFloat));
-
-            if (mipLevel == 0) {
-                albedo = texture2DLod(s_MeshTexture, v_texcoord0, 0.0);
-                if (blend > 0.0) {
-                    albedo = mix(albedo, texture2DLod(s_MipmapX2, v_texcoord0, 0.0), blend);
-                }
-            } 
-            else if (mipLevel == 1) {
-                albedo = texture2DLod(s_MipmapX2, v_texcoord0, 0.0);
-                if (blend > 0.0) {
-                    albedo = mix(albedo, texture2DLod(s_MipmapX4, v_texcoord0, 0.0), blend);
-                }
-            } 
-            else if (mipLevel == 2) {
-                albedo = texture2DLod(s_MipmapX4, v_texcoord0, 0.0);
-                if (blend > 0.0) {
-                    albedo = mix(albedo, texture2DLod(s_MipmapX8, v_texcoord0, 0.0), blend);
-                }
-            } 
-            else if (mipLevel == 3) {
-                albedo = texture2DLod(s_MipmapX8, v_texcoord0, 0.0);
-                if (blend > 0.0) {
-                    albedo = mix(albedo, texture2DLod(s_MipmapX16, v_texcoord0, 0.0), blend);
-                }
-            } 
-            else {
-                albedo = texture2DLod(s_MipmapX16, v_texcoord0, 0.0);
-            }
-
+        if (hasTextureMipmaps) {
+            albedo = texture2D(s_MeshTexture, v_texcoord0);
         } else {
             albedo = texture2DLod(s_MeshTexture, v_texcoord0, 0.0);
         }

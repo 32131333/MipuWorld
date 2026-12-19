@@ -524,23 +524,23 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
 
     glm::mat4 CameraViewMatrix = glm::inverse(CameraMatrix);
 
-    glm::mat4 CameraProjMatrix = glm::perspective(
+    /*glm::mat4 CameraProjMatrix = glm::perspective(
         glm::radians(CameraFOV),
         (float)drawableWidth / drawableHeight,
         0.1f, 350000.0f // Что они значат?
         // Окей, это нижняя и дальняя плоскость
-    );
+    );*/
 
-    /*float camProjMtx[16];
+    float camProjMtx[16];
     bx::mtxProj(
         camProjMtx,
-        glm::radians(CameraFOV),
+        CameraFOV,
         (float)drawableWidth / drawableHeight,
         0.1f, 350000.0f,
         bgfx::getCaps()->homogeneousDepth,
-        bx::Handedness::Left
-    ); не работает*/
-    auto camProjMtx = glm::value_ptr(CameraProjMatrix);
+        bx::Handedness::Right 
+    );
+    //auto camProjMtx = glm::value_ptr(CameraProjMatrix);
 
 
     float screenSizeData[4] = {

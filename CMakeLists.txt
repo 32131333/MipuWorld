@@ -25,8 +25,6 @@ else()
 endif()
 
 
-
-
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(LUAJIT REQUIRED IMPORTED_TARGET luajit)
 
@@ -71,8 +69,9 @@ function(__compile_shader SHADER_NAME TYPE PLATFORM PROFILE SHADERPFOEILEDIR)
             -p ${PROFILE}
             -i "${CMAKE_CURRENT_SOURCE_DIR}/bgfx.cmake/cmake-build/_deps/bgfx-src"
             -i "${CMAKE_CURRENT_SOURCE_DIR}/bgfx.cmake/cmake-build/_deps/bgfx-src/src"
-        DEPENDS "${SHADER_SRC_DIR}/${SHADER_NAME}.sc"
-        DEPENDS "${SHADER_SRC_DIR}/varying.def.sc"
+        DEPENDS
+             "${SHADER_SRC_DIR}/${SHADER_NAME}.sc"
+             "${SHADER_SRC_DIR}/varying.def.sc"
         COMMENT "Compiling shader ${SHADER_NAME} with ${PROFILE} (${SHADERPFOEILEDIR}) profile for ${PLATFORM} platform..."
     )
 
