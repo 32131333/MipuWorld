@@ -198,7 +198,7 @@ void updateGBuffer(int width, int height) {
     static bool once = false;
     if (!once) {
         once = true;
-        gBufferShadowMapTextures[0] = bgfx::createTexture2D(2048, 2048, false, 1, bgfx::TextureFormat::D24S8, textureFlags); 
+        gBufferShadowMapTextures[0] = bgfx::createTexture2D(2048, 2048, false, 1, bgfx::TextureFormat::D32F, textureFlags); 
         gBufferShadowMap = bgfx::createFrameBuffer(1, gBufferShadowMapTextures, false);
 
 
@@ -229,6 +229,7 @@ void updateGBuffer(int width, int height) {
         IS_VALID(gBufferBlurBlumPass);
         IS_VALID(gBufferBlurBlumPass1);
         IS_VALID(gBufferUpSamplePass);
+        IS_VALID(gBufferShadowMap);
 
         std::cout << "\n\nTextures:";
         IS_VALID(gBufferTextures[0]);
@@ -245,6 +246,8 @@ void updateGBuffer(int width, int height) {
         IS_VALID(gBufferUpSamplePassTextures[0]);
         IS_VALID(gBufferBlurBlumPassTextures[0]);
         IS_VALID(gBufferBlurBlumPass1Textures[0]);
+        IS_VALID(gBufferShadowMapTextures[0]);
+        IS_VALID(NoTextureFallback);
 
         std::cout << "\n\n\n" << std::endl;
 
