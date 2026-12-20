@@ -21,6 +21,6 @@
 ### Слоты
 0. `MipuWorldAssetManager::AssetTypes::Image::State` [в корне](./Image.hpp)
 1. [Client-only изображения: Текстура(и всё)](/client/idk/ClientImageImport.hpp)
-2. Свободен
+2. [Client-only: Отложенная загрузка ассета RmlUi, как в вебе](/client/rui/RmlTextureDefferedLoader.hpp)
 3. Свободен
 4. Свободен

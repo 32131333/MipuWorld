@@ -157,7 +157,13 @@ KeyCode FromSDLScancode(SDL_Scancode scancode) {
 }
 
 
-void handleEvent(SDL_Event& e, GameClient* client) {
+void handleEvent(SDL_Event& e, GameClient* client, bool inFocus) {
+    static bool taken = false;
+
+    // Принцип таков: Пока фокус есть, обработчик будет обрабатывать
+    // Пока фокус не будет снят
+    if (!inFocus && !taken) return;
+
     if (e.type == SDL_KEYDOWN || e.type == SDL_KEYUP) {
         UserInputService* uis = dynamic_cast<UserInputService*>(client->uis);
 
@@ -186,12 +192,14 @@ void handleEvent(SDL_Event& e, GameClient* client) {
         if (auto* uis = dynamic_cast<UserInputService*>(client->uis)) {
             uint8_t buttonType = (uint8_t)e.button.button;
             uis->handleMouseUp(buttonType);
+            taken = false;
         }
     }
     if (e.type == SDL_MOUSEBUTTONDOWN) {
         if (auto* uis = dynamic_cast<UserInputService*>(client->uis)) {
             uint8_t buttonType = (uint8_t)e.button.button;
             uis->handleMouseDown(buttonType);
+            taken = true;
         }
     }
     if (e.type == SDL_MOUSEWHEEL) {

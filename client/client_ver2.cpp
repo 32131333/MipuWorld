@@ -19,7 +19,7 @@
 
 bgfx::ViewId globalViewId = 0;
 bgfx::ViewId usedViews = 0;
-const uint8_t usingViewsForRendering = 14;
+const uint8_t usingViewsForRendering = 15;
 
 
 #include "GameClient.hpp"
@@ -71,6 +71,7 @@ MipuWorldAssetManager::Asset* blueNoiseAsset;
 #include "idk/handleEvent.hpp"
 
 #include "rui/RmlTextureDefferedLoader.hpp"
+#include "rui/_DocRefresh.hpp"
 extern Rml::Context* gctx;
 
 
@@ -303,18 +304,23 @@ int main(int argc, char* argv[]) {
 
             // Вызов Rml
             HandleRmlEvents(gctx, e, untakenByRml, key_modifier_state);
-            if (RmlTextureDefferedLoader::u) {
-                for (int i = 0; i < gctx->GetNumDocuments(); ++i) {
-                    gctx->GetDocument(i)->ReloadStyleSheet();
-                }
-                RmlTextureDefferedLoader::u = false;
-            }
 
             // idk/handleEvent.hpp
-            if (untakenByRml) handleEvent(e, &client); // Передача событий уже на игровой мир
+            handleEvent(e, &client, untakenByRml); // Передача событий уже на игровой мир
         }
         client.tick(); // Время с прошлого тика dt определяется внутри класса автоматически
         CRASH_HANDLER_ROOT_POINTER = client.Root;
+
+        
+        if (RmlTextureDefferedLoader::u) {
+            for (int i = 0; i < gctx->GetNumDocuments(); ++i) {
+                auto doc = gctx->GetDocument(i);
+                doc->UpdateDocument();
+                doc->ReloadStyleSheet();
+                _DocRefresh(doc);
+            }
+            RmlTextureDefferedLoader::u = false;
+        }
 
         TaskQueue::tick(); // ЖЕЛАТЕЛЬНО ДО РЕНДЕРА
 
@@ -360,6 +366,8 @@ int main(int argc, char* argv[]) {
         
         gctx->Update();
         gctx->Render();
+
+        globalViewId++;
         
         // Очистка висячих view
         //if (globalViewId != usedViews) std::cout << "[Client] globalViewId " << globalViewId << " usedViews " << usedViews << std::endl;
