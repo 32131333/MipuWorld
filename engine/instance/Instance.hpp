@@ -670,6 +670,14 @@ class Instance {
 		}
 
 		void appendChild(Instance* i, bool e = true) {
+			/*
+			if (i == nullptr) {
+				// Непонятная ошибка непонятнго происхождения: Почему-то в каком-то месте программа пытается прочитать nullptr
+				// Я не знаю, где
+				throw std::runtime_error("Tried to append non-existing Instance (their pointer is null)");
+			}
+			*/
+
 			if (i->isAncestorOf(this)) { return; }
 			
 

@@ -15,7 +15,9 @@
     X(InstanceClassID) \
     X(PlayerCameraMode) \
     X(InstanceMoveType) \
-    X(KeyCode)
+    X(KeyCode) \
+    X(Shape) \
+    X(CollisionShapeType)
 
 #define SOL_REGISTERED_USERDATAS \
     X(CFrame) \
@@ -512,33 +514,33 @@ namespace {
                 }
             },
 
-            "parent", sol::property([](sol::this_state ts, InstancePointer& self) -> sol::object {
-                // Геттер
-                Instance* i = self.resolve();
-                if (!i) return sol::nil;
+            "parent", sol::property(
+                [](InstancePointer& self) -> std::optional<InstancePointer> {
+                    Instance* i = self.resolve();
+                    if (!i || !i->Parent) {
+                        return std::nullopt;
+                    }
+                    return InstancePointer{ i->Parent->InstanceID };
+                },
+                [](InstancePointer& self, sol::object who) {
+                    Instance* i = self.resolve();
+                    if (!i) return;
 
-                if (! (i->Parent)) return sol::nil;
-                return sol::make_object(ts, InstancePointer{ i->Parent->InstanceID });
-            }, [](InstancePointer& self, sol::object who) {
-                // Сеттер
-                Instance* i = self.resolve();
-                if (!i) return;
-
-                if (who.is<InstancePointer>()) {
-                    auto& newParent = who.as<InstancePointer>();
-                    Instance* ni = newParent.resolve();
-                    if (ni) {
-                        ni->appendChild(i);
-                    } else if (i->Parent) {
-                        i->Parent->removeChild(i);
+                    if (who.is<InstancePointer>()) {
+                        auto& newParent = who.as<InstancePointer>();
+                        Instance* ni = newParent.resolve();
+                        if (ni) {
+                            ni->appendChild(i);
+                        } else if (i->Parent) {
+                            i->Parent->removeChild(i);
+                        }
+                    } else {
+                        if (i->Parent) {
+                            i->Parent->removeChild(i);
+                        }
                     }
                 }
-                else {
-                    if (i->Parent) {
-                        i->Parent->removeChild(i);
-                    }
-                }
-            }),
+            ),
 
             "isA", [](InstancePointer& self, const std::string& a) {
                 auto* i = self.resolve();
@@ -773,10 +775,28 @@ namespace {
             }
         );
 
-        state["Instance"]["new"] = [](sol::this_state st, InstanceClassID idd) -> sol::object {
+        state["Instance"]["new"] = [](sol::this_state st, sol::object obj) -> sol::object {
             // Вовзращается ссылка на инстанс
             // Вообще, как-то следовало бы показать, что он может использоваться
             // , и не использоваться
+
+            InstanceClassID idd;
+
+            if (obj.is<std::string>()) {
+                auto a = obj.as<std::string>();
+                auto i = magic_enum::enum_cast<InstanceClassID>(a);
+                if (i.has_value()) {
+                    idd = i.value();
+                } else {
+                    throw std::runtime_error("Unknown instance type");
+                }
+            } else if (obj.is<InstanceClassID>()) {
+                idd = obj.as<InstanceClassID>();
+            } else {
+                throw std::runtime_error("Incorrect type: Use string or Enum.InstanceClassID");
+            }
+
+
             Instance* child = InstanceFactory::getInstance().create(idd);
 
 

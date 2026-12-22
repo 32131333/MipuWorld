@@ -7,7 +7,7 @@ SAMPLER2D(s_gBufferNormal,    1);
 SAMPLER2D(s_gBufferMaterial,  2);
 SAMPLER2D(s_gBufferDepth,     3);
 SAMPLER2D(s_gBufferLight,     4);
-SAMPLER2D(s_gBufferShadowMap, 5);
+SAMPLER2D(s_gBufferShadowMap,     5);
 SAMPLER2D(s_gBufferAO,        6);
 
 uniform vec4 u_FogData;
@@ -28,7 +28,7 @@ uniform vec4 u_Brightness;
 
 uniform vec4 u_morningMidnightCol;
 
-uniform mat4 u_shadowMatrix;
+uniform mat4 u_shadowMatrix[3];
 
 vec3 getPositionFromDepth(vec2 uv, float depth)
 {
@@ -207,7 +207,7 @@ vec3 getSunLight(
         ao = texture2DLod(s_gBufferAO, uv, 0.0).r;
     }
 
-    // Карта теней
+    /*// Карта теней
     float shadow = 1.0;
     if (u_Brightness.a > 0.0) {
 
@@ -232,13 +232,60 @@ vec3 getSunLight(
 
             vec2 borderNDC = abs(shadowCoord.xy - 0.5) * 2.0; // 0 в центре, 1 на самом краю
             float maxBorder = max(borderNDC.x, borderNDC.y);
+        }
+    }*/
 
-            if (maxBorder > 0.85) { // Начинаем растворять тень на расстоянии 85% от центра
-                float fade = (maxBorder - 0.85) / (1.0 - 0.85);
-                shadow = mix(shadow, 1.0, fade); // Плавно возвращаем свет к 1.0
+
+    float shadow = 1.0;
+    if (u_Brightness.a > 0.0) {
+        // Карта теней (новая версия)
+        vec4 shadowCoord0 = mul(u_shadowMatrix[0], vec4(worldPos, 1.0));
+        vec4 shadowCoord1 = mul(u_shadowMatrix[1], vec4(worldPos, 1.0));
+        vec4 shadowCoord2 = mul(u_shadowMatrix[2], vec4(worldPos, 1.0));
+
+        int cascadeIndex = -1;
+        vec4 shadowCoord = vec4(0.0, 0.0, 0.0, 0.0);
+
+        // Отступ от края сектора (по X он в 3 раза меньше, чем по Y, так как ширина 3x)
+        float padX = 0.02 / 3.0;
+        float padY = 0.02;
+
+        // Каскад 0: X в [0.0 .. 1/3]
+        if (shadowCoord0.x > (0.0 + padX) && shadowCoord0.x < (0.333333 - padX) &&
+            shadowCoord0.y > (0.0 + padY) && shadowCoord0.y < (1.0 - padY) &&
+            shadowCoord0.z >= 0.0 && shadowCoord0.z <= 1.0) {
+            cascadeIndex = 0;
+            shadowCoord = shadowCoord0;
+        } 
+        // Каскад 1: X в [1/3 .. 2/3]
+        else if (shadowCoord1.x > (0.333333 + padX) && shadowCoord1.x < (0.666667 - padX) &&
+                 shadowCoord1.y > (0.0 + padY) && shadowCoord1.y < (1.0 - padY) &&
+                 shadowCoord1.z >= 0.0 && shadowCoord1.z <= 1.0) {
+            cascadeIndex = 1;
+            shadowCoord = shadowCoord1;
+        } 
+        // Каскад 2: X в [2/3 .. 1.0]
+        else if (shadowCoord2.x > 0.666667 && shadowCoord2.x < 1.0 &&
+                 shadowCoord2.y > 0.0 && shadowCoord2.y < 1.0 &&
+                 shadowCoord2.z >= 0.0 && shadowCoord2.z <= 1.0) {
+            cascadeIndex = 2;
+            shadowCoord = shadowCoord2;
+        }
+
+        if (cascadeIndex != -1) {
+            float closestDepth = texture2DLod(s_gBufferShadowMap, shadowCoord.xy, 0.0).x;
+            float currentDepth = shadowCoord.z;
+
+            float cascadeBiasScale = (cascadeIndex == 0) ? 1.0 : ((cascadeIndex == 1) ? 2.0 : 3.5);
+            float bias = max(0.001 * (1.0 - dot(normal, lightDir)), 0.0002) * cascadeBiasScale;
+
+            if (currentDepth - bias > closestDepth) {
+                shadow = 0.0;
             }
         }
     }
+
+
 
 
     

@@ -35,10 +35,15 @@ class PlayerCamera : public Transformable {
     // Не отрицается, что клиент просто будет наглупо иметь доступ к своему через переменную
     public:
         float fov = 90.f;
+        float lfov = 90.f;
+
         float sensitivity = 0.5f;
         int mode = (int)PlayerCameraMode::Freecam;
         float freecamspeed = 35.f;
+        
         float distance = 25.f;
+        float ldistance = 25.f;
+
         InstancePointer pinnedto{0};
 
 
@@ -54,11 +59,11 @@ class PlayerCamera : public Transformable {
 
 
             //registerProperty(PropertyID::CFrame, CFrame::zero());
-            registerProperty(PropertyID::FOV, &PlayerCamera::fov, {true});
+            registerProperty(PropertyID::FOV, &PlayerCamera::fov, {}, &PlayerCamera::lfov);
             registerProperty(PropertyID::Sensitivity, &PlayerCamera::sensitivity);
             registerProperty(PropertyID::Mode, &PlayerCamera::mode);
             registerProperty(PropertyID::FreecamSpeed, &PlayerCamera::freecamspeed);
-            registerProperty(PropertyID::Distance, &PlayerCamera::distance, {true});
+            registerProperty(PropertyID::Distance, &PlayerCamera::distance, {}, &PlayerCamera::ldistance);
 
             registerProperty(PropertyID::PinnedTo, &PlayerCamera::pinnedto);
 
@@ -68,6 +73,11 @@ class PlayerCamera : public Transformable {
             onPropertyChanged.connect([this](PropertyID key, const std::string& whoami) {
                 if (key == PropertyID::PinnedTo) {
                     pinnedToCached = nullptr;
+                }
+            });
+            onPropertyLerping.connect([this](PropertyID key) {
+                if (key == PropertyID::Distance) {
+                    handleInput(0.f, 0.f);
                 }
             });
         }

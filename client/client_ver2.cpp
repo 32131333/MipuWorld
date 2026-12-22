@@ -1,6 +1,3 @@
-// Сегодня я буду пробовать bgfx
-// Особо о шейдерах знаю минимум, так что надеюсь, хоть что-то и получится
-
 #define SDL_MAIN_HANDLED
 
 #include <iostream>
@@ -19,7 +16,7 @@
 
 bgfx::ViewId globalViewId = 0;
 bgfx::ViewId usedViews = 0;
-const uint8_t usingViewsForRendering = 15;
+const uint8_t usingViewsForRendering = 17;
 
 
 #include "GameClient.hpp"

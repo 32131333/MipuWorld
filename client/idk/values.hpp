@@ -198,7 +198,7 @@ void updateGBuffer(int width, int height) {
     static bool once = false;
     if (!once) {
         once = true;
-        gBufferShadowMapTextures[0] = bgfx::createTexture2D(2048, 2048, false, 1, bgfx::TextureFormat::D32F, textureFlags); 
+        gBufferShadowMapTextures[0] = bgfx::createTexture2D(2048*3, 2048, false, 3, bgfx::TextureFormat::D32F, textureFlags); 
         gBufferShadowMap = bgfx::createFrameBuffer(1, gBufferShadowMapTextures, false);
 
 
@@ -278,7 +278,7 @@ void initializeUniformHandle() {
 
     s_gBufferAO = bgfx::createUniform("s_gBufferAO",  bgfx::UniformType::Sampler);
 
-    u_shadowMatrix = bgfx::createUniform("u_shadowMatrix", bgfx::UniformType::Mat4);
+    u_shadowMatrix = bgfx::createUniform("u_shadowMatrix", bgfx::UniformType::Mat4, 3);
 
     s_MeshTexture = bgfx::createUniform("s_MeshTexture",  bgfx::UniformType::Sampler);
     s_MeshMaterialMap = bgfx::createUniform("s_MeshMaterialMap",  bgfx::UniformType::Sampler);

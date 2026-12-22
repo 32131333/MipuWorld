@@ -488,6 +488,51 @@ bgfx::TextureHandle* getBlueNoiseTexture() {
     return result;
 }
 
+
+
+glm::mat4 ShadowMapPass(uint8_t cascadeIndex, glm::mat4 CameraMatrix, float shadowAreaSize, float zNear, float zFar) {
+    globalViewId++;       
+    float shadowMapResolution = 2048.0f;
+
+    glm::vec3 sdir = glm::normalize(glm::vec3(SunDirection.x, SunDirection.y, SunDirection.z)); 
+    glm::vec3 playerPos = glm::vec3(CameraMatrix[3]);
+
+    glm::vec3 up = (std::abs(sdir.y) > 0.99f) ? glm::vec3(0.0f, 0.0f, 1.0f) : glm::vec3(0.0f, 1.0f, 0.0f);
+
+    glm::mat4 SunLightCameraViewMatrix = glm::lookAt(playerPos + sdir * 500.0f, playerPos, up);
+    glm::mat4 Orto = glm::orthoRH_ZO(-shadowAreaSize, shadowAreaSize, -shadowAreaSize, shadowAreaSize, zNear, zFar);
+
+    glm::mat4 shadowVP = Orto * SunLightCameraViewMatrix;
+    glm::vec4 shadowOrigin = shadowVP * glm::vec4(0.0f, 0.0f, 0.0f, 1.0f);
+    shadowOrigin *= (shadowMapResolution * 0.5f);
+
+    glm::vec4 roundOffset = (glm::round(shadowOrigin) - shadowOrigin) * (2.0f / shadowMapResolution);
+    roundOffset.z = 0.0f;
+    roundOffset.w = 0.0f;
+    Orto[3] += roundOffset;
+
+    bgfx::setViewTransform(globalViewId, glm::value_ptr(SunLightCameraViewMatrix), glm::value_ptr(Orto));
+    bgfx::setViewFrameBuffer(globalViewId, gBufferShadowMap);
+    bgfx::setViewClear(globalViewId, BGFX_CLEAR_DEPTH, 0x000000ff, 1.0f, 0);
+    bgfx::setViewRect(globalViewId, cascadeIndex *  uint16_t(shadowMapResolution), 0, uint16_t(shadowMapResolution), uint16_t(shadowMapResolution));
+
+    DrawInstancing(false, globalViewId, &shadowMapProgram, true);
+
+    float scaleX = 1.0f / 3.0f;
+    float offsetX = cascadeIndex * scaleX;
+
+    glm::mat4 biasMatrix(
+        0.5f * scaleX,  0.0f, 0.0f, 0.0f,
+        0.0f,          -0.5f, 0.0f, 0.0f,
+        0.0f,           0.0f, 1.0f, 0.0f,
+        0.5f * scaleX + offsetX, 0.5f, 0.0f, 1.0f
+    );
+
+    return biasMatrix * Orto * SunLightCameraViewMatrix;
+}
+
+
+
 void drawRoot(Instance* Root, PlayerCamera* Camera) {
     //float frmidx = 0.0f;
     
@@ -594,54 +639,11 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
     
 
     // Теневая карта
+    glm::mat4 shadowMapPassMatrices[3];
     if (ShadowsEnabled) {
-        // Увеличьте радиус охвата, если вам нужны более длинные тени от далеких объектов (например, 50-80)
-        globalViewId++;
-        float shadowAreaSize = 250.0f;       
-        float shadowMapResolution = 2048.0f;
-
-        glm::vec3 sdir = glm::vec3(SunDirection.x, SunDirection.y, SunDirection.z); 
-        glm::vec3 playerPos = glm::vec3(CameraMatrix[3]);
-
-        glm::vec3 up = glm::vec3(0.0f, 1.0f, 0.0f);
-        if (std::abs(sdir.y) > 0.99f) { 
-            up = glm::vec3(0.0f, 0.0f, 1.0f); 
-        }
-
-        glm::mat4 lightRotationView = glm::lookAt(sdir, glm::vec3(0.0f), up);
-        glm::vec4 playerLightSpace = lightRotationView * glm::vec4(playerPos, 1.0f);
-    
-        float texelSize = (shadowAreaSize * 2.0f) / shadowMapResolution;
-        playerLightSpace.x = std::floor(playerLightSpace.x / texelSize) * texelSize;
-        playerLightSpace.y = std::floor(playerLightSpace.y / texelSize) * texelSize;
-
-        glm::mat4 invLightRotationView = glm::inverse(lightRotationView);
-        glm::vec3 snappedPlayerPos = glm::vec3(invLightRotationView * playerLightSpace);
-
-        glm::mat4 SunLightCameraViewMatrix = glm::lookAt(snappedPlayerPos + sdir * 500.0f, snappedPlayerPos, up);
-    
-        // zNear = -1000.0f (захватывает геометрию, которая находится ВЫШЕ/БЛИЖЕ к источнику)
-        // zFar = 2000.0f (позволяет длинным теням отбрасываться ДАЛЕКО за игрока)
-        glm::mat4 Orto = glm::orthoRH_ZO(-shadowAreaSize, shadowAreaSize, -shadowAreaSize, shadowAreaSize, -1000.0f, 2000.0f);
-
-        bgfx::setViewTransform(globalViewId, glm::value_ptr(SunLightCameraViewMatrix), glm::value_ptr(Orto));
-
-        bgfx::setViewFrameBuffer(globalViewId, gBufferShadowMap);
-        bgfx::setViewClear(globalViewId, BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH, 0x000000ff, 1.0f, 0);
-        bgfx::setViewRect(globalViewId, 0, 0, uint16_t(shadowMapResolution), uint16_t(shadowMapResolution));
-        //bgfx::touch(1);
-
-        DrawInstancing(false, globalViewId, &shadowMapProgram, true);
-
-        glm::mat4 biasMatrix(
-            0.5f,  0.0f, 0.0f, 0.0f,
-            0.0f, -0.5f, 0.0f, 0.0f,
-            0.0f,  0.0f, 1.0f, 0.0f,
-            0.5f,  0.5f, 0.0f, 1.0f
-        );
-
-        auto shadowMatrix = biasMatrix * Orto * SunLightCameraViewMatrix;
-        bgfx::setUniform(u_shadowMatrix, glm::value_ptr(shadowMatrix));
+        shadowMapPassMatrices[0] = ShadowMapPass(0, CameraMatrix, 30.f, -300.f, 600.f);
+        shadowMapPassMatrices[1] = ShadowMapPass(1, CameraMatrix, 110.f, -500.f, 1000.0f);
+        shadowMapPassMatrices[2] = ShadowMapPass(2, CameraMatrix, 350.f, -1000.0f, 2000.0f);
     }
 
 
@@ -844,6 +846,10 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
     bgfx::setTexture(5, s_gBufferShadowMap, gBufferShadowMapTextures[0]);
     bgfx::setTexture(6, s_gBufferAO,        gBufferAOBL1Textures[0]);
 
+    if (ShadowsEnabled) {
+        bgfx::setUniform(u_shadowMatrix, shadowMapPassMatrices, 3);
+    }
+    
     bgfx::setState(BGFX_STATE_WRITE_RGB);
     
     bgfx::setViewTransform(globalViewId, glm::value_ptr(CameraViewMatrix), camProjMtx/*glm::value_ptr(CameraProjMatrix)*/);
