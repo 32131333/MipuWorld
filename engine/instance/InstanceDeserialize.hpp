@@ -84,8 +84,25 @@ T readBinaryDataBy(BinaryReader& reader) {
     } else if constexpr(std::is_same_v<T, int>) {
         // Или int32_t
         return reader.read<int>();
+    } else if constexpr(std::is_same_v<T, unsigned int>) {
+        // Или int32_t
+        return reader.read<unsigned int>();
+    } else if constexpr(std::is_same_v<T, int8_t>) {
+        return reader.read<T>();
+    } else if constexpr(std::is_same_v<T, uint8_t>) {
+        return reader.read<T>();
+    } else if constexpr(std::is_same_v<T, int16_t>) {
+        return reader.read<T>();
+    } else if constexpr(std::is_same_v<T, uint16_t>) {
+        return reader.read<T>();
+    } else if constexpr(std::is_same_v<T, int64_t>) {
+        return reader.read<T>();
+    } else if constexpr(std::is_same_v<T, uint64_t>) {
+        return reader.read<T>();
     } else if constexpr(std::is_same_v<T, float>) {
         return reader.read<float>();
+    } else if constexpr(std::is_same_v<T, double>) {
+        return reader.read<double>();
     } else {
         static_assert(always_false_v<T>, "readBinaryDataBy: I dont know what is this. Its mean I cant read this type from network packet");
     }
@@ -100,7 +117,15 @@ void writePropertyToPacketByType(BinaryPacket& b, const T& prop) {
 
     // Базовые типы
     if constexpr (std::is_same_v<T, int>) b.write<T>(prop);
+    else if constexpr (std::is_same_v<T, unsigned int>) b.write<T>(prop);
+    else if constexpr (std::is_same_v<T, int8_t>) b.write<T>(prop);
+    else if constexpr (std::is_same_v<T, uint8_t>) b.write<T>(prop);
+    else if constexpr (std::is_same_v<T, int16_t>) b.write<T>(prop);
+    else if constexpr (std::is_same_v<T, uint16_t>) b.write<T>(prop);
+    else if constexpr (std::is_same_v<T, int64_t>) b.write<T>(prop);
+    else if constexpr (std::is_same_v<T, uint64_t>) b.write<T>(prop);
     else if constexpr (std::is_same_v<T, float>) b.write(prop);
+    else if constexpr (std::is_same_v<T, double>) b.write(prop);
     else if constexpr (std::is_same_v<T, bool>) b.write<uint8_t>(prop ? 1 : 0);
     else if constexpr (std::is_same_v<T, std::string>) b.writeString(prop);
 
@@ -148,7 +173,15 @@ void writeProperty(BinaryPacket& b, Instance* i, const PropertyData& data) {
 
     switch (type) {
         case StrictPropertyType::Integer: WriteAs(int);
+        case StrictPropertyType::UnsignedInteger: WriteAs(unsigned int);
+        case StrictPropertyType::Integer8: WriteAs(int8_t);
+        case StrictPropertyType::UnsignedInteger8: WriteAs(uint8_t);
+        case StrictPropertyType::Integer16: WriteAs(int16_t);
+        case StrictPropertyType::UnsignedInteger16: WriteAs(uint16_t);
+        case StrictPropertyType::Integer64: WriteAs(int64_t);
+        case StrictPropertyType::UnsignedInteger64: WriteAs(uint64_t);
         case StrictPropertyType::Float: WriteAs(float);
+        case StrictPropertyType::Double: WriteAs(double);
         case StrictPropertyType::Bool: WriteAs(bool);
         case StrictPropertyType::String: WriteAs(std::string);
         case StrictPropertyType::CFrame: WriteAs(CFrame);
@@ -174,7 +207,15 @@ void readProperty(BinaryReader& r, Instance* i, const PropertyID& key, const Pro
 
     switch (type) {
         case StrictPropertyType::Integer: ReadAs(int);
+        case StrictPropertyType::UnsignedInteger: ReadAs(unsigned int);
+        case StrictPropertyType::Integer8: ReadAs(int8_t);
+        case StrictPropertyType::UnsignedInteger8: ReadAs(uint8_t);
+        case StrictPropertyType::Integer16: ReadAs(int16_t);
+        case StrictPropertyType::UnsignedInteger16: ReadAs(uint16_t);
+        case StrictPropertyType::Integer64: ReadAs(int64_t);
+        case StrictPropertyType::UnsignedInteger64: ReadAs(uint64_t);
         case StrictPropertyType::Float: ReadAs(float);
+        case StrictPropertyType::Double: ReadAs(double);
         case StrictPropertyType::Bool: ReadAs(bool);
         case StrictPropertyType::String: ReadAs(std::string);
         case StrictPropertyType::CFrame: ReadAs(CFrame);
@@ -219,13 +260,6 @@ Instance* deserializeInstanceRecursive(BinaryReader& reader) {
     // 3. Считываем и применяем свойства
     uint16_t propertyCount = reader.read<uint16_t>();
     for (uint16_t i = 0; i < propertyCount; ++i) {
-        /*PropertyID propID = static_cast<PropertyID>(reader.read<uint16_t>());
-        StrictPropertyType propType = static_cast<StrictPropertyType>(reader.read<uint8_t>());*/
-
-        /*PropertyValue val = readPropertyValue(reader, propType);
-        
-        // false — чтобы изменение свойств при инициализации мира не пыталось реплицироваться обратно на сервер
-        obj->setProperty(propID, val, true); */
 
         // Нулевое доверие
         // если std::varitant позволял слепо поставить другой тип
@@ -334,7 +368,15 @@ Instance* dInstance(const nlohmann::json& j) {
                     set(Vector3, Vec3);
                     set(Rotation, Rotation);
                     set(Integer, int);
+                    set(UnsignedInteger, unsigned int);
+                    set(Integer8, int8_t);
+                    set(UnsignedInteger8, uint8_t);
+                    set(Integer16, int16_t);
+                    set(UnsignedInteger16, uint16_t);
+                    set(Integer64, int64_t);
+                    set(UnsignedInteger64, uint64_t);
                     set(Float, float);
+                    set(Double, double);
                     set(Bool, bool);
                     set(String, std::string);
                 }

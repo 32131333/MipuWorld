@@ -33,13 +33,6 @@ void main()
     bool hasEmissiveMap = (params & (1u << 3u)) != 0u;
     bool hasTextureMipmaps = (params & (1u << 4u)) != 0u;
 
-
-
-    vec2 texSize = 1.0 / max(u_pixelSize.xy, vec2(1e-6, 1e-6)); 
-
-    vec2 uvdx = dFdx(v_texcoord0) * texSize;
-    vec2 uvdy = dFdy(v_texcoord0) * texSize;
-
     if (hasTexture) {
         if (hasTextureMipmaps) {
             albedo = texture2D(s_MeshTexture, v_texcoord0);

@@ -7,7 +7,7 @@ class SkinningBone : public Transformable {
     public:
         Instance* _bindedWith = nullptr;
 
-        int indice = 0;
+        int16_t indice = 0;
 
         SkinningBone() : Transformable() {
             divideByHalf = false;

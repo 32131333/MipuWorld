@@ -8,7 +8,7 @@ class Morph : public Instance {
         Instance* _bindedWith = nullptr;
 
 
-        int index = 0;
+        int16_t index = 0;
         float value = 0.0f;
         //float valueend = 1.0f;
 

@@ -32,7 +32,15 @@ sol::object ____InstanceGetProperty(sol::this_state ts, Instance* self, Property
     
     // getProperty(data, lerping) возвращает адресную ссылку на объект
     if (data.type == StrictPropertyType::Float) return sol::make_object(ts, *self->getProperty<float>(data, dontlerping));
+    else if (data.type == StrictPropertyType::Double) return sol::make_object(ts, *self->getProperty<double>(data, dontlerping));
     else if (data.type == StrictPropertyType::Integer) return sol::make_object(ts, *self->getProperty<int>(data, dontlerping));
+    else if (data.type == StrictPropertyType::UnsignedInteger) return sol::make_object(ts, *self->getProperty<unsigned int>(data, dontlerping));
+    else if (data.type == StrictPropertyType::Integer8) return sol::make_object(ts, *self->getProperty<int8_t>(data, dontlerping));
+    else if (data.type == StrictPropertyType::UnsignedInteger8) return sol::make_object(ts, *self->getProperty<uint8_t>(data, dontlerping));
+    else if (data.type == StrictPropertyType::Integer16) return sol::make_object(ts, *self->getProperty<int16_t>(data, dontlerping));
+    else if (data.type == StrictPropertyType::UnsignedInteger16) return sol::make_object(ts, *self->getProperty<uint16_t>(data, dontlerping));
+    else if (data.type == StrictPropertyType::Integer64) return sol::make_object(ts, *self->getProperty<int64_t>(data, dontlerping));
+    else if (data.type == StrictPropertyType::UnsignedInteger64) return sol::make_object(ts, *self->getProperty<uint64_t>(data, dontlerping));
     else if (data.type == StrictPropertyType::Bool) return sol::make_object(ts, *self->getProperty<bool>(data, dontlerping));
     else if (data.type == StrictPropertyType::String) return sol::make_object(ts, *self->getProperty<std::string>(data, dontlerping));
     else if (data.type == StrictPropertyType::Vector3) return sol::make_object(ts, *self->getProperty<Vec3>(data, dontlerping));
@@ -43,7 +51,6 @@ sol::object ____InstanceGetProperty(sol::this_state ts, Instance* self, Property
 }
 
 void ____InstanceSetProperty(Instance* self, PropertyID key, sol::object val, bool l) {
-//InstancePointer& self, PropertyID key, sol::object value, std::optional<bool> lerping
     const auto& data = self->getPropertyData(key);
 
     #define d(TYPE, Type) \
@@ -53,7 +60,15 @@ void ____InstanceSetProperty(Instance* self, PropertyID key, sol::object val, bo
         if (data.type == StrictPropertyType::TYPE) return self->setProperty<Type0>(key, static_cast<Type0>(val.as<Type1>()), true, l, "scripted");
 
     rd(Float, float, double)
+    else rd(Double, double, double)
     else rd(Integer, int, double)
+    else rd(UnsignedInteger, unsigned int, double)
+    else rd(Integer8, int8_t, double)
+    else rd(UnsignedInteger8, uint8_t, double)
+    else rd(Integer16, int16_t, double)
+    else rd(UnsignedInteger16, uint16_t, double)
+    else rd(Integer64, int64_t, double)
+    else rd(UnsignedInteger64, uint64_t, double)
     else d(Bool, bool)
     else d(String, std::string)
     else d(Vector3, Vec3)

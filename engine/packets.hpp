@@ -46,8 +46,10 @@ enum class PropertyID : uint8_t {
 };
 
 enum class StrictPropertyType : uint8_t {
-    String, CFrame, Vector3, Rotation, Null, Color,
-    Float, Bool, Integer, InstancePointer, BinaryOrText
+    Null, String, CFrame, Vector3, Rotation, Color,
+    Float, Bool, Integer, InstancePointer, UnsignedInteger,
+    Integer8, UnsignedInteger8, Integer16, UnsignedInteger16,
+    Integer64, UnsignedInteger64, Double
 };
 
 

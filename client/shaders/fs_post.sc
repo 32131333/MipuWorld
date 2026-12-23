@@ -273,15 +273,31 @@ vec3 getSunLight(
         }
 
         if (cascadeIndex != -1) {
-            float closestDepth = texture2DLod(s_gBufferShadowMap, shadowCoord.xy, 0.0).x;
             float currentDepth = shadowCoord.z;
 
             float cascadeBiasScale = (cascadeIndex == 0) ? 1.0 : ((cascadeIndex == 1) ? 2.0 : 3.5);
             float bias = max(0.001 * (1.0 - dot(normal, lightDir)), 0.0002) * cascadeBiasScale;
 
-            if (currentDepth - bias > closestDepth) {
-                shadow = 0.0;
+            // Размер одного текселя в атласе (ширина 6144 = 2048 * 3, высота 2048)
+            vec2 texelSize = vec2(1.0 / 6144.0, 1.0 / 2048.0);
+
+            // Ограничиваем выборку рамками текущего каскада, чтобы не зацепить соседний сектор атласа
+            float minX = float(cascadeIndex) / 3.0 + texelSize.x;
+            float maxX = float(cascadeIndex + 1) / 3.0 - texelSize.x;
+
+            float shadowSum = 0.0;
+            for (int x = -1; x <= 1; ++x) {
+                for (int y = -1; y <= 1; ++y) {
+                    vec2 sampleUV = shadowCoord.xy + vec2(float(x), float(y)) * texelSize;
+                    sampleUV.x = clamp(sampleUV.x, minX, maxX);
+                    sampleUV.y = clamp(sampleUV.y, texelSize.y, 1.0 - texelSize.y);
+
+                    float closestDepth = texture2DLod(s_gBufferShadowMap, sampleUV, 0.0).x;
+                    shadowSum += (currentDepth - bias > closestDepth) ? 0.0 : 1.0;
+                }
             }
+
+            shadow = shadowSum / 9.0;
         }
     }
 

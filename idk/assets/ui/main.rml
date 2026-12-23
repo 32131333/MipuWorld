@@ -1,0 +1,132 @@
+<rml>
+  <head>
+    <style>
+      @font-face {
+        font-family: "test";
+        src: "asset://a.ttf";
+      }
+      * {
+        font-family: "Mipu's Kawaii Bubble Font";
+      }
+      .title {
+        position: absolute;
+        width: 100vw;
+        top: 5px;left: 5px;
+        font-size: 24dp;
+        color: white;
+      }
+      .testimage {
+        position: absolute;
+        z-index: 2;
+        top: 0px;
+        left: 0px;
+        height: 120dp;
+        transform: rotate(-45deg);
+      }
+
+
+
+
+
+			
+			body > .menu {
+				position: fixed;
+				top: 0px;
+				left: 0px;
+				background-color: #0000007f;
+				height: 100vh;
+				width: 100vw;
+				display: flex;
+				color: white;
+				display: none;
+			}
+			body > .menu hr {
+				border-color: #00000014;
+				margin: 10px 5dp;
+				border-style: inset;
+				border-width: 1px
+			}
+			body > .menu > .row {
+				background-color: #00000050;
+				height: 100vh;
+				padding: 0 10dp;
+				display: flex;
+				flex-direction: column;
+				justify-content: center;
+				width: 230dp;
+			}
+			body > .menu > .row > .title {
+				height: 100px;
+				display: flex;
+				flex-direction: column;
+				justify-content: center;
+				align-items: center;
+				width: 200dp;
+			}
+			body > .menu > .row > .title > * {
+				text-align: center;
+				width: 200dp;
+				font-size: 24dp;
+				flex-direction: column;
+				justify-content: center;
+				align-items: center;
+			}
+			
+			body > .menu > .row > .buttonrow {
+				display: flex;
+				flex-direction: column;
+			}
+			body > .menu > .row > .buttonrow > button {
+				width: 200dp;
+				padding: 15dp;
+				text-align: start;
+				font-size: 20dp;
+				width: 200dp;
+				background-color: #00000050;
+			}
+			body > .menu > .row > .buttonrow > button.start {
+				border-top-left-radius: 8dp;
+				border-top-right-radius: 8dp;
+			}
+			body > .menu > .row > .buttonrow > button.end {
+				border-bottom-left-radius: 8dp;
+				border-bottom-right-radius: 8dp;
+			}
+			body > .menu > .row > .buttonrow > button:hover {
+				background-color: #00000064;
+			}
+			body > .menu > .row > .buttonrow > button:active {
+				background-color: #00000096;
+			}
+			
+			
+			body > .menu > .row > .buttonrow > button.active {
+				background-color: #00000096;
+			}
+    </style>
+  </head>
+  <body>
+    <span class="title">MipuWorld RmlUi test awa</span>
+
+
+
+		<div class="menu">
+			<div class="row">
+				<div class="title">
+					<span>amazing menu</span>
+				</div>
+				<div class="buttonrow">
+					<button class="start end">Continue</button>
+					<hr />
+					<button class="start">Settings</button>
+					<button class="end">Else</button>
+					<hr />
+					<button class="start end">Exit</button>
+				</div>
+			</div>
+			<div>
+			</div>
+		</div>
+    <img  src="asset://Mipu.png" class="testimage" />
+  </body>
+</rml>
