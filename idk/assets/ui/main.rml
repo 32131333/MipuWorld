@@ -1,10 +1,6 @@
 <rml>
   <head>
     <style>
-      @font-face {
-        font-family: "test";
-        src: "asset://a.ttf";
-      }
       * {
         font-family: "Mipu's Kawaii Bubble Font";
       }
@@ -106,7 +102,7 @@
     </style>
   </head>
   <body>
-    <span class="title">MipuWorld RmlUi test awa</span>
+    <span class="title">MipuWorld</span>
 
 
 

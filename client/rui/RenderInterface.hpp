@@ -207,7 +207,7 @@ public:
              | BGFX_STATE_WRITE_A
              | BGFX_STATE_MSAA;
 
-        if (et->type == RILoadedTextureType::Generated) {
+        if (hasTexture && et->type == RILoadedTextureType::Generated) {
             // Похоже, RmlUi уже отдает в Premultiplied Alpha
             // Что с моими изображениями - не знаю, поэтому введу разделение состояний
             // Мой клиент проосто загружает изображения в таком виде, какие они и пришли
