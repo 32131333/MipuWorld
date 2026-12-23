@@ -124,154 +124,135 @@ bgfx::TextureHandle gBufferBlurBlumPass1Textures[1] = {
 
 bgfx::TextureHandle NoTextureFallback = BGFX_INVALID_HANDLE;
 
+
+void destroyFB(bgfx::FrameBufferHandle& fb) {
+    if (bgfx::isValid(fb)) {
+        bgfx::destroy(fb);
+        fb = BGFX_INVALID_HANDLE;
+    }
+}
+
 void updateGBuffer(int width, int height) {
     halfWidth = width * 0.5;
     halfHeight = height * 0.5;
-    if (gBuffer.idx != bgfx::kInvalidHandle) {
-        bgfx::destroy(gBuffer);
-    }
-    if (gBufferLight.idx != bgfx::kInvalidHandle) {
-        bgfx::destroy(gBufferLight);
-    }
-    if (gBufferTransparency.idx != bgfx::kInvalidHandle) {
-        bgfx::destroy(gBufferTransparency);
-    }
-    for(int i = 0; i < 4; ++i) {
-        if (gBufferTextures[i].idx != bgfx::kInvalidHandle) {
-            bgfx::destroy(gBufferTextures[i]);
-            gBufferTextures[i].idx = bgfx::kInvalidHandle;
-        }
-    }
-    if (gBufferLightTextures[0].idx != bgfx::kInvalidHandle) {
-        bgfx::destroy(gBufferLightTextures[0]);
-        gBufferLightTextures[0].idx = bgfx::kInvalidHandle;
-    }
-    if (gBufferAOTextures[0].idx != bgfx::kInvalidHandle) {
-        bgfx::destroy(gBufferAOTextures[0]);
-        gBufferAOTextures[0].idx = bgfx::kInvalidHandle;
-    }
-    if (gBufferAOBLTextures[0].idx != bgfx::kInvalidHandle) {
-        bgfx::destroy(gBufferAOBLTextures[0]);
-        gBufferAOBLTextures[0].idx = bgfx::kInvalidHandle;
-    }
-    if (gBufferAOBL1Textures[0].idx != bgfx::kInvalidHandle) {
-        bgfx::destroy(gBufferAOBL1Textures[0]);
-        gBufferAOBL1Textures[0].idx = bgfx::kInvalidHandle;
-    }
-    if (gBufferPostTextures[0].idx != bgfx::kInvalidHandle) {
-        bgfx::destroy(gBufferPostTextures[0]);
-        gBufferPostTextures[0].idx = bgfx::kInvalidHandle;
-    }
-    if (gBufferBrightPassTextures[0].idx != bgfx::kInvalidHandle) {
-        bgfx::destroy(gBufferBrightPassTextures[0]);
-        gBufferBrightPassTextures[0].idx = bgfx::kInvalidHandle;
-    }
-    if (gBufferDownSamplePassTextures[0].idx != bgfx::kInvalidHandle) {
-        bgfx::destroy(gBufferDownSamplePassTextures[0]);
-        gBufferDownSamplePassTextures[0].idx = bgfx::kInvalidHandle;
-    }
-    if (gBufferUpSamplePassTextures[0].idx != bgfx::kInvalidHandle) {
-        bgfx::destroy(gBufferUpSamplePassTextures[0]);
-        gBufferUpSamplePassTextures[0].idx = bgfx::kInvalidHandle;
-    }
-    if (gBufferBlurBlumPassTextures[0].idx != bgfx::kInvalidHandle) {
-        bgfx::destroy(gBufferBlurBlumPassTextures[0]);
-        gBufferBlurBlumPassTextures[0].idx = bgfx::kInvalidHandle;
-    }
-    if (gBufferBlurBlumPass1Textures[0].idx != bgfx::kInvalidHandle) {
-        bgfx::destroy(gBufferBlurBlumPass1Textures[0]);
-        gBufferBlurBlumPass1Textures[0].idx = bgfx::kInvalidHandle;
-    }
-    
-    // Емаааа что я забыть освободить
-    if (gBufferAO.idx != bgfx::kInvalidHandle) {
-        bgfx::destroy(gBufferAO);
-    }
-    if (gBufferPost.idx != bgfx::kInvalidHandle) {
-        bgfx::destroy(gBufferPost);
-    }
-    if (gBufferBrightPass.idx != bgfx::kInvalidHandle) {
-        bgfx::destroy(gBufferBrightPass);
-    }
-    if (gBufferAOBL.idx != bgfx::kInvalidHandle) {
-        bgfx::destroy(gBufferAOBL);
-    }
-    if (gBufferAOBL1.idx != bgfx::kInvalidHandle) {
-        bgfx::destroy(gBufferAOBL1);
-    }
-    if (gBufferDownSamplePass.idx != bgfx::kInvalidHandle) {
-        bgfx::destroy(gBufferDownSamplePass);
-    }
-    if (gBufferBlurBlumPass.idx != bgfx::kInvalidHandle) {
-        bgfx::destroy(gBufferBlurBlumPass);
-    }
-    if (gBufferBlurBlumPass1.idx != bgfx::kInvalidHandle) {
-        bgfx::destroy(gBufferBlurBlumPass1);
-    }
-    if (gBufferUpSamplePass.idx != bgfx::kInvalidHandle) {
-        bgfx::destroy(gBufferUpSamplePass);
-    }
 
+
+    destroyFB(gBufferTransparency);
+    destroyFB(gBuffer);
+    destroyFB(gBufferLight);
+    destroyFB(gBufferAO);
+    destroyFB(gBufferPost);
+    destroyFB(gBufferBrightPass);
+    destroyFB(gBufferAOBL);
+    destroyFB(gBufferAOBL1);
+    destroyFB(gBufferDownSamplePass);
+    destroyFB(gBufferBlurBlumPass);
+    destroyFB(gBufferBlurBlumPass1);
+    destroyFB(gBufferUpSamplePass);
 
     // Текстурные флаги: для MRT буферов важен корректный сэмпл
-    uint64_t textureFlags = BGFX_TEXTURE_RT | BGFX_SAMPLER_MIN_POINT | BGFX_SAMPLER_MAG_POINT;
-    uint64_t depthTextureFlags = BGFX_TEXTURE_RT | BGFX_SAMPLER_MIN_POINT | BGFX_SAMPLER_MAG_POINT; 
-    uint64_t textureFlagsWithoutMinPoint = BGFX_TEXTURE_RT | BGFX_SAMPLER_MIN_ANISOTROPIC;
-
+    uint64_t textureFlags = BGFX_TEXTURE_RT | BGFX_SAMPLER_MIN_POINT | BGFX_SAMPLER_MAG_POINT | BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP;
+    uint64_t linearFlags  = BGFX_TEXTURE_RT | BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP;
 
     gBufferTextures[0] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA8, textureFlags); // Альбедо
     gBufferTextures[1] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA8, textureFlags); // Нормали
     gBufferTextures[2] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA16F, textureFlags); // Описание материала
-    gBufferTextures[3] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::D24S8, depthTextureFlags); 
+    gBufferTextures[3] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::D32F, textureFlags); 
+
+    // Формат глубины - вот изза чего не работал бэкенд Vulkan
 
     gBufferLightTextures[0] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA16F,  textureFlags);
-    //gBufferLightTextures[1] = gBufferTextures[3];
 
     gBufferTransparencyTextures[0] = gBufferLightTextures[0];
     gBufferTransparencyTextures[1] = gBufferTextures[3];
 
-    gBufferAOTextures[0] = bgfx::createTexture2D(halfWidth, halfHeight, false, 1, bgfx::TextureFormat::R8, textureFlagsWithoutMinPoint);
-    gBufferAOBLTextures[0] = bgfx::createTexture2D(halfWidth, halfHeight, false, 1, bgfx::TextureFormat::R8, textureFlagsWithoutMinPoint);
-    gBufferAOBL1Textures[0] = bgfx::createTexture2D(halfWidth, halfHeight, false, 1, bgfx::TextureFormat::R8, textureFlagsWithoutMinPoint);
+    gBufferAOTextures[0] = bgfx::createTexture2D(halfWidth, halfHeight, false, 1, bgfx::TextureFormat::R16F, linearFlags);
+    gBufferAOBLTextures[0] = bgfx::createTexture2D(halfWidth, halfHeight, false, 1, bgfx::TextureFormat::R16F, linearFlags);
+    gBufferAOBL1Textures[0] = bgfx::createTexture2D(halfWidth, halfHeight, false, 1, bgfx::TextureFormat::R16F, linearFlags);
 
 
     gBufferPostTextures[0] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA16F, textureFlags);
 
     gBufferBrightPassTextures[0] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA16F, textureFlags);
-    gBufferDownSamplePassTextures[0] = bgfx::createTexture2D(halfWidth, halfHeight, false, 1, bgfx::TextureFormat::RGBA16F, textureFlagsWithoutMinPoint);
+    gBufferDownSamplePassTextures[0] = bgfx::createTexture2D(halfWidth, halfHeight, false, 1, bgfx::TextureFormat::RGBA16F, linearFlags);
     gBufferUpSamplePassTextures[0] = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::RGBA16F, textureFlags);
-    gBufferBlurBlumPassTextures[0] = bgfx::createTexture2D(halfWidth, halfHeight, false, 1, bgfx::TextureFormat::RGBA16F, textureFlagsWithoutMinPoint);
-    gBufferBlurBlumPass1Textures[0] = bgfx::createTexture2D(halfWidth, halfHeight, false, 1, bgfx::TextureFormat::RGBA16F, textureFlagsWithoutMinPoint);
+    gBufferBlurBlumPassTextures[0] = bgfx::createTexture2D(halfWidth, halfHeight, false, 1, bgfx::TextureFormat::RGBA16F, linearFlags);
+    gBufferBlurBlumPass1Textures[0] = bgfx::createTexture2D(halfWidth, halfHeight, false, 1, bgfx::TextureFormat::RGBA16F, linearFlags);
+
+
+    gBuffer               = bgfx::createFrameBuffer(4, gBufferTextures,               true);
+    gBufferLight          = bgfx::createFrameBuffer(1, gBufferLightTextures,          true);
+    gBufferTransparency   = bgfx::createFrameBuffer(2, gBufferTransparencyTextures,   false); // Текстуры идут чужие
+    gBufferAO             = bgfx::createFrameBuffer(1, gBufferAOTextures,             true);
+    gBufferAOBL           = bgfx::createFrameBuffer(1, gBufferAOBLTextures,           true);
+    gBufferAOBL1          = bgfx::createFrameBuffer(1, gBufferAOBL1Textures,          true);
+    gBufferPost           = bgfx::createFrameBuffer(1, gBufferPostTextures,           true);
+    gBufferBrightPass     = bgfx::createFrameBuffer(1, gBufferBrightPassTextures,     true);
+    gBufferDownSamplePass = bgfx::createFrameBuffer(1, gBufferDownSamplePassTextures, true);
+    gBufferUpSamplePass   = bgfx::createFrameBuffer(1, gBufferUpSamplePassTextures,   true);
+    gBufferBlurBlumPass   = bgfx::createFrameBuffer(1, gBufferBlurBlumPassTextures,   true);
+    gBufferBlurBlumPass1  = bgfx::createFrameBuffer(1, gBufferBlurBlumPass1Textures,  true);
+
+
 
     static bool once = false;
     if (!once) {
         once = true;
-        gBufferShadowMapTextures[0] = bgfx::createTexture2D(2048, 2048, false, 1, bgfx::TextureFormat::D24S8, depthTextureFlags); 
+        gBufferShadowMapTextures[0] = bgfx::createTexture2D(2048*3, 2048, false, 3, bgfx::TextureFormat::D32F, textureFlags); 
         gBufferShadowMap = bgfx::createFrameBuffer(1, gBufferShadowMapTextures, false);
 
 
 
-        std::vector<uint8_t> fallbackbuff{
+        const uint8_t fallbackbuff[4] = {
             255, 0, 0, 255
         };
         NoTextureFallback = bgfx::createTexture2D(
             1, 1, false, 1, bgfx::TextureFormat::RGBA8, BGFX_SAMPLER_NONE,
-            bgfx::copy(fallbackbuff.data(), static_cast<uint32_t>(fallbackbuff.size()))
+            bgfx::copy(fallbackbuff, sizeof(fallbackbuff))
         );
-    }
 
-    gBuffer = bgfx::createFrameBuffer(4, gBufferTextures, false);
-    gBufferLight = bgfx::createFrameBuffer(1, gBufferLightTextures, false);
-    gBufferTransparency = bgfx::createFrameBuffer(2, gBufferTransparencyTextures, false);
-    gBufferAO = bgfx::createFrameBuffer(1, gBufferAOTextures, false);
-    gBufferAOBL = bgfx::createFrameBuffer(1, gBufferAOBLTextures, false);
-    gBufferAOBL1 = bgfx::createFrameBuffer(1, gBufferAOBL1Textures, false);
-    gBufferPost = bgfx::createFrameBuffer(1, gBufferPostTextures, false);
-    gBufferBrightPass = bgfx::createFrameBuffer(1, gBufferBrightPassTextures, false);
-    gBufferDownSamplePass = bgfx::createFrameBuffer(1, gBufferDownSamplePassTextures, false);
-    gBufferUpSamplePass = bgfx::createFrameBuffer(1, gBufferUpSamplePassTextures, false);
-    gBufferBlurBlumPass = bgfx::createFrameBuffer(1, gBufferBlurBlumPassTextures, false);
-    gBufferBlurBlumPass1 = bgfx::createFrameBuffer(1, gBufferBlurBlumPass1Textures, false);
+
+        // Единождая проверка на то, что буферы и текстуры валидны
+        #define IS_VALID(VAR) std::cout << "\n - " << #VAR << ":" << (bgfx::isValid(VAR) ? " OK" : " !!!!! NOT OK !!!!!")
+        std::cout << "\n\n\n Frame buffers & textures validation one time check";
+
+        std::cout << "\n\nFBuffers:";
+        IS_VALID(gBufferTransparency);
+        IS_VALID(gBuffer);
+        IS_VALID(gBufferLight);
+        IS_VALID(gBufferAO);
+        IS_VALID(gBufferPost);
+        IS_VALID(gBufferBrightPass);
+        IS_VALID(gBufferAOBL);
+        IS_VALID(gBufferAOBL1);
+        IS_VALID(gBufferDownSamplePass);
+        IS_VALID(gBufferBlurBlumPass);
+        IS_VALID(gBufferBlurBlumPass1);
+        IS_VALID(gBufferUpSamplePass);
+        IS_VALID(gBufferShadowMap);
+
+        std::cout << "\n\nTextures:";
+        IS_VALID(gBufferTextures[0]);
+        IS_VALID(gBufferTextures[1]);
+        IS_VALID(gBufferTextures[2]);
+        IS_VALID(gBufferTextures[3]);
+        IS_VALID(gBufferLightTextures[0]);
+        IS_VALID(gBufferAOTextures[0]);
+        IS_VALID(gBufferAOBLTextures[0]);
+        IS_VALID(gBufferAOBL1Textures[0]);
+        IS_VALID(gBufferPostTextures[0]);
+        IS_VALID(gBufferBrightPassTextures[0]);
+        IS_VALID(gBufferDownSamplePassTextures[0]);
+        IS_VALID(gBufferUpSamplePassTextures[0]);
+        IS_VALID(gBufferBlurBlumPassTextures[0]);
+        IS_VALID(gBufferBlurBlumPass1Textures[0]);
+        IS_VALID(gBufferShadowMapTextures[0]);
+        IS_VALID(NoTextureFallback);
+
+        std::cout << "\n\n\n" << std::endl;
+
+        #undef IS_VALID
+    }
 }
 
 void initializeUniformHandle() {
@@ -297,7 +278,7 @@ void initializeUniformHandle() {
 
     s_gBufferAO = bgfx::createUniform("s_gBufferAO",  bgfx::UniformType::Sampler);
 
-    u_shadowMatrix = bgfx::createUniform("u_shadowMatrix", bgfx::UniformType::Mat4);
+    u_shadowMatrix = bgfx::createUniform("u_shadowMatrix", bgfx::UniformType::Mat4, 3);
 
     s_MeshTexture = bgfx::createUniform("s_MeshTexture",  bgfx::UniformType::Sampler);
     s_MeshMaterialMap = bgfx::createUniform("s_MeshMaterialMap",  bgfx::UniformType::Sampler);

@@ -98,8 +98,40 @@ T string_to_property(const nlohmann::json& val) {
 			if (val.is_number_integer()) return val.get<int>();
 			return 0;
 		}
+		if constexpr (std::is_same_v<T, unsigned int>) {
+			if (val.is_number_integer()) return val.get<unsigned int>();
+			return 0;
+		}
+		if constexpr (std::is_same_v<T, int8_t>) {
+			if (val.is_number_integer()) return val.get<int8_t>();
+			return 0;
+		}
+		if constexpr (std::is_same_v<T, uint8_t>) {
+			if (val.is_number_integer()) return val.get<uint8_t>();
+			return 0;
+		}
+		if constexpr (std::is_same_v<T, int16_t>) {
+			if (val.is_number_integer()) return val.get<int16_t>();
+			return 0;
+		}
+		if constexpr (std::is_same_v<T, uint16_t>) {
+			if (val.is_number_integer()) return val.get<uint16_t>();
+			return 0;
+		}
+		if constexpr (std::is_same_v<T, int64_t>) {
+			if (val.is_number_integer()) return val.get<int64_t>();
+			return 0;
+		}
+		if constexpr (std::is_same_v<T, uint64_t>) {
+			if (val.is_number_integer()) return val.get<uint64_t>();
+			return 0;
+		}
 		else if constexpr (std::is_same_v<T, float>) {
-			if (val.is_number_float()) return val.get<float>();
+			if (val.is_number()) return val.get<float>();
+			return 0.f;
+		}
+		else if constexpr (std::is_same_v<T, double>) {
+			if (val.is_number()) return val.get<double>();
 			return 0.f;
 		}
 		else if constexpr (std::is_same_v<T, bool>) {
@@ -138,7 +170,15 @@ class Instance {
 					else return col.toFloatTypeString();
 				}
 				case StrictPropertyType::Integer: doNot(int);
+				case StrictPropertyType::UnsignedInteger: doNot(unsigned int);
+				case StrictPropertyType::Integer8: doNot(int8_t);
+				case StrictPropertyType::UnsignedInteger8: doNot(uint8_t);
+				case StrictPropertyType::Integer16: doNot(int16_t);
+				case StrictPropertyType::UnsignedInteger16: doNot(uint16_t);
+				case StrictPropertyType::Integer64: doNot(int64_t);
+				case StrictPropertyType::UnsignedInteger64: doNot(uint64_t);
 				case StrictPropertyType::Float: doNot(float);
+				case StrictPropertyType::Double: doNot(double);
 				case StrictPropertyType::Bool: doNot(bool);
 				case StrictPropertyType::String: {
 					std::string& arg = *i->getProperty<std::string>(key);
@@ -272,6 +312,13 @@ class Instance {
 		    if constexpr (std::is_same_v<T, std::string>) return StrictPropertyType::String;
 		    else if constexpr (std::is_same_v<T, float>) return StrictPropertyType::Float;
 		    else if constexpr (std::is_same_v<T, int>) return StrictPropertyType::Integer;
+		    else if constexpr (std::is_same_v<T, unsigned int>) return StrictPropertyType::UnsignedInteger;
+		    else if constexpr (std::is_same_v<T, int8_t>) return StrictPropertyType::Integer8;
+		    else if constexpr (std::is_same_v<T, uint8_t>) return StrictPropertyType::UnsignedInteger8;
+		    else if constexpr (std::is_same_v<T, int16_t>) return StrictPropertyType::Integer16;
+		    else if constexpr (std::is_same_v<T, uint16_t>) return StrictPropertyType::UnsignedInteger16;
+		    else if constexpr (std::is_same_v<T, int64_t>) return StrictPropertyType::Integer64;
+		    else if constexpr (std::is_same_v<T, uint64_t>) return StrictPropertyType::UnsignedInteger64;
 		    else if constexpr (std::is_same_v<T, bool>) return StrictPropertyType::Bool;
 		    else if constexpr (std::is_same_v<T, Vec3>) return StrictPropertyType::Vector3;
 		    else if constexpr (std::is_same_v<T, CFrame>) return StrictPropertyType::CFrame;
@@ -670,6 +717,14 @@ class Instance {
 		}
 
 		void appendChild(Instance* i, bool e = true) {
+			/*
+			if (i == nullptr) {
+				// Непонятная ошибка непонятнго происхождения: Почему-то в каком-то месте программа пытается прочитать nullptr
+				// Я не знаю, где
+				throw std::runtime_error("Tried to append non-existing Instance (their pointer is null)");
+			}
+			*/
+
 			if (i->isAncestorOf(this)) { return; }
 			
 
@@ -752,15 +807,6 @@ class Instance {
 
 			return nullptr;
         }
-
-		/*bool propertyExists(PropertyID key) const {
-			try {
-				this->getPropertyData(key);
-				return true;
-			} catch(...) {
-				return false;
-			}
-		}*/
 
 		const std::vector<std::pair<PropertyID, PropertyData>>& getPropertiesData() { return this->PropertiesData; };
 
@@ -918,6 +964,29 @@ class Instance {
 					break; \
 				} 
 
+			// lerp > Result = Start + (End - Start) * t
+			#define INTERPOLATED_PRIMITIVE(Type, RealType) \
+				case StrictPropertyType::Type: { \
+					bool tooClose = false; \
+					\
+					RealType* d = getProperty<RealType>(data); \
+					RealType* end = getProperty<RealType>(data, true); \
+					\
+					RealType interpolated = std::lerp(*d, *end, alpha); \
+					\
+					tooClose = std::abs(interpolated - *end) <= 0.01; \
+					\
+					*d = interpolated; \
+					\
+					if (tooClose) { \
+						*d = *end; \
+						data.lerping = false; \
+					} \
+					\
+					onPropertyLerping.fire(name);\
+					break; \
+				}
+
 #if defined(CLIENT)	
     		for (auto& [name, data] : PropertiesData) {
         		if (data.canLerp && data.lerping) {
@@ -926,12 +995,14 @@ class Instance {
 					switch (data.type) {
 						INTERPOLATED(Vector3, Vec3)
 						INTERPOLATED(CFrame, CFrame)
+						INTERPOLATED_PRIMITIVE(Float, float)
 					}
     		    }
     		}
 #endif
 			
 			#undef INTERPOLATED
+			#undef INTERPOLATED_PRIMITIVE
 			
     		// Рекурсия по детям
     		for (auto child : children) child->update(dt);

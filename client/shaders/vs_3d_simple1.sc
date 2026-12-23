@@ -1,5 +1,6 @@
 $input a_position, a_normal, a_texcoord0, a_indices, a_weight, i_data0, i_data1, i_data2, i_data3, i_data4
 
+
 #include <bgfx_shader.sh>
 
 

@@ -14,7 +14,10 @@
     X(PropertyID) \
     X(InstanceClassID) \
     X(PlayerCameraMode) \
-    X(InstanceMoveType)
+    X(InstanceMoveType) \
+    X(KeyCode) \
+    X(Shape) \
+    X(CollisionShapeType)
 
 #define SOL_REGISTERED_USERDATAS \
     X(CFrame) \
@@ -29,7 +32,15 @@ sol::object ____InstanceGetProperty(sol::this_state ts, Instance* self, Property
     
     // getProperty(data, lerping) возвращает адресную ссылку на объект
     if (data.type == StrictPropertyType::Float) return sol::make_object(ts, *self->getProperty<float>(data, dontlerping));
+    else if (data.type == StrictPropertyType::Double) return sol::make_object(ts, *self->getProperty<double>(data, dontlerping));
     else if (data.type == StrictPropertyType::Integer) return sol::make_object(ts, *self->getProperty<int>(data, dontlerping));
+    else if (data.type == StrictPropertyType::UnsignedInteger) return sol::make_object(ts, *self->getProperty<unsigned int>(data, dontlerping));
+    else if (data.type == StrictPropertyType::Integer8) return sol::make_object(ts, *self->getProperty<int8_t>(data, dontlerping));
+    else if (data.type == StrictPropertyType::UnsignedInteger8) return sol::make_object(ts, *self->getProperty<uint8_t>(data, dontlerping));
+    else if (data.type == StrictPropertyType::Integer16) return sol::make_object(ts, *self->getProperty<int16_t>(data, dontlerping));
+    else if (data.type == StrictPropertyType::UnsignedInteger16) return sol::make_object(ts, *self->getProperty<uint16_t>(data, dontlerping));
+    else if (data.type == StrictPropertyType::Integer64) return sol::make_object(ts, *self->getProperty<int64_t>(data, dontlerping));
+    else if (data.type == StrictPropertyType::UnsignedInteger64) return sol::make_object(ts, *self->getProperty<uint64_t>(data, dontlerping));
     else if (data.type == StrictPropertyType::Bool) return sol::make_object(ts, *self->getProperty<bool>(data, dontlerping));
     else if (data.type == StrictPropertyType::String) return sol::make_object(ts, *self->getProperty<std::string>(data, dontlerping));
     else if (data.type == StrictPropertyType::Vector3) return sol::make_object(ts, *self->getProperty<Vec3>(data, dontlerping));
@@ -40,7 +51,6 @@ sol::object ____InstanceGetProperty(sol::this_state ts, Instance* self, Property
 }
 
 void ____InstanceSetProperty(Instance* self, PropertyID key, sol::object val, bool l) {
-//InstancePointer& self, PropertyID key, sol::object value, std::optional<bool> lerping
     const auto& data = self->getPropertyData(key);
 
     #define d(TYPE, Type) \
@@ -50,7 +60,15 @@ void ____InstanceSetProperty(Instance* self, PropertyID key, sol::object val, bo
         if (data.type == StrictPropertyType::TYPE) return self->setProperty<Type0>(key, static_cast<Type0>(val.as<Type1>()), true, l, "scripted");
 
     rd(Float, float, double)
+    else rd(Double, double, double)
     else rd(Integer, int, double)
+    else rd(UnsignedInteger, unsigned int, double)
+    else rd(Integer8, int8_t, double)
+    else rd(UnsignedInteger8, uint8_t, double)
+    else rd(Integer16, int16_t, double)
+    else rd(UnsignedInteger16, uint16_t, double)
+    else rd(Integer64, int64_t, double)
+    else rd(UnsignedInteger64, uint64_t, double)
     else d(Bool, bool)
     else d(String, std::string)
     else d(Vector3, Vec3)
@@ -511,33 +529,33 @@ namespace {
                 }
             },
 
-            "parent", sol::property([](sol::this_state ts, InstancePointer& self) -> sol::object {
-                // Геттер
-                Instance* i = self.resolve();
-                if (!i) return sol::nil;
+            "parent", sol::property(
+                [](InstancePointer& self) -> std::optional<InstancePointer> {
+                    Instance* i = self.resolve();
+                    if (!i || !i->Parent) {
+                        return std::nullopt;
+                    }
+                    return InstancePointer{ i->Parent->InstanceID };
+                },
+                [](InstancePointer& self, sol::object who) {
+                    Instance* i = self.resolve();
+                    if (!i) return;
 
-                if (! (i->Parent)) return sol::nil;
-                return sol::make_object(ts, InstancePointer{ i->Parent->InstanceID });
-            }, [](InstancePointer& self, sol::object who) {
-                // Сеттер
-                Instance* i = self.resolve();
-                if (!i) return;
-
-                if (who.is<InstancePointer>()) {
-                    auto& newParent = who.as<InstancePointer>();
-                    Instance* ni = newParent.resolve();
-                    if (ni) {
-                        ni->appendChild(i);
-                    } else if (i->Parent) {
-                        i->Parent->removeChild(i);
+                    if (who.is<InstancePointer>()) {
+                        auto& newParent = who.as<InstancePointer>();
+                        Instance* ni = newParent.resolve();
+                        if (ni) {
+                            ni->appendChild(i);
+                        } else if (i->Parent) {
+                            i->Parent->removeChild(i);
+                        }
+                    } else {
+                        if (i->Parent) {
+                            i->Parent->removeChild(i);
+                        }
                     }
                 }
-                else {
-                    if (i->Parent) {
-                        i->Parent->removeChild(i);
-                    }
-                }
-            }),
+            ),
 
             "isA", [](InstancePointer& self, const std::string& a) {
                 auto* i = self.resolve();
@@ -772,10 +790,28 @@ namespace {
             }
         );
 
-        state["Instance"]["new"] = [](sol::this_state st, InstanceClassID idd) -> sol::object {
+        state["Instance"]["new"] = [](sol::this_state st, sol::object obj) -> sol::object {
             // Вовзращается ссылка на инстанс
             // Вообще, как-то следовало бы показать, что он может использоваться
             // , и не использоваться
+
+            InstanceClassID idd;
+
+            if (obj.is<std::string>()) {
+                auto a = obj.as<std::string>();
+                auto i = magic_enum::enum_cast<InstanceClassID>(a);
+                if (i.has_value()) {
+                    idd = i.value();
+                } else {
+                    throw std::runtime_error("Unknown instance type");
+                }
+            } else if (obj.is<InstanceClassID>()) {
+                idd = obj.as<InstanceClassID>();
+            } else {
+                throw std::runtime_error("Incorrect type: Use string or Enum.InstanceClassID");
+            }
+
+
             Instance* child = InstanceFactory::getInstance().create(idd);
 
 

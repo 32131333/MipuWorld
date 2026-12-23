@@ -39,6 +39,7 @@
 
 #include "idk/ClientMeshImport.hpp"
 #include "idk/ClientImageImport.hpp"
+#include "rui/RmlTextureDefferedLoader.hpp"
 
 SideInfo inf{
     0, 0
@@ -419,6 +420,7 @@ class GameClient {
                 // Связаны с графическим движком(надо отвязать функции в случае отказа)
                 ClientMeshImport::Init();
                 ClientImageImport::Init();
+                RmlTextureDefferedLoader::Init();
             }
 
             loadInstanceClasses();

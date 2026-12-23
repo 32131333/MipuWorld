@@ -203,6 +203,8 @@ namespace MipuWorldAssetManager {
 
         AssetType confirmedType = AssetType::IDK;
 
+        std::jthread getting_thread;
+
         // 1. Данные готовы
         // 2. Асинхронность больше не задействуется
         // 3. К данным можно обращаться
@@ -238,11 +240,11 @@ namespace MipuWorldAssetManager {
 
 
             // Процесс получения данных
-            std::thread([this]() {
+            getting_thread = std::jthread([this]() {
                 IOGetter::handle(AssetName, rawData, [this](bool success) {
                     this->whenReady(success);
                 });
-            }).detach();
+            });
         }
         void releaseImported() {
             for (auto& i : Imported) {
@@ -265,6 +267,16 @@ namespace MipuWorldAssetManager {
             usedCount = 0;
             notUsing = true;
             isRawReady = false; // Незн вызываются ли атомарные операции, но вприцнипе тут многопоточность уже не важна
+        }
+    
+        // Принудительно выполняет парс файла вне тиков синхронно
+        void forceHandle() {
+            if (!dataIsHandled) {
+                if (isSuccesfullyLoaded) {
+                    whenDataReady();
+                }
+                dataIsHandled = true;
+            }
         }
         
         ~Asset() {
@@ -334,6 +346,15 @@ namespace MipuWorldAssetManager {
         }
 
         return a;
+    }
+
+    void unuse(Asset* asset) {
+        if (asset->notUsing) return;
+
+        if (asset->usedCount != 0) asset->usedCount--;
+        else {
+            asset->unusedTickLeft = 255;
+        }
     }
 
     void unuse(size_t idx) {

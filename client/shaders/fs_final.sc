@@ -25,15 +25,15 @@ vec3 ACESFilm(vec3 x) {
 }
 
 void main() {
-    //gl_FragColor = texture2D(s_b, v_texcoord0);
+    //gl_FragColor = texture2DLod(s_b, v_texcoord0, 0.0);
     //return;
     if (u_ScreenSize.w == 0.0) {
-        gl_FragColor = texture2D(s_gBufferAlbedo, v_texcoord0);
+        gl_FragColor = texture2DLod(s_gBufferAlbedo, v_texcoord0, 0.0);
         return;
     }
 
-    vec3 scene = texture2D(s_gBufferAlbedo, v_texcoord0).rgb;
-    vec3 bloom = texture2D(s_gBufferAO, v_texcoord0).rgb;
+    vec3 scene = texture2DLod(s_gBufferAlbedo, v_texcoord0, 0.0).rgb;
+    vec3 bloom = texture2DLod(s_gBufferAO, v_texcoord0, 0.0).rgb;
     const float uBloomIntensity = 0.7;
 
     vec3 color = scene + bloom * uBloomIntensity;

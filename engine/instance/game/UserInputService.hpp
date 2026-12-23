@@ -10,11 +10,13 @@
 //#include "PlayerCamera.hpp"
 #include "../../packets.hpp"
 
+#include "../../structures/keycode.hpp"
+
 class PlayerCamera;
 
 class UserInputService : public Instance {
     public:
-        std::unordered_set<std::string> pressedKeys;
+        std::unordered_set<KeyCode> pressedKeys;
         std::unordered_set<uint8_t> PressedMouseButtons;
         /*
         1 - левая кнопка мыщи
@@ -27,8 +29,9 @@ class UserInputService : public Instance {
         Signal<int, int, float, float> onMouseMove;
         Signal<uint8_t> onMouseUp;
         Signal<uint8_t> onMouseDown;
+        Signal<float> onMouseWheel;
         
-        Signal<const std::string&, bool> onKeyInput;
+        Signal<const KeyCode&, bool, bool> onKeyInput;
 
         InstancePointer camera{0};
         UserInputService() : Instance() {
@@ -43,6 +46,7 @@ class UserInputService : public Instance {
             registerSignal("onMouseUp", static_cast<SoRawSignal*>(&onMouseUp));
             registerSignal("onMouseDown", static_cast<SoRawSignal*>(&onMouseDown));
             registerSignal("onMouseMove", static_cast<SoRawSignal*>(&onMouseMove));
+            registerSignal("onMouseWheel", static_cast<SoRawSignal*>(&onMouseWheel));
         };
 
 
@@ -98,20 +102,27 @@ class UserInputService : public Instance {
             }
         }
 
-        void handleKeyPress(const std::string& Key) {
-            if (pressedKeys.count(Key)) return;
-            //std::cout << "[System] Pressed " << Key << " key :b" << std::endl;
-            pressedKeys.insert(Key);
-            onKeyInput.fire(Key, true);
+        void handleKeyPress(const KeyCode& Key, const bool& repeat) {
+            if (!repeat){
+                if (pressedKeys.count(Key)) return;
+                //std::cout << "[System] Pressed " << Key << " key :b" << std::endl;
+                pressedKeys.insert(Key);
+            }
+            onKeyInput.fire(Key, true, repeat);
         }
-        void handleKeyRemove(const std::string& Key) {
+        void handleKeyRemove(const KeyCode& Key) {
             if (pressedKeys.count(Key)) {
                 // Ключ нашли. Знач пользователь ранее нажимал
                 pressedKeys.erase(Key);
-                onKeyInput.fire(Key, false);
+                onKeyInput.fire(Key, false, false);
             }
         }
-        bool isKeyPressed(const std::string& Key) {
+
+        void handleMouseWheel(const float& move) {
+            onMouseWheel.fire(move);
+        }
+
+        bool isKeyPressed(const KeyCode& Key) {
             return pressedKeys.count(Key) > 0;
         }
 };

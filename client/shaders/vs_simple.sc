@@ -1,5 +1,5 @@
 $input a_position, a_normal, a_texcoord0, a_indices, a_weight, i_data0, i_data1, i_data2, i_data3, i_data4
-$output v_color0, v_normal, v_texcoord0, v_material0
+$output v_position, v_color0, v_normal, v_texcoord0, v_material0
 
 #include <bgfx_shader.sh>
 
@@ -53,6 +53,18 @@ void main()
     );
     mat4 finalModelMatrix = mul(modelMatrix, u_MeshGlobalTransform);
 
+    uint params = floatBitsToUint(u_MeshParams.x) & 0x007FFFFFu;
+    /*
+        enum MeshFlags : uint8_t {
+            HasTexture = 1 << 0,
+            HasMaterialMap = 1 << 1,
+            HasNormalMap = 1 << 2,
+            HasEmissiveMap = 1 << 3,
+            HasTextureMipmaps = 1 << 4
+        }; 
+    */
+    bool hasNormalMap = (params & (1u << 2u)) != 0u;
+
     float emissive;
     float roughness;
     float specular;
@@ -62,35 +74,29 @@ void main()
     /*uint packedBits = asuint(i_data3.w);
     uint packedBits1 = asuint(i_data2.w);*/
     
-    if (u_ScreenSize.z == 0.0) {
-        // Если без инстансинга(я записал параметр в u_ScreenSize.z)
-        emissive   = u_Material.x;
-        roughness  = u_Material.y;
-        specular  = u_Material.z;
-        metalness = u_Material.w;
-        finalColor = u_color;
-    } else {
-        /*
-        // packFloats(Emissive, Roughness, Specular, 1.0f)
-        emissive  = float((packedBits >> 0u)  & 0xffu) / 255.0; // uR
-        roughness = float((packedBits >> 8u)  & 0xffu) / 255.0; // uG
-        specular  = float((packedBits >> 16u) & 0xffu) / 255.0; // uB
-        // (packedBits >> 24u) — это Альфа (1.0f)
 
-        // packFloats(Metalness, 0.0f, 0.0f, 1.0f)
-        metalness = float((packedBits1 >> 0u) & 0xffu) / 255.0; // uR
-        */
+    /*
+    // packFloats(Emissive, Roughness, Specular, 1.0f)
+    emissive  = float((packedBits >> 0u)  & 0xffu) / 255.0; // uR
+    roughness = float((packedBits >> 8u)  & 0xffu) / 255.0; // uG
+    specular  = float((packedBits >> 16u) & 0xffu) / 255.0; // uB
+    // (packedBits >> 24u) — это Альфа (1.0f)
 
-        // Другое решение
-        emissive = i_data0.w;
-        roughness = i_data1.w;
-        specular = i_data2.w;
-        metalness = i_data3.w;
-        // На это задействуется меньше мощностей, так как не требует сувания битов и превращение в float
-        // Но во всяком это решение провалится, если появятся другие ползунки 
+    // packFloats(Metalness, 0.0f, 0.0f, 1.0f)
+    metalness = float((packedBits1 >> 0u) & 0xffu) / 255.0; // uR
+    */
+    
 
-        finalColor = i_data4;
-    }
+    // Другое решение
+    emissive = i_data0.w;
+    roughness = i_data1.w;
+    specular = i_data2.w;
+    metalness = i_data3.w;
+    // На это задействуется меньше мощностей, так как не требует сувания битов и превращение в float
+    // Но во всяком это решение провалится, если появятся другие ползунки 
+    // Но гл. плюс: свобода самого ползунка, 32-битного
+
+    finalColor = i_data4;
 
 
     
@@ -156,10 +162,13 @@ void main()
     }
 
     vec4 worldPos = mul(finalModelMatrix, localAnimatedPos);
-    gl_Position = mul(u_viewProj, worldPos);
+    
+    vec4 a_pos = mul(u_viewProj, worldPos);
+    gl_Position = a_pos;
+    v_position = a_pos;
 
     
-    if (u_MeshParams.z > 0.0) {
+    if (hasNormalMap) {
         nrm = texture2DLod(s_MeshNormalMap, a_texcoord0, 0.0).xyz * 2.0 - 1.0;
     }
 

@@ -38,7 +38,7 @@ namespace Image {
         }
 
         s->pixels = stbi_load_from_memory(buffer.data(), static_cast<int>(buffer.size()), 
-                &s->width, &s->height, &s->channels, 0);
+                &s->width, &s->height, &s->channels, STBI_rgb_alpha);
         
         if (s->pixels == nullptr) {
             // Такой случай возможен?

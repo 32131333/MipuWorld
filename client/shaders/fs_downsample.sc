@@ -16,11 +16,6 @@ uniform vec4 u_pixelSize;
 
 void main()
 {
-    //gl_FragColor = texture2D(s_tex, v_texcoord0);
-    //return;
-
-    // Почему-то здесь экран двоится
-
 	vec2 halfpixel = 0.5 * vec2(u_pixelSize.x, u_pixelSize.y);
 	vec2 oneepixel = 1.0 * vec2(u_pixelSize.x, u_pixelSize.y);
 

@@ -1,6 +1,3 @@
-// Сегодня я буду пробовать bgfx
-// Особо о шейдерах знаю минимум, так что надеюсь, хоть что-то и получится
-
 #define SDL_MAIN_HANDLED
 
 #include <iostream>
@@ -9,12 +6,18 @@
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_syswm.h>
 #include <bgfx/bgfx.h>
-#include <bgfx/platform.h>
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
+#include <bx/math.h>
 
 #include <magic_enum.hpp>
+
+
+bgfx::ViewId globalViewId = 0;
+bgfx::ViewId usedViews = 0;
+const uint8_t usingViewsForRendering = 17;
+
 
 #include "GameClient.hpp"
 #include "dump.hpp"
@@ -23,6 +26,11 @@
 #include "idk/values.hpp"
 
 #include "idk/ClientMeshImport.hpp"
+
+#include "rui/Init.hpp"
+#include "rui/HandleRmlEvents.hpp"
+
+#include "idk/TaskQueue.hpp"
 
 #include "../engine/utils/crash_handler.hpp"
 
@@ -39,12 +47,13 @@ extern bgfx::ProgramHandle shadowMapProgram;
 extern bgfx::ProgramHandle AOProgram;
 extern bgfx::ProgramHandle AOBLProgram;
 
+
 const int WIDTH = 800;
 const int HEIGHT = 450;
 
-bool isInstancingSupported;
 
 int drawableWidth, drawableHeight;
+int winWidth, winHeight;
 
 //MeshMap Meshes;
 
@@ -57,6 +66,10 @@ MipuWorldAssetManager::Asset* blueNoiseAsset;
 
 #include "idk/rootDrawer.hpp"
 #include "idk/handleEvent.hpp"
+
+#include "rui/RmlTextureDefferedLoader.hpp"
+#include "rui/_DocRefresh.hpp"
+extern Rml::Context* gctx;
 
 
 int main(int argc, char* argv[]) {
@@ -173,6 +186,9 @@ int main(int argc, char* argv[]) {
     }
 
     SDL_GL_GetDrawableSize(window, &drawableWidth, &drawableHeight);
+    SDL_GetWindowSize(window, &winWidth, &winHeight);
+    float dpi_scale = dpi_scale = (float)drawableWidth / (float)winWidth;
+
 
     if (rendererType == bgfx::RendererType::OpenGL) {
         // Создаем контекст OpenGL через SDL2
@@ -184,38 +200,40 @@ int main(int argc, char* argv[]) {
         }
     }
 
-
     bgfx::Init init;
     init.type              = rendererType;
-    init.resolution.width  = static_cast<uint32_t>(drawableWidth);
-    init.resolution.height = static_cast<uint32_t>(drawableHeight);
-    init.resolution.reset  = BGFX_RESET_VSYNC;
+    init.swapChain.width  = static_cast<uint32_t>(drawableWidth);
+    init.swapChain.height = static_cast<uint32_t>(drawableHeight);
+    init.reset  = BGFX_RESET_VSYNC;
 
 #if defined(_WIN32)
-    init.platformData.nwh = wminfo.info.win.window;
+    init.swapChain.nwh = wminfo.info.win.window;
 #elif defined(__APPLE__)
-    init.platformData.nwh = wminfo.info.cocoa.window;
+    init.swapChain.nwh = wminfo.info.cocoa.window;
 #elif defined(__linux__)
     if (wminfo.subsystem == SDL_SYSWM_WAYLAND) {
-        init.platformData.ndt = wminfo.info.wl.display;
-        init.platformData.nwh = wminfo.info.wl.surface;
+        init.swapChain.ndt = wminfo.info.wl.display;
+        init.swapChain.nwh = wminfo.info.wl.surface;
     } else if (wminfo.subsystem == SDL_SYSWM_X11) {
-        init.platformData.ndt = wminfo.info.x11.display;
-        init.platformData.nwh = reinterpret_cast<void*>(uintptr_t(wminfo.info.x11.window));
+        init.swapChain.ndt = wminfo.info.x11.display;
+        init.swapChain.nwh = reinterpret_cast<void*>(uintptr_t(wminfo.info.x11.window));
     }
 #endif
 
     if (!bgfx::init(init)) {
         std::cerr << "[Client] Could not initialize bgfx!" << std::endl;
         return 1;
+    } else {
+        std::cout << "[Client] Succesfully initialized bgfx with version " << std::to_string(BGFX_API_VERSION) << "!" << std::endl;
     }
 
     
-    const bgfx::Caps* caps = bgfx::getCaps();
-    isInstancingSupported = (caps->supported & BGFX_CAPS_INSTANCING) != 0;
-    std::cout << "[Client] isInstancingSupported is " << (isInstancingSupported ? "true" : "false") << std::endl;
+    //const bgfx::Caps* caps = bgfx::getCaps();
 
     PosColorVertex::init();
+    PosTexCoordVertex::init();
+    PosColTexCoordVertex::init();
+
     initiliazePrimitives(GeometricalPrimitives);
     initQuad();
     initializeUniformHandle();
@@ -240,9 +258,15 @@ int main(int argc, char* argv[]) {
     blueNoiseAsset = asset.second;
     
     updateGBuffer(drawableWidth, drawableHeight);
+
+    
+    RmlUiInit(drawableWidth, drawableHeight, dpi_scale);
     
     while (!quit) {
         while (SDL_PollEvent(&e) != 0) {
+            auto key_modifier_state = RmlUiGetKeyModifierState();
+            bool untakenByRml = true;
+
             if (e.type == SDL_QUIT) {
                 quit = true;
             }
@@ -251,26 +275,51 @@ int main(int argc, char* argv[]) {
                 
                 SDL_GetWindowSizeInPixels(window, &drawableWidth, &drawableHeight);
                 
-                bgfx::reset(static_cast<uint32_t>(drawableWidth), static_cast<uint32_t>(drawableHeight), BGFX_RESET_VSYNC);
+                init.swapChain.width = drawableWidth;
+                init.swapChain.height = drawableHeight;
+
+                bgfx::reset(
+                    BGFX_RESET_VSYNC, &init.swapChain
+                );
                 bgfx::setViewRect(0, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
                 
                 if (drawableWidth != 0 && drawableHeight != 0) {
+                    dpi_scale = (float)drawableWidth / (float)winWidth;
+
                     updateGBuffer(drawableWidth, drawableHeight);
+                    gctx->SetDimensions({drawableWidth, drawableHeight});
+                    gctx->SetDensityIndependentPixelRatio(dpi_scale);
                 }
             }
-            else if (e.type == SDL_KEYDOWN && !e.key.repeat) {
-                // Тут больше для отладки
-                if (e.key.keysym.scancode == SDL_SCANCODE_TAB) {
+            else if (e.type == SDL_KEYDOWN) {
+                if (!e.key.repeat && e.key.keysym.scancode == SDL_SCANCODE_TAB) {
                     // dump.hpp
                     std::string d = makeDump(client);
                     createDumpFile(d);
                 }
             }
+
+            // Вызов Rml
+            HandleRmlEvents(gctx, e, untakenByRml, key_modifier_state);
+
             // idk/handleEvent.hpp
-            handleEvent(e, &client);
+            handleEvent(e, &client, untakenByRml); // Передача событий уже на игровой мир
         }
         client.tick(); // Время с прошлого тика dt определяется внутри класса автоматически
         CRASH_HANDLER_ROOT_POINTER = client.Root;
+
+        
+        if (RmlTextureDefferedLoader::u) {
+            for (int i = 0; i < gctx->GetNumDocuments(); ++i) {
+                auto doc = gctx->GetDocument(i);
+                doc->UpdateDocument();
+                doc->ReloadStyleSheet();
+                _DocRefresh(doc);
+            }
+            RmlTextureDefferedLoader::u = false;
+        }
+
+        TaskQueue::tick(); // ЖЕЛАТЕЛЬНО ДО РЕНДЕРА
 
         // Рендер
         PlayerCamera* Camera = static_cast<PlayerCamera*>(client.CameraInstance); // Вообще, объявлен как Instance*. PlayerCamra от него наследован
@@ -279,12 +328,62 @@ int main(int argc, char* argv[]) {
         // А здесь будет типо рендер всего дерева
         if (client.Root && drawableWidth != 0 && drawableHeight != 0) {
             drawRoot(client.Root, Camera);
-            bgfx::frame();
+        } else {
+            // Фалбек
+            float ortho[16];
+            bx::mtxOrtho(ortho,
+             0.0f, (float)drawableWidth,
+             (float)drawableHeight, 0.0f, 
+             0.0f, 1000.0f,
+             0.0f,
+             bgfx::getCaps()->homogeneousDepth,
+             bx::Handedness::Left);
+        
+            bgfx::setViewTransform(globalViewId, nullptr, ortho);
+            bgfx::setViewFrameBuffer(globalViewId, BGFX_INVALID_HANDLE);
+            bgfx::setViewRect(globalViewId, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
         }
+        // ui, нативный ui
+
+        float aaaaa[16];
+        bx::mtxOrtho(aaaaa,
+            0.0f,
+            (float)drawableWidth,
+            (float)drawableHeight,
+            0.0f,0.0f,
+            1000.0f,
+            0.0f,
+            bgfx::getCaps()->homogeneousDepth,
+            bx::Handedness::Left
+        );
+        globalViewId++;
+        bgfx::setViewTransform(globalViewId, nullptr, aaaaa);
+        bgfx::setViewFrameBuffer(globalViewId, BGFX_INVALID_HANDLE);
+        bgfx::setViewRect(globalViewId, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
+        
+        gctx->Update();
+        gctx->Render();
+
+        globalViewId++;
+        
+        // Очистка висячих view
+        //if (globalViewId != usedViews) std::cout << "[Client] globalViewId " << globalViewId << " usedViews " << usedViews << std::endl;
+        
+        for (bgfx::ViewId i = globalViewId; i < usedViews; ++i) {
+            bgfx::resetView(i);
+        }
+
+
+
+        bgfx::frame();
+
+        usedViews = globalViewId;
+        globalViewId = 0;
     }
 
     client.disconnect();
     MipuWorldAssetManager::freeAllAssets();
+    Rml::Shutdown();
     bgfx::shutdown();
     SDL_DestroyWindow(window);
     SDL_Quit();

@@ -1,4 +1,6 @@
-$input v_color0, v_normal, v_texcoord0, v_material0
+$input v_position, v_color0, v_normal, v_texcoord0, v_material0
+
+#include <bgfx_shader.sh>
 
 #include <bgfx_shader.sh>
 
@@ -9,6 +11,7 @@ uniform vec4 u_Brightness;
 uniform vec4 u_Ambient;
 uniform vec4 u_MeshParams;
 uniform vec4 u_morningMidnightCol;
+uniform vec4 u_MeshEmissiveFactor;
 
 SAMPLER2D(s_MeshTexture, 0);
 SAMPLER2D(s_MeshMaterialMap, 1);
@@ -57,21 +60,27 @@ vec3 getWorldLightColor() {
 
 void main()
 {
-    //gl_FragData[0] = vec4(1.0, 1.0, 1.0, 1.0);
-    //return;
+    vec4 albedo = v_color0;
 
-    vec4 texColor = v_color0;
-    if (u_MeshParams.x > 0.0) {
-        texColor *= texture2D(s_MeshTexture, v_texcoord0);
+    uint params = floatBitsToUint(u_MeshParams.x) & 0x007FFFFFu;
+    bool hasTexture = (params & (1u << 0u)) != 0u;
+    bool hasTextureMipmaps = (params & (1u << 4u)) != 0u;
+
+    if (hasTexture) {
+        if (hasTextureMipmaps) {
+            albedo = texture2D(s_MeshTexture, v_texcoord0);
+        } else {
+            albedo = texture2DLod(s_MeshTexture, v_texcoord0, 0.0);
+        }
     }
-    
+
     vec3 sunlight = getWorldLightColor();
 
     vec3 normal = normalize(v_normal);
     float diffuse = max(dot(normal, u_lightPos.xyz), 0.0);
     vec3 diffuseLight = diffuse * sunlight;
     
-    vec3 glassColor = texColor.rgb * (getA() + diffuseLight * getBrightness());
+    vec3 glassColor = albedo.rgb * (getA() + diffuseLight * getBrightness());
     
-    gl_FragColor = vec4(glassColor, texColor.a);
+    gl_FragColor = vec4(glassColor, albedo.a);
 }

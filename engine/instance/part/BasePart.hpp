@@ -22,6 +22,14 @@ struct PartTouchedInfo {
 	float penetrationDepth = 0.0;
 };
 
+enum class Shape : uint8_t {
+	Cube, Sphere, Cylinder, Capsule, Cone
+};
+
+enum class CollisionShapeType : uint8_t {
+	ConvexHull, Mesh
+};
+
 class BasePart : public Transformable {
 	public:
 		std::vector<Instance*> Constraints;

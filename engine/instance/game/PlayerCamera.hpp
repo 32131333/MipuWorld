@@ -18,6 +18,8 @@
 
 #include "../../utils/rotateVector.hpp"
 
+#include "../../structures/keycode.hpp"
+
 #include <string>
 
 enum class PlayerCameraMode : uint8_t {
@@ -33,10 +35,15 @@ class PlayerCamera : public Transformable {
     // Не отрицается, что клиент просто будет наглупо иметь доступ к своему через переменную
     public:
         float fov = 90.f;
+        float lfov = 90.f;
+
         float sensitivity = 0.5f;
         int mode = (int)PlayerCameraMode::Freecam;
         float freecamspeed = 35.f;
+        
         float distance = 25.f;
+        float ldistance = 25.f;
+
         InstancePointer pinnedto{0};
 
 
@@ -52,11 +59,11 @@ class PlayerCamera : public Transformable {
 
 
             //registerProperty(PropertyID::CFrame, CFrame::zero());
-            registerProperty(PropertyID::FOV, &PlayerCamera::fov, {true});
+            registerProperty(PropertyID::FOV, &PlayerCamera::fov, {}, &PlayerCamera::lfov);
             registerProperty(PropertyID::Sensitivity, &PlayerCamera::sensitivity);
             registerProperty(PropertyID::Mode, &PlayerCamera::mode);
             registerProperty(PropertyID::FreecamSpeed, &PlayerCamera::freecamspeed);
-            registerProperty(PropertyID::Distance, &PlayerCamera::distance, {true});
+            registerProperty(PropertyID::Distance, &PlayerCamera::distance, {}, &PlayerCamera::ldistance);
 
             registerProperty(PropertyID::PinnedTo, &PlayerCamera::pinnedto);
 
@@ -66,6 +73,11 @@ class PlayerCamera : public Transformable {
             onPropertyChanged.connect([this](PropertyID key, const std::string& whoami) {
                 if (key == PropertyID::PinnedTo) {
                     pinnedToCached = nullptr;
+                }
+            });
+            onPropertyLerping.connect([this](PropertyID key) {
+                if (key == PropertyID::Distance) {
+                    handleInput(0.f, 0.f);
                 }
             });
         }
@@ -89,15 +101,15 @@ class PlayerCamera : public Transformable {
                 float freecamSpeed = freecamspeed;
                 Vec3 m = Vec3::zero();
 
-                if (uis->isKeyPressed("Left Shift")) freecamSpeed *= 50.0f;
+                if (uis->isKeyPressed(KeyCode::Key_LShift)) freecamSpeed *= 50.0f;
 
-                if (uis->isKeyPressed("W")) m.z -= freecamSpeed * dt; 
-                if (uis->isKeyPressed("S")) m.z += freecamSpeed * dt; 
-                if (uis->isKeyPressed("A")) m.x -= freecamSpeed * dt;
-                if (uis->isKeyPressed("D")) m.x += freecamSpeed * dt;
+                if (uis->isKeyPressed(KeyCode::Key_W)) m.z -= freecamSpeed * dt; 
+                if (uis->isKeyPressed(KeyCode::Key_S)) m.z += freecamSpeed * dt; 
+                if (uis->isKeyPressed(KeyCode::Key_A)) m.x -= freecamSpeed * dt;
+                if (uis->isKeyPressed(KeyCode::Key_D)) m.x += freecamSpeed * dt;
 
-                if (uis->isKeyPressed("E")) m.y += freecamSpeed * dt; 
-                if (uis->isKeyPressed("Q")) m.y -= freecamSpeed * dt;
+                if (uis->isKeyPressed(KeyCode::Key_E)) m.y += freecamSpeed * dt; 
+                if (uis->isKeyPressed(KeyCode::Key_Q)) m.y -= freecamSpeed * dt;
 
                 if (m.x != 0 || m.y != 0 || m.z != 0) {
                     CFrame camCF = cf; // Унаследован от Transofmable

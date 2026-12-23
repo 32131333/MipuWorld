@@ -45,7 +45,6 @@ extern bgfx::IndexBufferHandle s_quadIB;
 
 extern int drawableWidth, drawableHeight;
 extern int halfWidth, halfHeight;
-extern bool isInstancingSupported;
 
 extern MipuWorldAssetManager::Asset* blueNoiseAsset;
 
@@ -63,6 +62,7 @@ static bool EnableWorldLight;
 static bool ShadowsEnabled;
 static bool Bloom;
 
+extern bgfx::ViewId globalViewId;
 
 struct InstanceInfo {
     float transform[16];
@@ -108,68 +108,6 @@ void setPartDrawState(bool a = false, bool t = false, bool deepthOnly = false) {
     bgfx::setState(
         state       
     );
-}
-void DrawPart(Instance* Part, bool t = false, int vid = 0, bgfx::ProgramHandle* shdrPtr = nullptr, bool d = false) {
-    BasePart* p = static_cast<BasePart*>(Part);
-
-    Color4& color = p->color;
-    int& primitiveType = p->shape;
-
-    if (color.transparent() && !t) {
-        if (!shdrPtr) transparency.push_back(Part);
-        return;
-    }
-    
-
-    float rawColor[4];
-    color.copy(rawColor);
-    // Функция автоматически перенесёт цвета в массив
-
-    bgfx::setUniform(u_color, rawColor);
-
-    float materialData[4] = {
-        p->emissive, p->roughness, p->specular, p->metalness
-    };
-    bgfx::setUniform(u_Material, materialData);
-
-    bgfx::ProgramHandle* shdr = shdrPtr;
-    if (!shdr) {
-        if (!t) {
-            shdr = &shaderProgram;
-        } else {
-            shdr = &transparencyProgram;
-        }
-    }
-
-
-    ImportedToMipuWorldModel* modelPtr = nullptr;
-    if (Part->isA("MeshPart")) {
-        MeshPart* mp = static_cast<MeshPart*>(p);
-        MipuWorldAssetManager::Asset* ptr = mp->mdl;
-        if (ptr != nullptr && ptr->confirmedType == MipuWorldAssetManager::AssetType::Model) {
-            modelPtr = ptr->Imported[4].get<ClientMeshImport::Data>()->ptr;
-        }
-    }
-
-    if (modelPtr) {
-        auto& meshes = modelPtr->meshes;
-        for(size_t i = 0; i < meshes.size(); ++i) {
-            bgfx::setTransform(glm::value_ptr(p->getMatrix()));
-            setPartDrawState(false, t, d);
-
-            meshes[i].set(true, false); // Скиннинг потом
-            bgfx::submit(vid, *shdr);
-        }
-    } else {
-        bgfx::setTransform(glm::value_ptr(p->getMatrix()));
-        setPartDrawState(true, t, d);
-
-        // А вот здесь совсем примитивные (Part и BasePart)
-        int i = primitiveType >= GeometricalPrimitives.size() ? 0 : primitiveType;
-        GeometricalPrimitives[i].set(true, false);
-        
-        bgfx::submit(vid, *shdr);
-    }
 }
 
 void InstancePart(Instance* Part) {
@@ -509,11 +447,7 @@ void DrawWorld(Instance* World, Instance* ch = nullptr, int vid = 0, bgfx::Progr
     for (auto* child : World->children) {
         Instance* _ch = nullptr;
         if (child->isA("BasePart")) {
-            if (!isInstancingSupported) {
-                DrawPart(child, false, vid, shdrPtr, d);
-            } else {
-                InstancePart(child);
-            }
+            InstancePart(child);
             _ch = child;
         };
         
@@ -554,11 +488,67 @@ bgfx::TextureHandle* getBlueNoiseTexture() {
     return result;
 }
 
+
+
+glm::mat4 ShadowMapPass(uint8_t cascadeIndex, glm::mat4 CameraMatrix, float shadowAreaSize, float zNear, float zFar) {
+    globalViewId++;       
+    float shadowMapResolution = 2048.0f;
+
+    glm::vec3 sdir = glm::normalize(glm::vec3(SunDirection.x, SunDirection.y, SunDirection.z)); 
+    glm::vec3 playerPos = glm::vec3(CameraMatrix[3]);
+
+    glm::vec3 up = (std::abs(sdir.y) > 0.99f) ? glm::vec3(0.0f, 0.0f, 1.0f) : glm::vec3(0.0f, 1.0f, 0.0f);
+
+    glm::mat4 SunLightCameraViewMatrix = glm::lookAt(playerPos + sdir * 500.0f, playerPos, up);
+    glm::mat4 Orto = glm::orthoRH_ZO(-shadowAreaSize, shadowAreaSize, -shadowAreaSize, shadowAreaSize, zNear, zFar);
+
+    glm::mat4 shadowVP = Orto * SunLightCameraViewMatrix;
+    glm::vec4 shadowOrigin = shadowVP * glm::vec4(0.0f, 0.0f, 0.0f, 1.0f);
+    shadowOrigin *= (shadowMapResolution * 0.5f);
+
+    glm::vec4 roundOffset = (glm::round(shadowOrigin) - shadowOrigin) * (2.0f / shadowMapResolution);
+    roundOffset.z = 0.0f;
+    roundOffset.w = 0.0f;
+    Orto[3] += roundOffset;
+
+    bgfx::setViewTransform(globalViewId, glm::value_ptr(SunLightCameraViewMatrix), glm::value_ptr(Orto));
+    bgfx::setViewFrameBuffer(globalViewId, gBufferShadowMap);
+    bgfx::setViewClear(globalViewId, BGFX_CLEAR_DEPTH, 0x000000ff, 1.0f, 0);
+    bgfx::setViewRect(globalViewId, cascadeIndex *  uint16_t(shadowMapResolution), 0, uint16_t(shadowMapResolution), uint16_t(shadowMapResolution));
+
+    DrawInstancing(false, globalViewId, &shadowMapProgram, true);
+
+    float scaleX = 1.0f / 3.0f;
+    float offsetX = cascadeIndex * scaleX;
+
+    glm::mat4 biasMatrix(
+        0.5f * scaleX,  0.0f, 0.0f, 0.0f,
+        0.0f,          -0.5f, 0.0f, 0.0f,
+        0.0f,           0.0f, 1.0f, 0.0f,
+        0.5f * scaleX + offsetX, 0.5f, 0.0f, 1.0f
+    );
+
+    return biasMatrix * Orto * SunLightCameraViewMatrix;
+}
+
+
+
 void drawRoot(Instance* Root, PlayerCamera* Camera) {
     //float frmidx = 0.0f;
     
     // Преобразуем в данные glm::mat4(вроде матрица4 из opengl math для bgfx)
-    
+
+    // Ортогоналка
+    float ortho[16];
+    bx::mtxOrtho(ortho,
+        0.0f, (float)drawableWidth,
+        (float)drawableHeight, 0.0f, 
+        0.0f, 1000.0f,
+        0.0f,
+        bgfx::getCaps()->homogeneousDepth,
+        bx::Handedness::Left);
+
+
     // Достаем свойства из камеры
     CFrame& CameraCF = Camera->cf;
     PlayerCameraMode CameraMode = (PlayerCameraMode)Camera->mode;
@@ -579,28 +569,29 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
 
     glm::mat4 CameraViewMatrix = glm::inverse(CameraMatrix);
 
-    glm::mat4 CameraProjMatrix = glm::perspective(
+    /*glm::mat4 CameraProjMatrix = glm::perspective(
         glm::radians(CameraFOV),
         (float)drawableWidth / drawableHeight,
         0.1f, 350000.0f // Что они значат?
         // Окей, это нижняя и дальняя плоскость
-    );
+    );*/
 
-    bgfx::setViewTransform(0, glm::value_ptr(CameraViewMatrix), glm::value_ptr(CameraProjMatrix));
-    bgfx::setViewTransform(2, glm::value_ptr(CameraViewMatrix), glm::value_ptr(CameraProjMatrix));
-    bgfx::setViewTransform(3, glm::value_ptr(CameraViewMatrix), glm::value_ptr(CameraProjMatrix));
-    bgfx::setViewTransform(4, glm::value_ptr(CameraViewMatrix), glm::value_ptr(CameraProjMatrix));
-    bgfx::setViewTransform(7, glm::value_ptr(CameraViewMatrix), glm::value_ptr(CameraProjMatrix));
-        
-    //bgfx::touch(0);
-    //bgfx::touch(2);
-    //bgfx::touch(3);
-    //bgfx::touch(7);
+    float camProjMtx[16];
+    bx::mtxProj(
+        camProjMtx,
+        CameraFOV,
+        (float)drawableWidth / drawableHeight,
+        0.1f, 350000.0f,
+        bgfx::getCaps()->homogeneousDepth,
+        bx::Handedness::Right 
+    );
+    //auto camProjMtx = glm::value_ptr(CameraProjMatrix);
+
 
     float screenSizeData[4] = {
         float(drawableWidth),
         float(drawableHeight),
-        isInstancingSupported ? 1.0f : 0.0f,
+        1.0f, // Инстансинг: Теперь инстансинг в bgfx считается обязательной
         Bloom ? 1.0f : 0.0f
     };
 
@@ -611,9 +602,11 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
     Instancing.clear();
     TInstancing.clear();
 
-    bgfx::setViewFrameBuffer(0, gBuffer);
-    bgfx::setViewClear(0, BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH, 0x000000ff, 1.0f, 0);
-    bgfx::setViewRect(0, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
+    //globalViewId++;
+    bgfx::setViewTransform(globalViewId, glm::value_ptr(CameraViewMatrix), camProjMtx/*glm::value_ptr(CameraProjMatrix)*/);
+    bgfx::setViewFrameBuffer(globalViewId, gBuffer);
+    bgfx::setViewClear(globalViewId, BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH, 0x000000ff, 1.0f, 0);
+    bgfx::setViewRect(globalViewId, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
 
     // Всё, что нужно достать из Root
     Instance* Lighting = nullptr;
@@ -632,80 +625,33 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
     // Создаем параметры, рисуем
     if (Lighting != nullptr) DrawLighting(Lighting);
     if (World != nullptr) { 
-        DrawWorld(World, nullptr, 0);
+        DrawWorld(World, nullptr, globalViewId);
     } else {
         return;
     }
     
-    if (isInstancingSupported) {
-        resortInstancing();     
+    resortInstancing();     
         
-        generateBoneMapForInstancing(false);
-        generateBoneMapForInstancing(true);
+    generateBoneMapForInstancing(false);
+    generateBoneMapForInstancing(true);
 
-        DrawInstancing(false, 0);
-    }
-
+    DrawInstancing(false, globalViewId);
+    
 
     // Теневая карта
+    glm::mat4 shadowMapPassMatrices[3];
     if (ShadowsEnabled) {
-        // Увеличьте радиус охвата, если вам нужны более длинные тени от далеких объектов (например, 50-80)
-        float shadowAreaSize = 250.0f;       
-        float shadowMapResolution = 2048.0f;
-
-        glm::vec3 sdir = glm::vec3(SunDirection.x, SunDirection.y, SunDirection.z); 
-        glm::vec3 playerPos = glm::vec3(CameraMatrix[3]);
-
-        glm::vec3 up = glm::vec3(0.0f, 1.0f, 0.0f);
-        if (std::abs(sdir.y) > 0.99f) { 
-            up = glm::vec3(0.0f, 0.0f, 1.0f); 
-        }
-
-        glm::mat4 lightRotationView = glm::lookAt(sdir, glm::vec3(0.0f), up);
-        glm::vec4 playerLightSpace = lightRotationView * glm::vec4(playerPos, 1.0f);
-    
-        float texelSize = (shadowAreaSize * 2.0f) / shadowMapResolution;
-        playerLightSpace.x = std::floor(playerLightSpace.x / texelSize) * texelSize;
-        playerLightSpace.y = std::floor(playerLightSpace.y / texelSize) * texelSize;
-
-        glm::mat4 invLightRotationView = glm::inverse(lightRotationView);
-        glm::vec3 snappedPlayerPos = glm::vec3(invLightRotationView * playerLightSpace);
-
-        glm::mat4 SunLightCameraViewMatrix = glm::lookAt(snappedPlayerPos + sdir * 500.0f, snappedPlayerPos, up);
-    
-        // zNear = -1000.0f (захватывает геометрию, которая находится ВЫШЕ/БЛИЖЕ к источнику)
-        // zFar = 2000.0f (позволяет длинным теням отбрасываться ДАЛЕКО за игрока)
-        glm::mat4 Orto = glm::orthoRH_ZO(-shadowAreaSize, shadowAreaSize, -shadowAreaSize, shadowAreaSize, -1000.0f, 2000.0f);
-
-        bgfx::setViewTransform(1, glm::value_ptr(SunLightCameraViewMatrix), glm::value_ptr(Orto));
-
-        bgfx::setViewFrameBuffer(1, gBufferShadowMap);
-        bgfx::setViewClear(1, BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH, 0x000000ff, 1.0f, 0);
-        bgfx::setViewRect(1, 0, 0, uint16_t(shadowMapResolution), uint16_t(shadowMapResolution));
-        //bgfx::touch(1);
-
-        if (isInstancingSupported) {
-            DrawInstancing(false, 1, &shadowMapProgram, true);
-        } else {
-            DrawWorld(World, nullptr, 1, &shadowMapProgram, true);
-        }
-
-        glm::mat4 biasMatrix(
-            0.5f,  0.0f, 0.0f, 0.0f,
-            0.0f, -0.5f, 0.0f, 0.0f,
-            0.0f,  0.0f, 1.0f, 0.0f,
-            0.5f,  0.5f, 0.0f, 1.0f
-        );
-
-        auto shadowMatrix = biasMatrix * Orto * SunLightCameraViewMatrix;
-        bgfx::setUniform(u_shadowMatrix, glm::value_ptr(shadowMatrix));
+        shadowMapPassMatrices[0] = ShadowMapPass(0, CameraMatrix, 30.f, -300.f, 600.f);
+        shadowMapPassMatrices[1] = ShadowMapPass(1, CameraMatrix, 110.f, -500.f, 1000.0f);
+        shadowMapPassMatrices[2] = ShadowMapPass(2, CameraMatrix, 350.f, -1000.0f, 2000.0f);
     }
 
 
-    
-    bgfx::setViewFrameBuffer(2, gBufferLight);
-    bgfx::setViewClear(2, BGFX_CLEAR_COLOR, 0x00000000, 1.0f, 0); 
-    bgfx::setViewRect(2, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
+    globalViewId++;
+    bgfx::setViewFrameBuffer(globalViewId, gBufferLight);
+    bgfx::setViewClear(globalViewId, BGFX_CLEAR_COLOR, 0x00000000, 1.0f, 0); 
+    bgfx::setViewRect(globalViewId, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
+    bgfx::setViewTransform(globalViewId, glm::value_ptr(CameraViewMatrix), camProjMtx/*glm::value_ptr(CameraProjMatrix)*/);
 
     bgfx::setTexture(0, s_gBufferNormal,   gBufferTextures[1]);
     bgfx::setTexture(1, s_gBufferDepth,    gBufferTextures[3]);
@@ -790,7 +736,7 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
             primitives[0].set(false); // Куб
         }
 
-        bgfx::submit(2, lightProgram);
+        bgfx::submit(globalViewId, lightProgram);
     }
 
 
@@ -808,39 +754,26 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
         SunColor.copy(lightColor);
         
         bgfx::setUniform(u_lightColor, lightColor);
-        //bgfx::setState(BGFX_STATE_WRITE_RGB | BGFX_STATE_BLEND_ADD);
-        //bgfx::setVertexBuffer(0, s_quadVB);
-        //bgfx::setIndexBuffer(s_quadIB);
-        //bgfx::submit(1, sunLightProgram);
     }
 
-    bgfx::setViewFrameBuffer(3, gBufferTransparency);
-    bgfx::setViewRect(3, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
+    globalViewId++;
+    bgfx::setViewFrameBuffer(globalViewId, gBufferTransparency);
+    bgfx::setViewRect(globalViewId, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
+    bgfx::setViewTransform(globalViewId, glm::value_ptr(CameraViewMatrix), camProjMtx/*glm::value_ptr(CameraProjMatrix)*/);
 
-    if (isInstancingSupported) {
-        DrawInstancing(true, 3);
-    }
-    else {
-        for (auto* t : transparency) {
-            // Старый forward
-            DrawPart(t, true, 3);
-        }
-    }
-
+    DrawInstancing(true, globalViewId);
 
     if (AOEnabled) {
         //bgfx::touch(4);
         //bgfx::touch(5);
         //bgfx::touch(6);
 
-        bgfx::setViewTransform(4, glm::value_ptr(CameraViewMatrix), glm::value_ptr(CameraProjMatrix));
-        bgfx::setViewTransform(5, glm::value_ptr(CameraViewMatrix), glm::value_ptr(CameraProjMatrix));
-        bgfx::setViewTransform(6, glm::value_ptr(CameraViewMatrix), glm::value_ptr(CameraProjMatrix));
-    
+        globalViewId++;
+        bgfx::setViewTransform(globalViewId, glm::value_ptr(CameraViewMatrix), camProjMtx/*glm::value_ptr(CameraProjMatrix)*/);
 
-        bgfx::setViewFrameBuffer(4, gBufferAO);
-        bgfx::setViewRect(4, 0, 0, uint16_t(halfWidth), uint16_t(halfHeight));
-        bgfx::setViewClear(4, BGFX_CLEAR_COLOR, 0x00000000, 1.0f, 0);
+        bgfx::setViewFrameBuffer(globalViewId, gBufferAO);
+        bgfx::setViewRect(globalViewId, 0, 0, uint16_t(halfWidth), uint16_t(halfHeight));
+        bgfx::setViewClear(globalViewId, BGFX_CLEAR_COLOR, 0x00000000, 1.0f, 0);
 
         bgfx::setTexture(0, s_gBufferNormal,    gBufferTextures[1]);
         bgfx::setTexture(1, s_gBufferDepth,     gBufferTextures[3]);
@@ -850,16 +783,20 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
 
         bgfx::setVertexBuffer(0, s_quadVB);
         bgfx::setIndexBuffer(s_quadIB);
-        bgfx::submit(4, AOProgram);
+        bgfx::submit(globalViewId, AOProgram);
+        bgfx::setViewTransform(globalViewId, glm::value_ptr(CameraViewMatrix), camProjMtx/*glm::value_ptr(CameraProjMatrix)*/);
 
 
+        globalViewId++;
 
         float d[4] = {1.0f, 0.0f, 0.0f, 0.0f};
         bgfx::setUniform(u_AOBLDir, d);
 
-        bgfx::setViewFrameBuffer(5, gBufferAOBL);
-        bgfx::setViewRect(5, 0, 0, uint16_t(halfWidth), uint16_t(halfHeight));
-        bgfx::setViewClear(5, BGFX_CLEAR_COLOR, 0x00000000, 1.0f, 0);
+
+        bgfx::setViewTransform(globalViewId, glm::value_ptr(CameraViewMatrix), camProjMtx/*glm::value_ptr(CameraProjMatrix)*/);
+        bgfx::setViewFrameBuffer(globalViewId, gBufferAOBL);
+        bgfx::setViewRect(globalViewId, 0, 0, uint16_t(halfWidth), uint16_t(halfHeight));
+        bgfx::setViewClear(globalViewId, BGFX_CLEAR_COLOR, 0x00000000, 1.0f, 0);
 
         bgfx::setTexture(0, s_gBufferAO,        gBufferAOTextures[0]);
         bgfx::setTexture(1, s_gBufferDepth,     gBufferTextures[3]);
@@ -868,16 +805,19 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
 
         bgfx::setVertexBuffer(0, s_quadVB);
         bgfx::setIndexBuffer(s_quadIB);
-        bgfx::submit(5, AOBLProgram);
+        bgfx::submit(globalViewId, AOBLProgram);
 
 
+        globalViewId++;
+        
         d[0] = 0.0f;
         d[1] = 1.0f;
         bgfx::setUniform(u_AOBLDir, d);
 
-        bgfx::setViewFrameBuffer(6, gBufferAOBL1);
-        bgfx::setViewRect(6, 0, 0, uint16_t(halfWidth), uint16_t(halfHeight));
-        bgfx::setViewClear(6, BGFX_CLEAR_COLOR, 0x00000000, 1.0f, 0);
+        bgfx::setViewTransform(globalViewId, glm::value_ptr(CameraViewMatrix), camProjMtx/*glm::value_ptr(CameraProjMatrix)*/);
+        bgfx::setViewFrameBuffer(globalViewId, gBufferAOBL1);
+        bgfx::setViewRect(globalViewId, 0, 0, uint16_t(halfWidth), uint16_t(halfHeight));
+        bgfx::setViewClear(globalViewId, BGFX_CLEAR_COLOR, 0x00000000, 1.0f, 0);
 
         bgfx::setTexture(0, s_gBufferAO,        gBufferAOBLTextures[0]);
         bgfx::setTexture(1, s_gBufferDepth,     gBufferTextures[3]);
@@ -886,16 +826,17 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
 
         bgfx::setVertexBuffer(0, s_quadVB);
         bgfx::setIndexBuffer(s_quadIB);
-        bgfx::submit(6, AOBLProgram);
+        bgfx::submit(globalViewId, AOBLProgram);
     }
+    globalViewId++;
 
 
     // Теперь, когда весь этап рендеринга в 3D окончен, можем идти к более простому этапу пост-ренлеринга
     // Это финальный этап, впринципе
     // Так что там будут все встроенные эффекты
-    bgfx::setViewFrameBuffer(7, gBufferPost);
+    bgfx::setViewFrameBuffer(globalViewId, gBufferPost);
     //bgfx::setViewClear(2, BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH, 0x000000ff, 1.0f, 0); 
-    bgfx::setViewRect(7, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
+    bgfx::setViewRect(globalViewId, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
 
     bgfx::setTexture(0, s_gBufferAlbedo,    gBufferTextures[0]);
     bgfx::setTexture(1, s_gBufferNormal,    gBufferTextures[1]);
@@ -905,28 +846,35 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
     bgfx::setTexture(5, s_gBufferShadowMap, gBufferShadowMapTextures[0]);
     bgfx::setTexture(6, s_gBufferAO,        gBufferAOBL1Textures[0]);
 
+    if (ShadowsEnabled) {
+        bgfx::setUniform(u_shadowMatrix, shadowMapPassMatrices, 3);
+    }
+    
     bgfx::setState(BGFX_STATE_WRITE_RGB);
     
+    bgfx::setViewTransform(globalViewId, glm::value_ptr(CameraViewMatrix), camProjMtx/*glm::value_ptr(CameraProjMatrix)*/);
     bgfx::setVertexBuffer(0, s_quadVB);
     bgfx::setIndexBuffer(s_quadIB);
-    bgfx::submit(7, postProgram);
-
+    bgfx::submit(globalViewId, postProgram);
 
 
     if (Bloom) {
-        bgfx::setViewFrameBuffer(8, gBufferBrightPass);
-        bgfx::setViewRect(8, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
+        globalViewId++;
+
+        bgfx::setViewFrameBuffer(globalViewId, gBufferBrightPass);
+        bgfx::setViewRect(globalViewId, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
         bgfx::setTexture(0, s_gBufferAlbedo, gBufferPostTextures[0]);
 
         bgfx::setState(BGFX_STATE_WRITE_RGB);
 
         bgfx::setVertexBuffer(0, s_quadVB);
         bgfx::setIndexBuffer(s_quadIB);
-        bgfx::submit(8, brightPassProgram);
+        bgfx::submit(globalViewId, brightPassProgram);
 
         
-        bgfx::setViewFrameBuffer(9, gBufferDownSamplePass);
-        bgfx::setViewRect(9, 0, 0, uint16_t(halfWidth), uint16_t(halfHeight));
+        globalViewId++;
+        bgfx::setViewFrameBuffer(globalViewId, gBufferDownSamplePass);
+        bgfx::setViewRect(globalViewId, 0, 0, uint16_t(halfWidth), uint16_t(halfHeight));
         bgfx::setTexture(0, s_gBufferAlbedo, gBufferBrightPassTextures[0]);
 
         bgfx::setState(BGFX_STATE_WRITE_RGB);
@@ -937,14 +885,16 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
         };
         bgfx::setUniform(u_pixelSize, pixSizeData);
 
+        
         bgfx::setVertexBuffer(0, s_quadVB);
         bgfx::setIndexBuffer(s_quadIB);
-        bgfx::submit(9, downSampleProgram);
+        bgfx::submit(globalViewId, downSampleProgram);
         
         
+        globalViewId++;
         float dirData[4] = {1.0f, 0.0f, 0.0f, 0.0f};
-        bgfx::setViewFrameBuffer(10, gBufferBlurBlumPass);
-        bgfx::setViewRect(10, 0, 0, uint16_t(halfWidth), uint16_t(halfHeight));
+        bgfx::setViewFrameBuffer(globalViewId, gBufferBlurBlumPass);
+        bgfx::setViewRect(globalViewId, 0, 0, uint16_t(halfWidth), uint16_t(halfHeight));
         bgfx::setTexture(0, s_gBufferAlbedo, gBufferDownSamplePassTextures[0]);
 
         bgfx::setState(BGFX_STATE_WRITE_RGB);
@@ -953,10 +903,11 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
 
         bgfx::setVertexBuffer(0, s_quadVB);
         bgfx::setIndexBuffer(s_quadIB);
-        bgfx::submit(10, blurProgram);
+        bgfx::submit(globalViewId, blurProgram);
 
-        bgfx::setViewFrameBuffer(11, gBufferBlurBlumPass1);
-        bgfx::setViewRect(11, 0, 0, uint16_t(halfWidth), uint16_t(halfHeight));
+        globalViewId++;
+        bgfx::setViewFrameBuffer(globalViewId, gBufferBlurBlumPass1);
+        bgfx::setViewRect(globalViewId, 0, 0, uint16_t(halfWidth), uint16_t(halfHeight));
         bgfx::setTexture(0, s_gBufferAlbedo, gBufferBlurBlumPassTextures[0]);
 
         dirData[0] = 0.0f;
@@ -969,11 +920,12 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
 
         bgfx::setVertexBuffer(0, s_quadVB);
         bgfx::setIndexBuffer(s_quadIB);
-        bgfx::submit(11, blurProgram);
+        bgfx::submit(globalViewId, blurProgram);
 
         
-        bgfx::setViewFrameBuffer(12, gBufferUpSamplePass);
-        bgfx::setViewRect(12, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
+        globalViewId++;
+        bgfx::setViewFrameBuffer(globalViewId, gBufferUpSamplePass);
+        bgfx::setViewRect(globalViewId, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
         bgfx::setTexture(0, s_gBufferAlbedo, gBufferBlurBlumPass1Textures[0]);
 
         float pixSizeData1[4] = {
@@ -986,23 +938,25 @@ void drawRoot(Instance* Root, PlayerCamera* Camera) {
 
         bgfx::setVertexBuffer(0, s_quadVB);
         bgfx::setIndexBuffer(s_quadIB);
-        bgfx::submit(12, upSampleProgram);
+        bgfx::submit(globalViewId, upSampleProgram);
     }
+    globalViewId++;
 
 
+
+    bgfx::setViewTransform(globalViewId, nullptr, ortho);
 
     // Финал
-    bgfx::setViewFrameBuffer(13, BGFX_INVALID_HANDLE);
-    bgfx::setViewRect(13, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
-    bgfx::setState(BGFX_STATE_WRITE_RGB);
+    bgfx::setViewFrameBuffer(globalViewId, BGFX_INVALID_HANDLE);
+    bgfx::setViewRect(globalViewId, 0, 0, uint16_t(drawableWidth), uint16_t(drawableHeight));
+    bgfx::setState(BGFX_STATE_WRITE_RGB | BGFX_STATE_MSAA);
 
     bgfx::setTexture(0, s_gBufferAlbedo, gBufferPostTextures[0]);
     bgfx::setTexture(1, s_gBufferAO,     gBufferUpSamplePassTextures[0]); // Переиспользован
 
     bgfx::setVertexBuffer(0, s_quadVB);
     bgfx::setIndexBuffer(s_quadIB);
-    bgfx::submit(13, finalProgram);
-
+    bgfx::submit(globalViewId, finalProgram);
 
     //frmidx += 1.0f;
 }
