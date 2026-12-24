@@ -20,15 +20,19 @@
 mkdir build
 mkdir build/shaders
 
-cmake -B build -G "MinGW Makefiles"
-# cmake -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Debug
+cmake -B build
+# cmake -B build -DCMAKE_BUILD_TYPE=Debug
+# cmake -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
 
 cmake --build build
+# cmake --build build --target mpclient
 ```
 
 Если у тебя приложение назло вылетает, или просто закрывается с пустым стеком ошибки, попробуй сделать дебаг-сборку
 
 Скопируй папку с ассетами из idk. Там содержатся критически важные ресурсы для работы клиента
+
+Доступные таргеты: `mpclient`, `mpserver`, `shaders`
 
 
 ## Требуемые пакеты

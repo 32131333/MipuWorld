@@ -95,10 +95,14 @@ Variant any_to_variant_impl(const std::any& a) {
 // PropertyValue не может передать все значения, поэтому мне нужно объявить полный набор используемых значений в скриптовой части
 using _ScriptingUsingTypes = std::variant<
     std::string, int, float,
+    double, uint8_t, int8_t, uint16_t, int16_t,
+    uint64_t, int64_t,
 #define X(name) name, 
     SOL_REGISTERED_USERDATAS
 #undef X
-    bool, std::nullptr_t
+    bool, std::nullptr_t,
+    
+    sol::as_table_t<std::vector<InstancePointer>>
 >;
 
 template<typename VariantType>
@@ -114,7 +118,8 @@ VariantType any_to_variant(const std::any& a) {
     // сомневаюсь, что их будут использовать
     // но если сущестуют, я лучше их передам, как строки из C++
     if (a.type() == typeid(const char*)) {
-        return std::string(std::any_cast<const char*>(a));
+        const char* cstr = std::any_cast<const char*>(a);
+        return cstr ? std::string(cstr) : std::string();
     }
 
     // Если передан какой-нибудь неожиданный инстанс
@@ -124,35 +129,56 @@ VariantType any_to_variant(const std::any& a) {
     }
 
     if (a.type() == typeid(int)) {
-        return std::any_cast<int>(a);
+        return static_cast<int>(std::any_cast<int>(a));
     }
     if (a.type() == typeid(float)) {
-        return std::any_cast<float>(a);
+        return static_cast<float>(std::any_cast<float>(a));
     }
     if (a.type() == typeid(bool)) {
         return std::any_cast<bool>(a);
     }
 
     if (a.type() == typeid(double)) {
-        // В приложении не используется double
-        // но на всякий случай добавлю и этот вариант
-        return static_cast<float>(std::any_cast<double>(a));
+        return static_cast<double>(std::any_cast<double>(a));
     }
 
     // Стандартированные беззнаковые целые, которые используются в приложении
     // конечно в вариантах их не используют, но а вдруг
-    /*if (a.type() == typeid(uint64_t)) {
-        return std::any_cast<uint64_t>(a);
+
+    if (a.type() == typeid(uint64_t)) {
+        return static_cast<uint64_t>(std::any_cast<uint64_t>(a));
+    }
+    if (a.type() == typeid(int64_t)) {
+        return static_cast<int64_t>(std::any_cast<int64_t>(a));
     }
     if (a.type() == typeid(uint8_t)) {
-        return std::any_cast<uint8_t>(a);
+        return static_cast<uint8_t>(std::any_cast<uint8_t>(a));
+    }
+    if (a.type() == typeid(int8_t)) {
+        return static_cast<int8_t>(std::any_cast<int8_t>(a));
     }
     if (a.type() == typeid(uint16_t)) {
-        return std::any_cast<uint16_t>(a);
+        return static_cast<uint16_t>(std::any_cast<uint16_t>(a));
     }
-    if (a.type() == typeid(uint32_t)) {
-        return std::any_cast<uint32_t>(a);
-    }*/
+    if (a.type() == typeid(int16_t)) {
+        return static_cast<int16_t>(std::any_cast<int16_t>(a));
+    }
+
+    // Я не знаю, нормально это, или нет
+    // Вроде чистого std::vector нету
+    // Скриптовая часть не понимает, что такое Instance*
+    if (const auto* data = std::any_cast<std::vector<Instance*>>(&a)) {
+        std::vector<InstancePointer> result;
+        result.reserve(data->size());
+
+        for (const Instance* inst : *data) {
+            if (inst) {
+                result.push_back({ inst->InstanceID });
+            }
+        }
+
+        return sol::as_table(std::move(result));
+    }
 
     // Перечисления, которые ивправду зарегистрированы
 #define X(name) if (a.type() == typeid(name)) return static_cast<int>(std::any_cast<name>(a));
