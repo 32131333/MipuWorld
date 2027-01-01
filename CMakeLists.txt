@@ -1,14 +1,8 @@
 cmake_minimum_required(VERSION 3.10)
 project(MipuWorld)
 
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -msse4.2")
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
 set(CMAKE_CXX_STANDARD 23)
-
-set(CMAKE_PREFIX_PATH "C:/msys64/ucrt64")
-
-set(CMAKE_CXX_COMPILER "C:/msys64/ucrt64/bin/c++.exe")
-set(CMAKE_C_COMPILER "C:/msys64/ucrt64/bin/cc.exe")
-
 
 set(architecture "UNKNOWN")
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
@@ -18,6 +12,7 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
 elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|ARM64")
     # ARM64
     set(architecture "ARM64")
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -msse4.2")
     message(STATUS "Info: ARM64 or aarch64 processor")
 else()
     set(architecture "${CMAKE_SYSTEM_PROCESSOR}")
@@ -30,8 +25,10 @@ pkg_check_modules(LUAJIT REQUIRED IMPORTED_TARGET luajit)
 
 find_package(sol2 REQUIRED)
 
+find_package(SDL2 REQUIRED)
+
 # Напоминание на будущее мне: надо позаботиться о кроссплатформенности
-# UDP: Пути прописаны ровно так, какие образуются при компиляции, если следовать инструкции из самой репозитории
+# UPD: Пути прописаны ровно так, какие образуются при компиляции, если следовать инструкции из самой репозитории
 add_library(bgfx STATIC IMPORTED)
 set_target_properties(bgfx PROPERTIES IMPORTED_LOCATION "${CMAKE_CURRENT_SOURCE_DIR}/bgfx.cmake/cmake-build/cmake/bgfx/libbgfx.a")
 
@@ -185,8 +182,6 @@ message(STATUS "Platform: ${CMAKE_SYSTEM_NAME}")
 get_property(GENERATED_SHADERS GLOBAL PROPERTY GLOBAL_GENERATED_SHADERS)
 add_custom_target(shaders DEPENDS ${GENERATED_SHADERS})
 
-link_directories("${CMAKE_CURRENT_SOURCE_DIR}/bgfx.cmake/cmake")
-
 add_executable(mpclient 
     client/client_ver2.cpp
 )
@@ -213,9 +208,8 @@ target_link_libraries(mpclient PRIVATE
     glm::glm
     SDL2main
     SDL2
-    -mconsole
     bgfx bx bimg
-    enet ws2_32 winmm
+    enet
     Jolt::Jolt
     tinygltf
     magic_enum
@@ -229,7 +223,7 @@ target_include_directories(mpserver PRIVATE)
 target_compile_options(mpserver PRIVATE -Wa,-mbig-obj)
 target_link_libraries(mpserver PRIVATE
     stdc++exp
-    enet ws2_32 winmm
+    enet
     glm::glm
     tinygltf
     magic_enum

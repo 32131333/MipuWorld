@@ -78,22 +78,14 @@ float getIGN(vec2 screenPos) {
 }
 
 
-
 vec2 clipToUV(vec2 clipXY) {
-#if BGFX_SHADER_LANGUAGE_GLSL
-    return clipXY * 0.5 + 0.5;
-#else
     return vec2(clipXY.x * 0.5 + 0.5, -clipXY.y * 0.5 + 0.5);
-#endif
 }
 
 vec2 uvToClip(vec2 uv) {
-#if BGFX_SHADER_LANGUAGE_GLSL
-    return uv * 2.0 - 1.0;
-#else
     return vec2(uv.x * 2.0 - 1.0, (1.0 - uv.y) * 2.0 - 1.0);
-#endif
 }
+
 
 float makeOcclusion(vec3 fragPos, vec3 viewNormal, vec2 uv) {
     const int kernelSize = 16;
@@ -108,7 +100,7 @@ float makeOcclusion(vec3 fragPos, vec3 viewNormal, vec2 uv) {
 
     vec2 screenPos = uv * u_viewRect.zw;
     vec2 noiseUV = screenPos / u_BlueNoiseSize.xy;
-    float blueNoise = texture2D(s_BlueNoise, noiseUV).r;
+    float blueNoise = texture2DLod(s_BlueNoise, noiseUV, 0.0).r;
     float angle = blueNoise * 6.28318530718;
     vec3 randDir = vec3(cos(angle), sin(angle), 0.0);
 
@@ -132,7 +124,7 @@ float makeOcclusion(vec3 fragPos, vec3 viewNormal, vec2 uv) {
             continue;
         }
 
-        float rawDepth = texture2D(s_gBufferDepth, sampleUV).x;
+        float rawDepth = texture2DLod(s_gBufferDepth, sampleUV, 0.0).x;
         if (rawDepth >= 0.9999) {
             continue;
         }
@@ -159,21 +151,20 @@ float makeOcclusion(vec3 fragPos, vec3 viewNormal, vec2 uv) {
 
 
 void main() {
-    float depth = texture2D(s_gBufferDepth, v_texcoord0).x;
-    vec3 cameraPos = mul(u_invView, vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+    float depth = texture2DLod(s_gBufferDepth, v_texcoord0, 0.0).x;
+    if (depth >= 0.9999) {
+        gl_FragData[0] = vec4(1.0, 0.0, 0.0, 1.0);
+        return;
+    }
 
-    vec3 worldPos = getPositionFromDepth(v_texcoord0, depth);
-    vec3 normal = normalize(texture2D(s_gBufferNormal, v_texcoord0).xyz * 2.0 - 1.0);
+    vec3 normal = normalize(texture2DLod(s_gBufferNormal, v_texcoord0, 0.0).xyz * 2.0 - 1.0);
 
-    vec4 clipPos = vec4(v_texcoord0.x * 2.0 - 1.0, (1.0 - v_texcoord0.y) * 2.0 - 1.0, depth, 1.0);
+    vec4 clipPos = vec4(uvToClip(v_texcoord0), depth, 1.0);
     vec4 viewPosBuf = mul(u_invProj, clipPos);
     vec3 viewPos = viewPosBuf.xyz / viewPosBuf.w; 
 
     vec3 viewNormal = normalize(mul(u_view, vec4(normal, 0.0)).xyz);
 
     float ao = makeOcclusion(viewPos, viewNormal, v_texcoord0);
-    gl_FragData[0] = vec4(
-        ao,0.0,0.0,
-        1.0
-    );
+    gl_FragData[0] = vec4(ao, 0.0, 0.0, 1.0);
 }

@@ -18,6 +18,7 @@
         left: 0px;
         height: 120dp;
         transform: rotate(-45deg);
+        display: none;
       }
 
 
