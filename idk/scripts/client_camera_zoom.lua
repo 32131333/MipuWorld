@@ -19,7 +19,7 @@ uis.onMouseWheel:connect(function (a)
   if d > 120 then d = 120 end
   
   cam:setProperty(Enum.PropertyID.Distance, d, true)
-  -- [[
+  --[[
     Inst::setProperty(propid, value, lerping)
     
     - propid -> ID свойства из нумерации
