@@ -14,7 +14,7 @@ uis.onMouseWheel:connect(function (a)
   local d = cam.Distance
   d+=(-a*5)
 
-  // Клампим, шобы далеко так не было
+  -- Клампим, шобы далеко так не было
   if d < 0 then d = 0 end
   if d > 120 then d = 120 end
   
