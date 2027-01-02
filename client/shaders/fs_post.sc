@@ -361,7 +361,7 @@ void main() {
     vec4 albedo = texture2DLod(s_gBufferAlbedo, v_texcoord0, 0.0);
     vec4 light = texture2DLod(s_gBufferLight, v_texcoord0, 0.0);
     vec3 worldPos = getPositionFromDepth(v_texcoord0, depth);
-    vec3 normal = normalize(texture2DLod(s_gBufferNormal, v_texcoord0, 0.0).xyz * 2.0 - 1.0);
+    vec3 normal = texture2DLod(s_gBufferNormal, v_texcoord0, 0.0).xyz;
 
     vec4 clipPos = vec4(v_texcoord0.x * 2.0 - 1.0, (1.0 - v_texcoord0.y) * 2.0 - 1.0, depth, 1.0);
     vec4 viewPosBuf = mul(u_invProj, clipPos);

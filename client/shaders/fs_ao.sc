@@ -157,7 +157,7 @@ void main() {
         return;
     }
 
-    vec3 normal = normalize(texture2DLod(s_gBufferNormal, v_texcoord0, 0.0).xyz * 2.0 - 1.0);
+    vec3 normal = texture2DLod(s_gBufferNormal, v_texcoord0, 0.0).xyz;
 
     vec4 clipPos = vec4(uvToClip(v_texcoord0), depth, 1.0);
     vec4 viewPosBuf = mul(u_invProj, clipPos);
